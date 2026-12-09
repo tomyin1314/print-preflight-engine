@@ -1,0 +1,130 @@
+"""Runtime configuration and print preset definitions for InkCap."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+PROFILES_DIR = ROOT_DIR / "profiles"
+
+
+@dataclass(frozen=True)
+class PrintPreset:
+    id: str
+    label: str
+    subtitle: str
+    bleed_mode: str
+    color_mode: str
+    target_icc: str
+    source_cmyk_icc: str
+    condition_id: str
+    condition_desc: str
+    max_tac_pct: float
+
+
+PRESETS: dict[str, PrintPreset] = {
+    "ingramspark_cover": PrintPreset(
+        id="ingramspark_cover",
+        label="IngramSpark / KDP Cover (Color CMYK)",
+        subtitle='Adds 0.125" mirror bleed on all 4 sides · PDF/X-1a:2001 · ≤240% TAC · No crop marks',
+        bleed_mode="all4",
+        color_mode="cmyk",
+        target_icc="CGATS21_CRPC1.icc",
+        source_cmyk_icc="GRACoL2006_Coated1v2.icc",
+        condition_id="CGATS21_CRPC1",
+        condition_desc="CGATS21 CRPC1 (240% max ink limit)",
+        max_tac_pct=240.0,
+    ),
+    "kdp_color_interior": PrintPreset(
+        id="kdp_color_interior",
+        label="KDP / IngramSpark Color Interior",
+        subtitle='Alternating 0.125" outer/top/bottom bleed (0" spine gutter) · PDF/X-1a:2001 · ≤240% TAC',
+        bleed_mode="kdp_interior",
+        color_mode="cmyk",
+        target_icc="CGATS21_CRPC1.icc",
+        source_cmyk_icc="GRACoL2006_Coated1v2.icc",
+        condition_id="CGATS21_CRPC1",
+        condition_desc="CGATS21 CRPC1 (240% max ink limit)",
+        max_tac_pct=240.0,
+    ),
+    "kdp_bw_interior": PrintPreset(
+        id="kdp_bw_interior",
+        label="KDP / IngramSpark B&W Interior (Pure K=100%)",
+        subtitle='DeviceGray PDF/X-1a:2001 · Solid 100% black vector text · 0.125" outer bleed',
+        bleed_mode="kdp_interior",
+        color_mode="gray",
+        target_icc="CGATS21_CRPC1.icc",
+        source_cmyk_icc="GRACoL2006_Coated1v2.icc",
+        condition_id="CGATS21_CRPC1",
+        condition_desc="CGATS21 CRPC1 (B&W DeviceGray K=100%)",
+        max_tac_pct=240.0,
+    ),
+    "no_bleed_cmyk": PrintPreset(
+        id="no_bleed_cmyk",
+        label="Already Sized With Bleed (Keep Dimensions)",
+        subtitle="Preserves exact TrimBox/MediaBox · Converts to PDF/X-1a:2001 · ≤240% TAC · Strips ICC/RGB",
+        bleed_mode="none",
+        color_mode="cmyk",
+        target_icc="CGATS21_CRPC1.icc",
+        source_cmyk_icc="GRACoL2006_Coated1v2.icc",
+        condition_id="CGATS21_CRPC1",
+        condition_desc="CGATS21 CRPC1 (240% max ink limit)",
+        max_tac_pct=240.0,
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    brand_name: str
+    public_base_url: str
+    data_dir: Path
+    db_path: Path
+    agpl_source_url: str
+    support_email: str
+    price_usd_display: str
+    max_upload_bytes: int
+    max_pages: int
+    max_concurrent_jobs: int
+    inspect_timeout_sec: int
+    fix_timeout_sec: int
+    rate_limit_per_hour: int
+    file_ttl_hours: int
+    creem_api_key: str
+    creem_product_id: str
+    creem_webhook_secret: str
+    creem_api_base: str
+    admin_metrics_token: str
+    gs_bin: str | None
+
+
+def load_settings() -> Settings:
+    data_dir = Path(os.environ.get("INKCAP_DATA_DIR", str(ROOT_DIR / "var" / "data"))).resolve()
+    db_path = Path(os.environ.get("INKCAP_DB_PATH", str(data_dir / "inkcap.sqlite3"))).resolve()
+    test_mode = os.environ.get("CREEM_TEST_MODE", "").strip().lower() in ("1", "true", "yes")
+    default_creem_base = "https://test-api.creem.io" if test_mode else "https://api.creem.io"
+    return Settings(
+        brand_name=os.environ.get("INKCAP_BRAND_NAME", "InkCap"),
+        public_base_url=os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/"),
+        data_dir=data_dir,
+        db_path=db_path,
+        agpl_source_url=os.environ.get(
+            "AGPL_SOURCE_URL", "https://github.com/tomyin1314/print-preflight-engine"
+        ),
+        support_email=os.environ.get("SUPPORT_EMAIL", ""),
+        price_usd_display=os.environ.get("PRICE_USD_DISPLAY", "$9"),
+        max_upload_bytes=int(os.environ.get("MAX_UPLOAD_MB", "50")) * 1024 * 1024,
+        max_pages=int(os.environ.get("MAX_PAGES", "120")),
+        max_concurrent_jobs=max(1, int(os.environ.get("MAX_CONCURRENT_JOBS", "1"))),
+        inspect_timeout_sec=int(os.environ.get("INSPECT_TIMEOUT_SEC", "60")),
+        fix_timeout_sec=int(os.environ.get("FIX_TIMEOUT_SEC", "180")),
+        rate_limit_per_hour=int(os.environ.get("RATE_LIMIT_PER_HOUR", "12")),
+        file_ttl_hours=int(os.environ.get("FILE_TTL_HOURS", "24")),
+        creem_api_key=os.environ.get("CREEM_API_KEY", "").strip(),
+        creem_product_id=os.environ.get("CREEM_PRODUCT_ID", "").strip(),
+        creem_webhook_secret=os.environ.get("CREEM_WEBHOOK_SECRET", "").strip(),
+        creem_api_base=os.environ.get("CREEM_API_BASE", default_creem_base).rstrip("/"),
+        admin_metrics_token=os.environ.get("ADMIN_METRICS_TOKEN", "").strip(),
+        gs_bin=os.environ.get("GS_BIN") or None,
+    )

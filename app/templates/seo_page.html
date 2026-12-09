@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">{{ seo.eyebrow }}</p>
+  <h1>{{ seo.h1 }}</h1>
+  <p class="lead">{{ seo.lead }}</p>
+  <blockquote class="error-quote">{{ seo.error_quote }}</blockquote>
+</section>
+
+{% include "_tool_widget.html" %}
+
+<section class="seo-explain">
+  <h2>{{ t.seo_explain_heading }}</h2>
+  <ol class="explain-list">
+    {% for item in seo.why_rejected %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ol>
+  <div class="seo-cta-bar">
+    <span>{{ t.seo_cta_summary }}</span>
+    <a href="#preflight-tool" class="btn-ghost">{{ t.seo_cta_btn }}</a>
+  </div>
+</section>
+{% endblock %}

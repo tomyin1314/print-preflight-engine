@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="{{ t.html_lang }}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ meta_description }}" />
+  <link rel="canonical" href="{{ public_base_url }}{{ canonical_path }}" />
+  <meta property="og:title" content="{{ page_title }}" />
+  <meta property="og:description" content="{{ meta_description }}" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="cmyk-dots" aria-hidden="true">
+          <i class="dot-c"></i><i class="dot-m"></i><i class="dot-y"></i><i class="dot-k"></i>
+        </span>
+        <span class="brand-name">{{ brand }}</span>
+        <span class="brand-tag">PDF/X-1a:2001</span>
+      </a>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="{{ t.aria_nav }}">
+          <a href="/fix-ingramspark-240-ink-limit">{{ t.nav_ink }}</a>
+          <a href="/canva-to-pdf-x-1a-2001">{{ t.nav_pdfx }}</a>
+          <a href="/fix-ingramspark-icc-profile-rejected">{{ t.nav_icc }}</a>
+        </nav>
+        <div class="lang-switch" role="group" aria-label="{{ t.aria_lang }}">
+          <a href="{{ canonical_path }}?lang=en" class="{% if lang == 'en' %}active{% endif %}">EN</a>
+          <a href="{{ canonical_path }}?lang=zh" class="{% if lang == 'zh' %}active{% endif %}">中文</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>{{ brand }}</strong> — {{ t.footer_desc }}
+        <p class="footer-meta">
+          {{ t.footer_meta_1 }}
+          <a href="{{ agpl_source_url }}" target="_blank" rel="noopener">{{ t.footer_agpl_link }}</a>{{ t.footer_period }}
+          {% if support_email %}
+          · {{ t.footer_support }}<a href="mailto:{{ support_email }}">{{ support_email }}</a>
+          {% endif %}
+        </p>
+      </div>
+      <div class="footer-links">
+        {% for href, label in t.footer_links %}
+        <a href="{{ href }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    window.INKCAP_CONFIG = {
+      lang: {{ lang | tojson }},
+      i18n: {{ t.js | tojson }},
+      priceDisplay: {{ price_display | tojson }},
+      maxUploadMb: {{ max_upload_mb | tojson }},
+      maxPages: {{ max_pages | tojson }},
+      defaultPreset: {{ default_preset | tojson }},
+      creemReady: {{ creem_ready | tojson }}
+    };
+  </script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,482 @@
+"""End-to-end delivery audit tests for InkCap FastAPI web application."""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import hmac
+import json
+import sys
+from pathlib import Path
+
+import pikepdf
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.config import Settings  # noqa: E402
+from app.creem import CheckoutSession  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+
+def _make_valid_pdf_bytes(pages: int = 2) -> bytes:
+    pdf = pikepdf.Pdf.new()
+    for _ in range(pages):
+        pdf.add_blank_page(page_size=(432, 648))  # 6x9 in
+    import io
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def _fake_inspect_fail(pdf_path: Path, **_kw):
+    return {
+        "file": str(pdf_path),
+        "file_size_kb": round(pdf_path.stat().st_size / 1024, 1),
+        "page_count": 2,
+        "pdf_version": "1.7",
+        "creator": "Canva",
+        "producer": "Canva",
+        "has_canva_metadata": True,
+        "pdfx_version": None,
+        "pdfx_conformance": None,
+        "has_pdfx_output_intent": False,
+        "output_intent_identifier": None,
+        "trapped": None,
+        "first_page_mediabox_in": [6.0, 9.0],
+        "first_page_trimbox_in": None,
+        "first_page_bleedbox_in": None,
+        "pages_missing_trimbox": 2,
+        "pages_missing_bleedbox": 2,
+        "object_icc_count": 4,
+        "device_rgb_object_count": 3,
+        "transparency_issue_count": 2,
+        "transparency_samples": ["p1:/ExtGState ca=0.5"],
+        "unembedded_fonts": ["Helvetica"],
+        "total_fonts_seen": 2,
+        "low_dpi_images": [{"page": 2, "xref": 12, "width_px": 400, "height_px": 300,
+                            "width_in": 3.0, "height_in": 2.25, "effective_dpi": 133.3, "severity": "critical"}],
+        "searchable_word_count": 120,
+        "max_tac_pct": 326.7,
+        "p999_tac_pct": 310.0,
+        "pct_pixels_over_240": 6.4,
+        "tac_method": "mock",
+        "errors": [
+            "Max Total Ink Coverage is 326.7% (exceeds 240% IngramSpark limit).",
+            "Missing PDF/X-1a:2001 OutputIntent.",
+            "Found 4 object-level /ICCBased and 3 DeviceRGB color spaces.",
+        ],
+        "warnings": ["Page 2 has a 133.3 DPI photo."],
+        "passed_strict_ingramspark": False,
+    }
+
+
+def _fake_inspect_pass(pdf_path: Path, **_kw):
+    base = _fake_inspect_fail(pdf_path)
+    base.update({
+        "pdf_version": "1.3",
+        "has_canva_metadata": False,
+        "pdfx_version": "PDF/X-1:2001",
+        "has_pdfx_output_intent": True,
+        "output_intent_identifier": "CGATS21_CRPC1",
+        "pages_missing_trimbox": 0,
+        "pages_missing_bleedbox": 0,
+        "object_icc_count": 0,
+        "device_rgb_object_count": 0,
+        "transparency_issue_count": 0,
+        "unembedded_fonts": [],
+        "max_tac_pct": 238.4,
+        "pct_pixels_over_240": 0.0,
+        "errors": [],
+        "warnings": [],
+        "passed_strict_ingramspark": True,
+    })
+    return base
+
+
+def _sign_creem(raw_body: bytes, secret: str) -> str:
+    return hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+
+
+def _make_settings(tmp_path: Path, **overrides) -> Settings:
+    defaults = dict(
+        brand_name="InkCap",
+        public_base_url="https://inkcap.test",
+        data_dir=tmp_path / "data",
+        db_path=tmp_path / "data" / "inkcap.sqlite3",
+        agpl_source_url="https://github.com/tomyin1314/print-preflight-engine",
+        support_email="hi@inkcap.test",
+        price_usd_display="$9",
+        max_upload_bytes=1 * 1024 * 1024,  # 1 MB for fast size-limit test
+        max_pages=10,
+        max_concurrent_jobs=2,
+        inspect_timeout_sec=30,
+        fix_timeout_sec=30,
+        rate_limit_per_hour=5,
+        file_ttl_hours=24,
+        creem_api_key="creem_test_key",
+        creem_product_id="prod_test_9usd",
+        creem_webhook_secret="whsec_super_secret",
+        creem_api_base="https://test-api.creem.io",
+        admin_metrics_token="admin_secret_123",
+        gs_bin=None,
+    )
+    defaults.update(overrides)
+    return Settings(**defaults)
+
+
+def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
+    settings = _make_settings(tmp_path)
+    fixed_calls = []
+
+    def fake_inspect(pdf_path: Path, **kw):
+        if pdf_path.name == "output.pdf":
+            return _fake_inspect_pass(pdf_path, **kw)
+        return _fake_inspect_fail(pdf_path, **kw)
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, bleed_mode: str, color_mode: str, **_kw):
+        fixed_calls.append({"bleed_mode": bleed_mode, "color_mode": color_mode})
+        output_pdf.write_bytes(_make_valid_pdf_bytes(2))
+        return {"elapsed_sec": 1.2, "bleed_mode": bleed_mode, "color_mode": color_mode}
+
+    async def fake_checkout(*, job_id: str, preset: str, success_url: str, **_kw):
+        assert job_id in success_url and "paid=1" in success_url
+        return CheckoutSession(checkout_id=f"ch_{job_id[:8]}", checkout_url=f"https://checkout.creem.io/ch_{job_id[:8]}")
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix, checkout_fn=fake_checkout)
+
+    with TestClient(app) as client:
+        # 1. Landing page + 3 SEO pages + robots/sitemap all render cleanly with AGPL footer
+        for path in ("/", "/fix-ingramspark-240-ink-limit", "/canva-to-pdf-x-1a-2001", "/fix-ingramspark-icc-profile-rejected"):
+            r = client.get(path)
+            assert r.status_code == 200
+            assert "AGPLv3" in r.text and "preflight-tool" in r.text
+        assert client.get("/robots.txt").status_code == 200
+        assert "/fix-ingramspark-240-ink-limit" in client.get("/sitemap.xml").text
+
+        # 2. Free PDF upload & inspection
+        pdf_bytes = _make_valid_pdf_bytes(2)
+        resp = client.post(
+            "/api/inspect",
+            files={"file": ("My Canva Cover.pdf", pdf_bytes, "application/pdf")},
+            data={"preset": "ingramspark_cover"},
+        )
+        assert resp.status_code == 200
+        job = resp.json()
+        job_id, token = job["job_id"], job["token"]
+        assert job["status"] == "inspected"
+        assert job["pre_inspect"]["max_tac_pct"] == 326.7
+        assert job["pre_inspect"]["passed_strict"] is False
+        assert job["download_url"] is None
+
+        # Wrong/missing token rejected
+        assert client.get(f"/api/jobs/{job_id}").status_code == 403
+        assert client.get(f"/api/jobs/{job_id}?token=wrong").status_code == 403
+        assert client.get(f"/api/jobs/{job_id}/download?token={token}").status_code == 409
+
+        # 3. Start $9 Creem checkout (switching preset to kdp_bw_interior)
+        ck = client.post(
+            f"/api/jobs/{job_id}/checkout?token={token}",
+            json={"preset": "kdp_bw_interior"},
+        )
+        assert ck.status_code == 200
+        assert ck.json()["checkout_url"].startswith("https://checkout.creem.io/ch_")
+
+        # 4. Webhook rejects bad/missing signature
+        payload = {
+            "id": "evt_1",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": f"ch_{job_id[:8]}",
+                "status": "completed",
+                "request_id": job_id,
+                "order": {"id": "ord_999", "status": "paid", "amount": 900, "currency": "USD"},
+            },
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        assert client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": "bad"}).status_code == 401
+        assert client.post("/api/webhooks/creem", content=raw).status_code == 401
+
+        # 5. Valid HMAC-SHA256 webhook unlocks, runs real fix_pdf(), and is idempotent on retries
+        sig = _sign_creem(raw, settings.creem_webhook_secret)
+        wh1 = client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig})
+        assert wh1.status_code == 200 and wh1.json()["status"] == "paid"
+        wh2 = client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig})
+        assert wh2.status_code == 200 and wh2.json()["already_processed"] is True
+        assert len(fixed_calls) == 1
+        assert fixed_calls[0] == {"bleed_mode": "kdp_interior", "color_mode": "gray"}
+
+        # 6. Job is now ready with post-fix verification + downloadable PDF
+        st = client.get(f"/api/jobs/{job_id}?token={token}").json()
+        assert st["status"] == "ready"
+        assert st["post_inspect"]["passed_strict"] is True
+        assert st["post_inspect"]["max_tac_pct"] == 238.4
+        assert st["download_url"] == f"/api/jobs/{job_id}/download?token={token}"
+
+        dl = client.get(st["download_url"])
+        assert dl.status_code == 200
+        assert dl.content.startswith(b"%PDF-")
+        assert "My_Canva_Cover_bw_pdfx1a.pdf" in dl.headers["content-disposition"]
+
+        # 7. Admin metrics require Bearer token and accurately count all funnel stages
+        assert client.get("/api/admin/metrics").status_code == 401
+        m = client.get("/api/admin/metrics", headers={"Authorization": "Bearer admin_secret_123"}).json()
+        assert m["events"]["inspect_completed"] == 1
+        assert m["events"]["checkout_started"] == 1
+        assert m["events"]["payment_completed"] == 1
+        assert m["events"]["fix_completed"] == 1
+        assert m["events"]["download_completed"] == 1
+        assert m["inspections_with_defects"] == 1
+
+        # 8. 24h TTL cleanup wipes files from disk while retaining funnel metrics
+        future = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=25)
+        cleaned = app.state.service.cleanup_expired_jobs(now=future)
+        assert cleaned == 1
+        assert not app.state.service.job_dir(job_id).exists()
+        assert client.get(f"/api/jobs/{job_id}/download?token={token}").status_code == 409
+
+
+def test_security_guardrails_size_magic_pages_and_rate_limit(tmp_path):
+    settings = _make_settings(tmp_path, max_upload_bytes=100 * 1024, max_pages=3, rate_limit_per_hour=2)
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
+
+    with TestClient(app) as client:
+        # 1. Reject oversized upload with 413
+        big = b"%PDF-1.7\n" + (b"0" * (120 * 1024))
+        assert client.post("/api/inspect", files={"file": ("big.pdf", big, "application/pdf")}).status_code == 413
+
+        # 2. Reject non-PDF magic bytes with 400
+        assert client.post("/api/inspect", files={"file": ("fake.pdf", b"<html>not pdf</html>", "application/pdf")}).status_code == 400
+
+        # 3. Reject >max_pages PDF with 400
+        too_many = _make_valid_pdf_bytes(pages=5)
+        r_pages = client.post("/api/inspect", files={"file": ("long.pdf", too_many, "application/pdf")})
+        assert r_pages.status_code == 400 and "exceeding" in r_pages.json()["detail"]
+
+        # 4. Enforce per-IP hourly rate limit (2 ok, 3rd -> 429)
+        ok_pdf = _make_valid_pdf_bytes(pages=1)
+        assert client.post("/api/inspect", files={"file": ("a.pdf", ok_pdf, "application/pdf")}).status_code == 200
+        assert client.post("/api/inspect", files={"file": ("b.pdf", ok_pdf, "application/pdf")}).status_code == 200
+        assert client.post("/api/inspect", files={"file": ("c.pdf", ok_pdf, "application/pdf")}).status_code == 429
+
+
+def test_real_preflight_engine_inspect_through_fastapi_on_canva_hell_pdf(tmp_path):
+    """Zero-mock test: upload a real Canva Rejection Hell PDF through POST /api/inspect using real preflight_engine."""
+    import generate_hell_pdf as ghp
+
+    hell_pdf = tmp_path / "canva_hell_2p.pdf"
+    ghp.build_hell_pdf(hell_pdf, pages=2)
+    settings = _make_settings(tmp_path, max_upload_bytes=10 * 1024 * 1024, max_pages=20)
+    app = create_app(settings=settings)  # Real inspect_pdf!
+
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/inspect",
+            files={"file": ("canva_hell_2p.pdf", hell_pdf.read_bytes(), "application/pdf")},
+            data={"preset": "ingramspark_cover"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        pre = body["pre_inspect"]
+        assert pre["passed_strict"] is False
+        assert pre["has_canva_metadata"] is True
+        assert pre["max_tac_pct"] > 240.0
+        assert pre["object_icc_count"] > 0
+        assert pre["device_rgb_object_count"] > 0
+        assert pre["transparency_issue_count"] > 0
+        assert len(pre["unembedded_fonts"]) > 0
+        assert pre["low_dpi_count"] >= 1
+
+
+def test_creem_http_client_and_sync_fallback_when_webhook_delayed(tmp_path):
+    import asyncio
+    import httpx
+    from app.creem import create_checkout_session, fetch_checkout_paid_status
+
+    seen_requests = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_requests.append((req.method, str(req.url), req.headers.get("x-api-key"), req.content.decode("utf-8")))
+        if req.method == "POST":
+            return httpx.Response(200, json={"id": "ch_live_123", "checkout_url": "https://checkout.creem.io/ch_live_123"})
+        return httpx.Response(200, json={"id": "ch_live_123", "status": "completed", "order": {"id": "ord_sync_1", "status": "paid"}})
+
+    async def run_http():
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as http:
+            sess = await create_checkout_session(
+                api_base="https://api.creem.io",
+                api_key="creem_live_abc",
+                product_id="prod_9usd",
+                job_id="job_xyz",
+                preset="ingramspark_cover",
+                success_url="https://inkcap.test/?job=job_xyz&token=t&paid=1",
+                client=http,
+            )
+            assert sess.checkout_id == "ch_live_123" and sess.checkout_url == "https://checkout.creem.io/ch_live_123"
+            paid, oid = await fetch_checkout_paid_status(
+                api_base="https://api.creem.io",
+                api_key="creem_live_abc",
+                checkout_id="ch_live_123",
+                client=http,
+            )
+            assert paid is True and oid == "ord_sync_1"
+
+    asyncio.run(run_http())
+    post_req = seen_requests[0]
+    assert post_req[0] == "POST" and post_req[1] == "https://api.creem.io/v1/checkouts" and post_req[2] == "creem_live_abc"
+    post_body = json.loads(post_req[3])
+    assert post_body["product_id"] == "prod_9usd" and post_body["request_id"] == "job_xyz"
+
+    # End-to-end sync=1 fallback unlocks without webhook and runs fix_pdf exactly once
+    settings = _make_settings(tmp_path)
+    fix_runs = []
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        fix_runs.append(1)
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    async def fake_checkout(*, job_id: str, **_kw):
+        return CheckoutSession(checkout_id="ch_sync_test", checkout_url="https://checkout.creem.io/ch_sync_test")
+
+    async def fake_status(*, checkout_id: str, **_kw):
+        assert checkout_id == "ch_sync_test"
+        return True, "ord_from_sync"
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    app = create_app(
+        settings=settings,
+        inspect_fn=fake_inspect,
+        fix_fn=fake_fix,
+        checkout_fn=fake_checkout,
+        checkout_status_fn=fake_status,
+    )
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("doc.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        jid, tok = r.json()["job_id"], r.json()["token"]
+        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"}).status_code == 200
+        # No webhook sent; client polls with sync=1 -> transitions to paid -> background runs fix_pdf -> ready
+        s1 = client.get(f"/api/jobs/{jid}?token={tok}&sync=1")
+        assert s1.status_code == 200
+        s2 = client.get(f"/api/jobs/{jid}?token={tok}&sync=1")
+        assert s2.json()["status"] == "ready"
+        assert len(fix_runs) == 1
+
+
+def test_bilingual_en_default_and_zh_switch_with_cookie(tmp_path):
+    settings = _make_settings(tmp_path)
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
+    with TestClient(app) as client:
+        # Default stays English for overseas SEO
+        r_en = client.get("/")
+        assert r_en.status_code == 200
+        assert '<html lang="en">' in r_en.text
+        assert "Fix rejected Canva PDFs" in r_en.text
+
+        # Switching to ?lang=zh renders full Chinese and persists cookie across SEO pages
+        r_zh = client.get("/?lang=zh")
+        assert r_zh.status_code == 200
+        assert '<html lang="zh-CN">' in r_zh.text
+        assert "30 秒修好被 IngramSpark / KDP 拒稿的 Canva PDF" in r_zh.text
+        assert r_zh.cookies.get("inkcap_lang") == "zh"
+
+        r_seo_zh = client.get("/fix-ingramspark-240-ink-limit")
+        assert r_seo_zh.status_code == 200
+        assert '<html lang="zh-CN">' in r_seo_zh.text
+        assert "240% 总墨量" in r_seo_zh.text
+
+        # Switching back to ?lang=en works
+        r_back = client.get("/?lang=en")
+        assert r_back.status_code == 200
+        assert '<html lang="en">' in r_back.text
+
+
+def test_quality_gate_blocks_false_green_pass_when_post_inspect_fails(tmp_path):
+    settings = _make_settings(tmp_path)
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    # Both pre and post fail strict check -> service MUST NOT mark job "ready"!
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail, fix_fn=fake_fix)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("stubborn.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        assert r.status_code == 200
+        jid, tok = r.json()["job_id"], r.json()["token"]
+
+        payload = {
+            "id": "evt_qgate_1",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_qgate",
+                "request_id": jid,
+                "status": "completed",
+                "order": {"id": "ord_qgate", "status": "paid"},
+                "metadata": {"job_id": jid},
+            },
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        sig = hmac.new(settings.creem_webhook_secret.encode(), raw, hashlib.sha256).hexdigest()
+        assert client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig}).status_code == 200
+
+        st = client.get(f"/api/jobs/{jid}?token={tok}").json()
+        assert st["status"] == "failed"
+        assert st["download_url"] is None
+        assert "quality gate" in (st["error_message"] or "").lower()
+        assert jid in (st["error_message"] or "")
+
+
+def test_order_recovery_returns_only_paid_orders_by_creem_order_id(tmp_path):
+    settings = _make_settings(tmp_path)
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    async def fake_checkout(*, job_id: str, **_kw):
+        return CheckoutSession(checkout_id="ch_unpaid_secret_99", checkout_url="https://checkout.creem.io/x")
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix, checkout_fn=fake_checkout)
+    with TestClient(app) as client:
+        # 1. Unpaid checkout MUST NOT be recoverable
+        r1 = client.post("/api/inspect", files={"file": ("unpaid.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        j1, t1 = r1.json()["job_id"], r1.json()["token"]
+        assert client.post(f"/api/jobs/{j1}/checkout?token={t1}", json={"preset": "ingramspark_cover"}).status_code == 200
+        assert client.post("/api/recover", json={"order_ref": "ch_unpaid_secret_99"}).status_code == 404
+
+        # 2. Paid order IS cleanly recoverable by Creem Order ID
+        payload = {
+            "id": "evt_rec_1",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_unpaid_secret_99",
+                "request_id": j1,
+                "status": "completed",
+                "order": {"id": "ord_creem_paid_7788", "status": "paid"},
+                "metadata": {"job_id": j1},
+            },
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        sig = hmac.new(settings.creem_webhook_secret.encode(), raw, hashlib.sha256).hexdigest()
+        assert client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig}).status_code == 200
+
+        rec = client.post("/api/recover", json={"order_ref": "ord_creem_paid_7788"})
+        assert rec.status_code == 200
+        rj = rec.json()
+        assert rj["job_id"] == j1
+        assert rj["token"] == t1
+        assert rj["status"] == "ready"
+        assert rj["download_url"] is not None
+
+
+
+

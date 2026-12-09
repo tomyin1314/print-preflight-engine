@@ -1,0 +1,526 @@
+(function () {
+  const cfg = window.INKCAP_CONFIG || {};
+  const t = cfg.i18n || {};
+  const isZh = (cfg.lang || t.lang) === "zh";
+
+  const uploadPanel = document.getElementById("upload-panel");
+  const recoveryArea = document.getElementById("recovery-area");
+  const recentJobsBar = document.getElementById("recent-jobs-bar");
+  const recentJobsList = document.getElementById("recent-jobs-list");
+  const recoverForm = document.getElementById("recover-form");
+  const recoverInput = document.getElementById("recover-input");
+  const recoverBtn = document.getElementById("recover-btn");
+  const recoverMsg = document.getElementById("recover-msg");
+  const fileInput = document.getElementById("pdf-input");
+  const loadingPanel = document.getElementById("loading-panel");
+  const loadingTitle = document.getElementById("loading-title");
+  const loadingSub = document.getElementById("loading-sub");
+  const errorPanel = document.getElementById("error-panel");
+  const errorText = document.getElementById("error-text");
+  const reportPanel = document.getElementById("report-panel");
+  const verdictBadge = document.getElementById("verdict-badge");
+  const reportFilename = document.getElementById("report-filename");
+  const reportMeta = document.getElementById("report-meta");
+  const metricsGrid = document.getElementById("metrics-grid");
+  const defectsBlock = document.getElementById("defects-block");
+  const defectsList = document.getElementById("defects-list");
+  const warningsBlock = document.getElementById("warnings-block");
+  const warningsList = document.getElementById("warnings-list");
+  const checkoutPanel = document.getElementById("checkout-panel");
+  const alreadyPassedNote = document.getElementById("already-passed-note");
+  const btnCheckout = document.getElementById("btn-checkout");
+  const readyPanel = document.getElementById("ready-panel");
+  const compareGrid = document.getElementById("compare-grid");
+  const btnDownload = document.getElementById("btn-download");
+  const btnNewFile = document.getElementById("btn-new-file");
+  const btnRetryUpload = document.getElementById("btn-retry-upload");
+
+  if (!uploadPanel || !fileInput) return;
+
+  let currentJob = null;
+  let currentToken = null;
+  let pollTimer = null;
+  let awaitingPaymentConfirm = false;
+
+  function show(el) { if (el) el.classList.remove("hidden"); }
+  function hide(el) { if (el) el.classList.add("hidden"); }
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fmt(tpl, vars) {
+    return String(tpl || "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ""));
+  }
+
+  function translateIssue(msg) {
+    if (!isZh || !msg) return msg;
+    const s = String(msg);
+    let m;
+    if ((m = s.match(/^Found (\d+) object-level \/ICCBased color space\(s\)/))) {
+      return `检测到 ${m[1]} 处对象级 /ICCBased 色彩配置文件（IngramSpark 会直接拒稿）。`;
+    }
+    if ((m = s.match(/^Found (\d+) RGB\/CalRGB\/Lab color usage\(s\)/))) {
+      return `检测到 ${m[1]} 处 RGB / CalRGB / Lab 色彩对象（印刷版必须为纯 DeviceCMYK 或 DeviceGray）。`;
+    }
+    if ((m = s.match(/^Found (\d+) live transparency construct\(s\)/))) {
+      return `检测到 ${m[1]} 处未拼合的活透明层（PDF/X-1a:2001 严禁活透明层）。`;
+    }
+    if ((m = s.match(/^Unembedded font\(s\): (.+)\.$/))) {
+      return `存在未嵌入字体：${m[1]}。`;
+    }
+    if ((m = s.match(/^Max Total Ink Coverage ([\d.]+)% exceeds ([\d.]+)% limit \(([\d.]+)% pixels over\)\.$/))) {
+      return `最大总墨量（TAC）达 ${m[1]}%，超过 ${m[2]}% 印刷上限（全页 ${m[3]}% 的像素超标）。`;
+    }
+    if (s.startsWith("Missing PDF/X /OutputIntents")) {
+      return "缺少 PDF/X 输出意图（/OutputIntents / /GTS_PDFX）声明。";
+    }
+    if ((m = s.match(/^(\d+) page\(s\) missing \/TrimBox\.$/))) {
+      return `有 ${m[1]} 页缺少裁切框（/TrimBox）。`;
+    }
+    if ((m = s.match(/^(\d+) page\(s\) missing \/BleedBox\.$/))) {
+      return `有 ${m[1]} 页缺少出血框（/BleedBox）。`;
+    }
+    if ((m = s.match(/^Metadata reveals Canva \(Creator='(.*)'\)\.$/))) {
+      return `文件元数据暴露了 Canva 导出标记（Creator='${m[1]}'）。`;
+    }
+    if ((m = s.match(/^(\d+) placed image\(s\) below 300 DPI \(lowest: ([\d.]+) DPI on page (\d+)\)\.$/))) {
+      return `有 ${m[1]} 张图片有效分辨率低于 300 DPI（最低为第 ${m[3]} 页的 ${m[2]} DPI）。`;
+    }
+    if (s.includes("Creem payment is not configured")) {
+      return "当前为本地测试模式，尚未配置 Creem 支付密钥（CREEM_API_KEY / CREEM_PRODUCT_ID）。如需测试付费后的真实修复与下载界面，请触发本地模拟 Webhook。";
+    }
+    if (s.includes("not a valid PDF")) {
+      return "上传的文件不是有效的 PDF 文件（文件头校验未通过）。";
+    }
+    if (s.includes("encrypted") || s.includes("password")) {
+      return "不支持加密或带密码保护的 PDF，请先解除密码后再上传。";
+    }
+    if (s.includes("Could not open PDF file")) {
+      return "无法打开该 PDF 文件（文件可能已损坏或格式不受支持）。";
+    }
+    if (s.includes("Strict PDF/X-1a quality gate blocked delivery")) {
+      return `质检熔断：自动转换后严格复检仍有未通过项，为避免交付不合格文件已拦截发货。原详情：${s}`;
+    }
+    if ((m = s.match(/exceeds the (\d+) MB upload limit/))) {
+      return `文件体积超过 ${m[1]} MB 上传上限。`;
+    }
+    if ((m = s.match(/Rate limit exceeded \(max (\d+)/))) {
+      return `请求过于频繁（每小时最多检测 ${m[1]} 次），请稍后再试。`;
+    }
+    return s;
+  }
+
+  function selectedPreset() {
+    const checked = document.querySelector('input[name="preset"]:checked');
+    return checked ? checked.value : (cfg.defaultPreset || "ingramspark_cover");
+  }
+
+  function showError(msg) {
+    hide(loadingPanel);
+    errorText.textContent = translateIssue(msg);
+    show(errorPanel);
+    try {
+      errorPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (_) {}
+  }
+
+  const RECENT_KEY = "inkcap_recent_jobs";
+  function loadRecentJobs() {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      const list = JSON.parse(raw || "[]");
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      return Array.isArray(list) ? list.filter((x) => x && x.jobId && x.token && (x.ts || 0) >= cutoff) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function saveRecentJob(jobId, token, filename) {
+    try {
+      const list = loadRecentJobs().filter((x) => x.jobId !== jobId);
+      list.unshift({ jobId, token, filename: filename || "manuscript.pdf", ts: Date.now() });
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3)));
+      renderRecentJobs();
+    } catch (_) {}
+  }
+  function renderRecentJobs() {
+    if (!recentJobsBar || !recentJobsList) return;
+    const list = loadRecentJobs();
+    if (!list.length) {
+      hide(recentJobsBar);
+      return;
+    }
+    recentJobsList.innerHTML = list.map((item) => `
+      <button type="button" class="recent-chip" data-job="${esc(item.jobId)}" data-token="${esc(item.token)}" title="${esc(item.filename)}">${esc(item.filename)}</button>
+    `).join("");
+    show(recentJobsBar);
+  }
+
+  function resetToUpload() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    currentJob = null;
+    currentToken = null;
+    awaitingPaymentConfirm = false;
+    fileInput.value = "";
+    hide(loadingPanel);
+    hide(errorPanel);
+    hide(reportPanel);
+    hide(readyPanel);
+    hide(alreadyPassedNote);
+    show(uploadPanel);
+    show(recoveryArea);
+    renderRecentJobs();
+    if (window.location.search) {
+      const keepLang = new URLSearchParams(window.location.search).get("lang");
+      const nextUrl = keepLang ? `${window.location.pathname}?lang=${encodeURIComponent(keepLang)}` : window.location.pathname;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }
+
+  function renderMetrics(pre) {
+    const tacBad = pre.max_tac_pct > 240.0;
+    const pdfxBad = !pre.pdfx_version || !pre.has_pdfx_output_intent;
+    const colorBad = (pre.object_icc_count + pre.device_rgb_object_count) > 0;
+    const transBad = pre.transparency_issue_count > 0;
+    const fontBad = (pre.unembedded_fonts || []).length > 0;
+    const boxBad = (pre.pages_missing_trimbox + pre.pages_missing_bleedbox) > 0;
+
+    const cells = [
+      { label: t.metric_tac || "Max Ink (TAC)", val: `${pre.max_tac_pct.toFixed(1)}%`, bad: tacBad },
+      { label: t.metric_pdfx || "PDF/X-1a:2001", val: pdfxBad ? (t.metric_pdfx_missing || "MISSING") : (t.metric_pdfx_ok || "COMPLIANT"), bad: pdfxBad },
+      { label: t.metric_color || "Obj ICC / RGB", val: `${pre.object_icc_count} / ${pre.device_rgb_object_count}`, bad: colorBad },
+      { label: t.metric_trans || "Transparency", val: `${pre.transparency_issue_count}`, bad: transBad },
+      { label: t.metric_fonts || "Unembedded Fonts", val: `${(pre.unembedded_fonts || []).length}`, bad: fontBad },
+      { label: t.metric_boxes || "Missing Boxes", val: `${pre.pages_missing_trimbox + pre.pages_missing_bleedbox}`, bad: boxBad },
+    ];
+    metricsGrid.innerHTML = cells.map((c) => `
+      <div class="metric-cell ${c.bad ? "metric-bad" : "metric-ok"}">
+        <span class="metric-label">${esc(c.label)}</span>
+        <span class="metric-val">${esc(c.val)}</span>
+      </div>
+    `).join("");
+  }
+
+  function renderJob(job, token) {
+    currentJob = job;
+    currentToken = token;
+    hide(uploadPanel);
+    hide(recoveryArea);
+    hide(errorPanel);
+    saveRecentJob(job.job_id, token, job.filename);
+
+    const pre = job.pre_inspect;
+    if (!pre) return;
+
+    reportFilename.textContent = job.filename;
+    const kb = (job.file_size_bytes / 1024).toFixed(1);
+    const box = pre.first_page_mediabox_in ? `${pre.first_page_mediabox_in[0]}" × ${pre.first_page_mediabox_in[1]}"` : "—";
+    reportMeta.textContent = fmt(t.meta_tpl || "{pages} page(s) · {kb} KB · Page 1 size {box}", {
+      pages: job.page_count,
+      kb,
+      box,
+    });
+
+    if (pre.passed_strict) {
+      verdictBadge.textContent = t.verdict_pass || "PASSES STRICT PDF/X-1a CHECKS";
+      verdictBadge.className = "verdict-badge verdict-pass";
+      show(alreadyPassedNote);
+    } else {
+      verdictBadge.textContent = fmt(t.verdict_fail || "LIKELY REJECTED · {n} DEFECT(S) FOUND", {
+        n: pre.defect_count,
+      });
+      verdictBadge.className = "verdict-badge verdict-fail";
+      hide(alreadyPassedNote);
+    }
+
+    renderMetrics(pre);
+
+    if (pre.errors && pre.errors.length) {
+      defectsList.innerHTML = pre.errors.map((e) => `<li>${esc(translateIssue(e))}</li>`).join("");
+      show(defectsBlock);
+    } else {
+      hide(defectsBlock);
+    }
+
+    const warnItems = (pre.warnings || []).map(translateIssue);
+    if (pre.low_dpi_images && pre.low_dpi_images.length) {
+      pre.low_dpi_images.forEach((img) => {
+        warnItems.push(fmt(t.low_dpi_tpl || 'Page {page}: image is {dpi} DPI ({wpx}×{hpx}px at {win}"×{hin}") — below 285 DPI.', {
+          page: img.page,
+          dpi: img.effective_dpi,
+          wpx: img.width_px,
+          hpx: img.height_px,
+          win: img.width_in,
+          hin: img.height_in,
+        }));
+      });
+    }
+    if (warnItems.length) {
+      warningsList.innerHTML = warnItems.map((w) => `<li>${esc(w)}</li>`).join("");
+      show(warningsBlock);
+    } else {
+      hide(warningsBlock);
+    }
+
+    const radio = document.querySelector(`input[name="preset"][value="${job.preset}"]`);
+    if (radio) radio.checked = true;
+
+    show(reportPanel);
+
+    if (job.status === "ready" && job.download_url) {
+      awaitingPaymentConfirm = false;
+      hide(loadingPanel);
+      hide(checkoutPanel);
+      renderReady(pre, job.post_inspect, job.download_url);
+      show(readyPanel);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    } else if (job.status === "paid" || job.status === "processing") {
+      awaitingPaymentConfirm = false;
+      hide(checkoutPanel);
+      hide(readyPanel);
+      loadingTitle.textContent = t.loading_paid_title || "Payment confirmed — fixing your PDF to PDF/X-1a:2001…";
+      loadingSub.textContent = t.loading_paid_sub || "Running LittleCMS2 ink separation, vector-safe transparency flattening, and Ghostscript PDF/X-1a verification.";
+      show(loadingPanel);
+      startPolling(job.job_id, token);
+    } else if (job.status === "failed") {
+      awaitingPaymentConfirm = false;
+      hide(loadingPanel);
+      show(checkoutPanel);
+      showError(job.error_message || t.err_convert_fallback || "Conversion failed. Please try again.");
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    } else if (awaitingPaymentConfirm && job.status === "checkout_pending") {
+      hide(checkoutPanel);
+      hide(readyPanel);
+      loadingTitle.textContent = t.loading_verify_title || "Verifying payment & preparing your fixed PDF…";
+      loadingSub.textContent = t.loading_verify_sub || "Waiting for Creem confirmation (usually 2–5 seconds).";
+      show(loadingPanel);
+    } else {
+      awaitingPaymentConfirm = false;
+      hide(loadingPanel);
+      hide(readyPanel);
+      show(checkoutPanel);
+    }
+  }
+
+  function renderReady(pre, post, downloadUrl) {
+    btnDownload.href = downloadUrl;
+    if (!post) {
+      compareGrid.innerHTML = "";
+      return;
+    }
+    const cards = [
+      { label: t.metric_tac || "Max Ink (TAC)", val: `${pre.max_tac_pct.toFixed(1)}% → ${post.max_tac_pct.toFixed(1)}%` },
+      { label: t.metric_color || "Obj ICC / RGB", val: `${pre.object_icc_count + pre.device_rgb_object_count} → ${post.object_icc_count + post.device_rgb_object_count}` },
+      { label: t.metric_trans || "Transparency", val: `${pre.transparency_issue_count} → ${post.transparency_issue_count}` },
+      { label: t.metric_fonts || "Unembedded Fonts", val: `${(pre.unembedded_fonts || []).length} → ${(post.unembedded_fonts || []).length}` },
+    ];
+    compareGrid.innerHTML = cards.map((c) => `
+      <div class="compare-card"><span>${esc(c.label)}</span><strong>${esc(c.val)}</strong></div>
+    `).join("");
+  }
+
+  async function fetchJobStatus(jobId, token, sync = false) {
+    const qs = `token=${encodeURIComponent(token)}${sync ? "&sync=1" : ""}`;
+    const resp = await fetch(`/api/jobs/${encodeURIComponent(jobId)}?${qs}`);
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || fmt(t.err_load_fallback || "Could not load job ({status})", { status: resp.status }));
+    }
+    return resp.json();
+  }
+
+  function startPolling(jobId, token, syncWhenPending = false) {
+    if (pollTimer) return;
+    let ticks = 0;
+    pollTimer = setInterval(async () => {
+      ticks += 1;
+      try {
+        const doSync = syncWhenPending && ticks >= 2 && ticks % 2 === 0;
+        const updated = await fetchJobStatus(jobId, token, doSync);
+        renderJob(updated, token);
+        if (updated.status === "ready" || updated.status === "failed") {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        } else if (ticks >= 45) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          awaitingPaymentConfirm = false;
+          hide(loadingPanel);
+          show(checkoutPanel);
+          showError(fmt(t.err_timeout_tpl || "Still waiting on payment or conversion confirmation. Job ID: {jobId}", { jobId }));
+        }
+      } catch (err) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        showError(err.message);
+      }
+    }, 2000);
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (cfg.maxUploadMb && file.size > cfg.maxUploadMb * 1024 * 1024) {
+      showError(fmt(t.err_size_tpl || "File is {mb} MB, over the {max} MB limit.", {
+        mb: (file.size / (1024 * 1024)).toFixed(1),
+        max: cfg.maxUploadMb,
+      }));
+      return;
+    }
+    hide(uploadPanel);
+    hide(recoveryArea);
+    hide(errorPanel);
+    hide(reportPanel);
+    loadingTitle.textContent = t.loading_inspect_title || "Inspecting PDF with Ghostscript & pikepdf…";
+    loadingSub.textContent = t.loading_inspect_sub || "Measuring exact CMYK Total Ink Coverage, color spaces, transparency, and bleed boxes.";
+    show(loadingPanel);
+
+    const form = new FormData();
+    form.append("file", file);
+    form.append("preset", selectedPreset());
+
+    try {
+      const resp = await fetch("/api/inspect", { method: "POST", body: form });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || fmt(t.err_inspect_fallback || "Inspection failed (HTTP {status})", { status: resp.status }));
+      }
+      sessionStorage.setItem("inkcap_job", JSON.stringify({ jobId: data.job_id, token: data.token }));
+      renderJob(data, data.token);
+    } catch (err) {
+      show(uploadPanel);
+      show(recoveryArea);
+      showError(err.message);
+    }
+  }
+
+  uploadPanel.addEventListener("click", () => fileInput.click());
+  uploadPanel.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener("change", () => handleFile(fileInput.files[0]));
+  uploadPanel.addEventListener("dragover", (e) => { e.preventDefault(); uploadPanel.classList.add("drag-over"); });
+  uploadPanel.addEventListener("dragleave", () => uploadPanel.classList.remove("drag-over"));
+  uploadPanel.addEventListener("drop", (e) => {
+    e.preventDefault();
+    uploadPanel.classList.remove("drag-over");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  if (btnNewFile) btnNewFile.addEventListener("click", resetToUpload);
+  if (btnRetryUpload) btnRetryUpload.addEventListener("click", resetToUpload);
+
+  if (recentJobsList) {
+    recentJobsList.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".recent-chip");
+      if (!btn) return;
+      const jid = btn.getAttribute("data-job");
+      const tok = btn.getAttribute("data-token");
+      if (!jid || !tok) return;
+      hide(uploadPanel);
+      hide(recoveryArea);
+      hide(errorPanel);
+      loadingTitle.textContent = t.loading_report_title || "Loading your preflight report…";
+      loadingSub.textContent = "";
+      show(loadingPanel);
+      try {
+        const job = await fetchJobStatus(jid, tok);
+        renderJob(job, tok);
+      } catch (err) {
+        show(uploadPanel);
+        show(recoveryArea);
+        showError(err.message);
+      }
+    });
+  }
+
+  if (recoverForm && recoverInput && recoverBtn) {
+    recoverForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ref = (recoverInput.value || "").trim();
+      hide(recoverMsg);
+      if (ref.length < 6) {
+        recoverMsg.textContent = t.recover_empty || "Please paste your Creem Order ID (e.g. ord_...).";
+        show(recoverMsg);
+        return;
+      }
+      recoverBtn.disabled = true;
+      recoverBtn.textContent = t.recover_loading || "Looking up order…";
+      try {
+        const resp = await fetch("/api/recover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order_ref: ref }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(resp.status === 404 ? (t.recover_not_found || data.detail) : (data.detail || `HTTP ${resp.status}`));
+        }
+        renderJob(data, data.token);
+      } catch (err) {
+        recoverMsg.textContent = translateIssue(err.message);
+        show(recoverMsg);
+      } finally {
+        recoverBtn.disabled = false;
+        recoverBtn.textContent = t.recover_btn || "Recover download";
+      }
+    });
+  }
+
+  renderRecentJobs();
+
+  if (btnCheckout) {
+    btnCheckout.addEventListener("click", async () => {
+      if (!currentJob || !currentToken) return;
+      btnCheckout.disabled = true;
+      btnCheckout.textContent = t.btn_creating_checkout || "Creating secure Creem checkout…";
+      hide(errorPanel);
+      try {
+        const resp = await fetch(`/api/jobs/${encodeURIComponent(currentJob.job_id)}/checkout?token=${encodeURIComponent(currentToken)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preset: selectedPreset() }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.detail || fmt(t.err_checkout_fallback || "Checkout error (HTTP {status})", { status: resp.status }));
+        if (data.download_url) {
+          window.location.href = data.download_url;
+          return;
+        }
+        window.location.href = data.checkout_url;
+      } catch (err) {
+        btnCheckout.disabled = false;
+        btnCheckout.textContent = t.btn_checkout_default || `Fix & Download PDF/X-1a — ${cfg.priceDisplay || "$9"} One-Time`;
+        showError(err.message);
+      }
+    });
+  }
+
+  // Resume flow when returning from Creem success_url (?job=...&token=...&paid=1)
+  (async function resumeFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const jobId = params.get("job");
+    const token = params.get("token");
+    const paidFlag = params.get("paid");
+    if (!jobId || !token) return;
+    hide(uploadPanel);
+    hide(recoveryArea);
+    loadingTitle.textContent = paidFlag
+      ? (t.loading_verify_title || "Verifying payment & preparing your fixed PDF…")
+      : (t.loading_report_title || "Loading your preflight report…");
+    loadingSub.textContent = t.loading_verify_sub || "Waiting for Creem confirmation (usually 2–5 seconds).";
+    show(loadingPanel);
+    try {
+      if (paidFlag) awaitingPaymentConfirm = true;
+      const job = await fetchJobStatus(jobId, token);
+      renderJob(job, token);
+      if (paidFlag && job.status === "checkout_pending") {
+        startPolling(jobId, token, true);
+      }
+    } catch (err) {
+      awaitingPaymentConfirm = false;
+      show(uploadPanel);
+      show(recoveryArea);
+      showError(err.message);
+    }
+  })();
+})();

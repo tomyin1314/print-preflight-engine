@@ -1,0 +1,122 @@
+<section class="tool-shell" id="preflight-tool" aria-label="{{ t.aria_tool }}">
+  <div class="crop-mark tl" aria-hidden="true"></div>
+  <div class="crop-mark tr" aria-hidden="true"></div>
+  <div class="crop-mark bl" aria-hidden="true"></div>
+  <div class="crop-mark br" aria-hidden="true"></div>
+
+  <!-- Step 1: Upload -->
+  <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-label="{{ t.step1_badge }}">
+    <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
+    <div class="dropzone-badge">{{ t.step1_badge }}</div>
+    <p class="dropzone-title">{{ t.drop_title_pre }}<span class="link-like">{{ t.drop_title_link }}</span></p>
+    <p class="dropzone-sub">
+      {{ t.drop_sub_1 }}
+      <br />{{ t.drop_sub_2 }}
+    </p>
+  </div>
+
+  <!-- Recent checks (localStorage) & Creem Order Recovery -->
+  <div id="recovery-area" class="recovery-area">
+    <div id="recent-jobs-bar" class="recent-jobs hidden">
+      <span class="recent-label">{{ t.recent_title }}</span>
+      <div id="recent-jobs-list" class="recent-chips"></div>
+    </div>
+    <details class="recover-drawer" id="recover-drawer">
+      <summary>{{ t.recover_summary }}</summary>
+      <form id="recover-form" class="recover-form" novalidate>
+        <input type="text" id="recover-input" placeholder="{{ t.recover_placeholder }}" autocomplete="off" />
+        <button type="submit" id="recover-btn" class="btn-ghost">{{ t.recover_btn }}</button>
+      </form>
+      <p id="recover-msg" class="recover-msg hidden" role="alert"></p>
+    </details>
+  </div>
+
+  <!-- Progress state -->
+  <div id="loading-panel" class="status-box hidden" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div>
+      <strong id="loading-title">{{ t.loading_title_init }}</strong>
+      <p id="loading-sub" class="muted">{{ t.loading_sub_init }}</p>
+    </div>
+  </div>
+
+  <!-- Error banner -->
+  <div id="error-panel" class="alert alert-danger hidden" role="alert">
+    <strong id="error-text">{{ t.err_default }}</strong>
+    <button type="button" class="btn-ghost" id="btn-retry-upload">{{ t.btn_retry }}</button>
+  </div>
+
+  <!-- Step 2: Free Preflight Report -->
+  <div id="report-panel" class="hidden">
+    <div class="report-head">
+      <div>
+        <div id="verdict-badge" class="verdict-badge">{{ t.verdict_default }}</div>
+        <h2 id="report-filename" class="report-filename">manuscript.pdf</h2>
+        <p id="report-meta" class="muted"></p>
+      </div>
+      <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
+    </div>
+
+    <div class="metrics-grid" id="metrics-grid"></div>
+
+    <div id="defects-block" class="issue-block hidden">
+      <h3>{{ t.defects_heading }}</h3>
+      <ul id="defects-list" class="issue-list"></ul>
+    </div>
+
+    <div id="warnings-block" class="issue-block issue-warn hidden">
+      <h3>{{ t.warnings_heading }}</h3>
+      <ul id="warnings-list" class="issue-list"></ul>
+      <p class="honest-note">{{ t.low_dpi_honest }}</p>
+    </div>
+
+    <!-- Step 3: One-Time Fix Checkout -->
+    <div id="checkout-panel" class="checkout-box">
+      <div id="already-passed-note" class="pass-notice hidden">
+        {{ t.already_passed_note }}
+      </div>
+      <div class="checkout-head">
+        <div>
+          <span class="dropzone-badge">{{ t.step2_badge }}</span>
+          <h3>{{ t.checkout_title }}</h3>
+          <p class="muted">{{ t.checkout_desc }}</p>
+        </div>
+        <div class="price-pill">
+          <span class="price-num">{{ price_display }}</span>
+          <span class="price-sub">{{ t.price_sub }}</span>
+        </div>
+      </div>
+
+      <fieldset class="preset-group">
+        <legend>{{ t.preset_legend }}</legend>
+        {% for p in presets %}
+        <label class="preset-card">
+          <input type="radio" name="preset" value="{{ p.id }}" {% if p.id == default_preset %}checked{% endif %} />
+          <span class="preset-body">
+            <strong>{{ p.label }}</strong>
+            <span>{{ p.subtitle }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </fieldset>
+
+      <div class="checkout-actions">
+        <button type="button" id="btn-checkout" class="btn-primary">
+          {{ t.btn_checkout }}
+        </button>
+        <p class="checkout-footnote">{{ t.checkout_footnote }}</p>
+      </div>
+    </div>
+
+    <!-- Step 4: Paid / Processing / Ready Download -->
+    <div id="ready-panel" class="ready-box hidden">
+      <div class="verdict-badge verdict-pass">{{ t.ready_badge }}</div>
+      <h3>{{ t.ready_title }}</h3>
+      <div id="compare-grid" class="compare-grid"></div>
+      <div class="ready-actions">
+        <a id="btn-download" class="btn-primary btn-download" href="#">{{ t.btn_download }}</a>
+        <p class="muted">{{ t.ready_ttl }}</p>
+      </div>
+    </div>
+  </div>
+</section>
