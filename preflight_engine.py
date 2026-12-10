@@ -64,6 +64,40 @@ Image.MAX_IMAGE_PIXELS = 250_000_000
 BLEED_PT = 9.0  # 0.125 in = 9.0 pt = 3.175 mm
 CROP_MARGIN_PT = 18.0  # Extra margin around BleedBox when commercial crop marks are drawn
 
+BASE14_FONTS: frozenset[str] = frozenset(
+    {
+        "Helvetica",
+        "Helvetica-Bold",
+        "Helvetica-Oblique",
+        "Helvetica-BoldOblique",
+        "Times-Roman",
+        "Times-Bold",
+        "Times-Italic",
+        "Times-BoldItalic",
+        "Courier",
+        "Courier-Bold",
+        "Courier-Oblique",
+        "Courier-BoldOblique",
+        "Symbol",
+        "ZapfDingbats",
+    }
+)
+
+
+def _strip_subset_prefix(font_name: str) -> str:
+    return re.sub(r"^[A-Z]{6}\+", "", font_name.strip().lstrip("/"))
+
+
+def _parse_gs_font_substitutions(gs_output: str) -> list[tuple[str, str]]:
+    """Return list of (original_font, substituted_font) reported by Ghostscript."""
+    hits: list[tuple[str, str]] = []
+    for m in re.finditer(r"Substituting font\s+(\S+)\s+for\s+([^\.\r\n]+)", gs_output):
+        sub_font = m.group(1).strip()
+        orig_font = m.group(2).strip()
+        if (orig_font, sub_font) not in hits:
+            hits.append((orig_font, sub_font))
+    return hits
+
 BleedMode = Literal["all4", "kdp_interior", "none"]
 ColorMode = Literal["cmyk", "gray"]
 
@@ -133,7 +167,10 @@ class PreflightReport:
     transparency_issue_count: int
     transparency_samples: list[str] = field(default_factory=list)
     unembedded_fonts: list[str] = field(default_factory=list)
+    unembedded_nonstandard_fonts: list[str] = field(default_factory=list)
     total_fonts_seen: int = 0
+    has_existing_bleed: bool = False
+    min_bleed_in: float = 0.0
     low_dpi_images: list[LowDpiIssue] = field(default_factory=list)
     searchable_word_count: int = 0
     max_tac_pct: float = 0.0
@@ -304,7 +341,7 @@ def _scan_resources(
 def _measure_tac_and_swatches(
     pdf_path: Path,
     gs_exe: str | None,
-    sample_pages: int = 5,
+    sample_pages: int = 20,
     render_dpi: int = 100,
     trim_offset_x_pt: float = 0.0,
     trim_offset_y_pt: float = 0.0,
@@ -321,6 +358,8 @@ def _measure_tac_and_swatches(
 
     Uses Ghostscript `tiff32nc` (raw CMYK output WITHOUT re-running a second color transform on
     existing DeviceCMYK objects when possible) to read exact plate ink percentages.
+    Checks ALL pages when n_pages <= sample_pages, or stratified pages across the whole book
+    (always including page 1, middle pages, and last page) when n_pages > sample_pages.
     """
     max_tac = 0.0
     p999_vals: list[float] = []
@@ -332,11 +371,26 @@ def _measure_tac_and_swatches(
 
     with fitz.open(pdf_path) as doc:
         n_pages = len(doc)
-        pages_to_check = list(range(1, min(n_pages, sample_pages) + 1))
+        if n_pages <= sample_pages:
+            pages_to_check = list(range(1, n_pages + 1))
+        else:
+            raw_pts = np.linspace(1, n_pages, sample_pages)
+            pages_to_check = sorted({int(round(x)) for x in raw_pts})
+            if 1 not in pages_to_check:
+                pages_to_check.insert(0, 1)
 
     if gs_exe:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
+            gs_src = pdf_path
+            if len(pages_to_check) < n_pages:
+                # Extract only the stratified sample pages so GS scans across the entire book
+                gs_src = tmp_dir / "stratified_sample.pdf"
+                with pikepdf.open(pdf_path) as spdf:
+                    sub = pikepdf.Pdf.new()
+                    for pno in pages_to_check:
+                        sub.pages.append(spdf.pages[pno - 1])
+                    sub.save(gs_src)
             out_pattern = str(tmp_dir / "page_%03d.tif")
             cmd = [
                 gs_exe,
@@ -350,11 +404,11 @@ def _measure_tac_and_swatches(
                 "-dBufferSpace=67108864",
                 f"-r{render_dpi}",
                 "-dFirstPage=1",
-                f"-dLastPage={pages_to_check[-1]}",
+                f"-dLastPage={len(pages_to_check)}",
                 f"-sOutputFile={out_pattern}",
-                str(pdf_path),
+                str(gs_src),
             ]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             tifs = sorted(tmp_dir.glob("page_*.tif"))
             if proc.returncode == 0 and tifs:
                 for idx, tif in enumerate(tifs, start=1):
@@ -444,7 +498,7 @@ def inspect_pdf(
     pdf_path: Path,
     gs_exe: str | None = None,
     tac_limit: float = 240.0,
-    tac_sample_pages: int = 5,
+    tac_sample_pages: int = 20,
     tac_dpi: int = 100,
 ) -> PreflightReport:
     pdf_path = Path(pdf_path)
@@ -482,9 +536,10 @@ def inspect_pdf(
         first_trim = _box_size_in(pdf.pages[0].obj.get("/TrimBox"))
         first_bleed = _box_size_in(pdf.pages[0].obj.get("/BleedBox"))
 
-        # Check TrimBox offset on page 1 for patch coordinate alignment (X and Y separately for kdp_interior!)
+        # Check TrimBox offset on page 1 for patch coordinate alignment & existing bleed detection
         tb_raw = pdf.pages[0].obj.get("/TrimBox")
-        mb_raw = pdf.pages[0].obj.get("/MediaBox")
+        bb_raw = pdf.pages[0].obj.get("/BleedBox")
+        mb_raw = pdf.pages[0].obj.get("/CropBox") or pdf.pages[0].obj.get("/MediaBox")
         trim_offset_x_pt = (
             float(tb_raw[0]) - float(mb_raw[0])
             if tb_raw is not None and mb_raw is not None
@@ -495,6 +550,19 @@ def inspect_pdf(
             if tb_raw is not None and mb_raw is not None
             else 0.0
         )
+        min_bleed_in = 0.0
+        has_existing_bleed = False
+        if tb_raw is not None and (bb_raw is not None or mb_raw is not None):
+            outer = bb_raw if bb_raw is not None else mb_raw
+            bl_l_pt = max(0.0, float(tb_raw[0]) - float(outer[0]))
+            bl_b_pt = max(0.0, float(tb_raw[1]) - float(outer[1]))
+            bl_r_pt = max(0.0, float(outer[2]) - float(tb_raw[2]))
+            bl_t_pt = max(0.0, float(outer[3]) - float(tb_raw[3]))
+            # KDP interior has 0pt gutter on one horizontal side; check outer 3 sides if one side is 0
+            horiz_max = max(bl_l_pt, bl_r_pt)
+            eff_min_pt = min(bl_t_pt, bl_b_pt, horiz_max) if (bl_l_pt < 0.5 or bl_r_pt < 0.5) else min(bl_l_pt, bl_r_pt, bl_t_pt, bl_b_pt)
+            min_bleed_in = round(eff_min_pt / 72.0, 3)
+            has_existing_bleed = eff_min_pt >= 8.2  # >= ~0.114" (~0.125" standard bleed)
 
         for idx, page in enumerate(pdf.pages, start=1):
             pobj = page.obj
@@ -575,6 +643,7 @@ def inspect_pdf(
     )
 
     has_canva = "canva" in creator.lower() or "canva" in producer.lower()
+    unembedded_nonstd = sorted(f for f in unembedded_fonts if _strip_subset_prefix(f) not in BASE14_FONTS)
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -584,7 +653,11 @@ def inspect_pdf(
         errors.append(f"Found {len(rgb_hits)} RGB/CalRGB/Lab color usage(s) (must be pure DeviceCMYK or DeviceGray).")
     if trans_hits:
         errors.append(f"Found {len(trans_hits)} live transparency construct(s) (forbidden in PDF/X-1a:2001).")
-    if unembedded_fonts:
+    if unembedded_nonstd:
+        errors.append(
+            f"Unembedded custom font(s) missing font data (cannot auto-embed without font substitution): {', '.join(unembedded_nonstd)}. Re-export with all fonts embedded."
+        )
+    elif unembedded_fonts:
         errors.append(f"Unembedded font(s): {', '.join(sorted(unembedded_fonts))}.")
     if max_tac > tac_limit + 1.0:
         errors.append(
@@ -596,6 +669,14 @@ def inspect_pdf(
         errors.append(f"{pages_missing_trim} page(s) missing /TrimBox.")
     if pages_missing_bleed > 0:
         warnings.append(f"{pages_missing_bleed} page(s) missing /BleedBox.")
+    if has_existing_bleed and first_trim is not None:
+        warnings.append(
+            f"Existing {min_bleed_in:.3f}\" bleed detected (TrimBox {first_trim[0]}\"×{first_trim[1]}\" inside {first_media[0]}\"×{first_media[1]}\") — InkCap preserves your TrimBox and avoids double-bleed."
+        )
+    elif first_trim is not None and min_bleed_in < 0.01:
+        warnings.append(
+            "No bleed margin detected (0.00\" bleed; TrimBox equals page size) — use a Cover or KDP Interior bleed preset if artwork reaches the page edge."
+        )
     if has_canva:
         warnings.append(f"Metadata reveals Canva (Creator='{creator}').")
     if low_dpi:
@@ -626,7 +707,10 @@ def inspect_pdf(
         transparency_issue_count=len(trans_hits),
         transparency_samples=trans_hits[:8],
         unembedded_fonts=sorted(unembedded_fonts),
+        unembedded_nonstandard_fonts=unembedded_nonstd,
         total_fonts_seen=len(all_fonts),
+        has_existing_bleed=has_existing_bleed,
+        min_bleed_in=min_bleed_in,
         low_dpi_images=low_dpi,
         searchable_word_count=word_count,
         max_tac_pct=max_tac,
@@ -1623,25 +1707,46 @@ def _compute_page_boxes(
     bleed_mode: BleedMode,
     bleed_pt: float,
     crop_marks: bool,
+    exist_bleed: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
 ) -> dict[str, Any]:
+    """Compute output MediaBox/BleedBox/TrimBox while honoring any existing TrimBox bleed inset.
+
+    `exist_bleed` is `(ex_l, ex_r, ex_t, ex_b)` in points (TrimBox inset inside input CropBox/MediaBox).
+    - When `bleed_mode == "none"`: adds 0pt padding and preserves the exact existing TrimBox inset.
+    - When `bleed_mode in ("all4", "kdp_interior")`: only adds missing bleed (`max(0, req - existing)`)
+      so a file exported from Canva "with bleed" (e.g. 6.25"x9.25" with 6"x9" TrimBox) is NEVER double-bled.
+    """
+    ex_l, ex_r, ex_t, ex_b = exist_bleed
     extra = CROP_MARGIN_PT if crop_marks else 0.0
     if bleed_mode == "none":
         bl_l = bl_r = bl_t = bl_b = 0.0
     elif bleed_mode == "kdp_interior":
         # KDP rule: odd (recto/right, pidx 0,2,4..) bleed on right/top/bottom; even (verso/left) on left/top/bottom; 0 gutter!
         is_odd = (pidx % 2 == 0)
-        bl_l = 0.0 if is_odd else bleed_pt
-        bl_r = bleed_pt if is_odd else 0.0
-        bl_t = bleed_pt
-        bl_b = bleed_pt
+        req_l = 0.0 if is_odd else bleed_pt
+        req_r = bleed_pt if is_odd else 0.0
+        req_t = bleed_pt
+        req_b = bleed_pt
+        bl_l = 0.0 if ex_l >= req_l - 0.5 else max(0.0, req_l - ex_l)
+        bl_r = 0.0 if ex_r >= req_r - 0.5 else max(0.0, req_r - ex_r)
+        bl_t = 0.0 if ex_t >= req_t - 0.5 else max(0.0, req_t - ex_t)
+        bl_b = 0.0 if ex_b >= req_b - 0.5 else max(0.0, req_b - ex_b)
     else:
-        bl_l = bl_r = bl_t = bl_b = bleed_pt
+        bl_l = 0.0 if ex_l >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_l)
+        bl_r = 0.0 if ex_r >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_r)
+        bl_t = 0.0 if ex_t >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_t)
+        bl_b = 0.0 if ex_b >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_b)
 
     new_w = w + bl_l + bl_r + 2 * extra
     new_h = h + bl_t + bl_b + 2 * extra
-    tx0 = extra + bl_l
-    ty0_pdf = extra + bl_b
-    ty0_fitz = extra + bl_t
+    cx0 = extra + bl_l
+    cy0_pdf = extra + bl_b
+    cy0_fitz = extra + bl_t
+    # TrimBox sits inside content box by original existing bleed insets
+    tx0 = cx0 + ex_l
+    tx1 = cx0 + w - ex_r
+    ty0_pdf = cy0_pdf + ex_b
+    ty1_pdf = cy0_pdf + h - ex_t
     return {
         "w": w,
         "h": h,
@@ -1649,18 +1754,28 @@ def _compute_page_boxes(
         "bl_r": bl_r,
         "bl_t": bl_t,
         "bl_b": bl_b,
+        "ex_l": ex_l,
+        "ex_r": ex_r,
+        "ex_t": ex_t,
+        "ex_b": ex_b,
         "extra": extra,
         "new_w": new_w,
         "new_h": new_h,
+        "content_x0": cx0,
+        "content_x1": cx0 + w,
+        "content_y0_pdf": cy0_pdf,
+        "content_y1_pdf": cy0_pdf + h,
+        "content_y0_fitz": cy0_fitz,
+        "content_y1_fitz": cy0_fitz + h,
         "tx0": tx0,
-        "tx1": tx0 + w,
+        "tx1": tx1,
         "ty0_pdf": ty0_pdf,
-        "ty1_pdf": ty0_pdf + h,
-        "ty0_fitz": ty0_fitz,
-        "ty1_fitz": ty0_fitz + h,
+        "ty1_pdf": ty1_pdf,
+        "ty0_fitz": cy0_fitz + ex_t,
+        "ty1_fitz": cy0_fitz + h - ex_b,
         "MediaBox": [0.0, 0.0, round(new_w, 4), round(new_h, 4)],
         "BleedBox": [round(extra, 4), round(extra, 4), round(new_w - extra, 4), round(new_h - extra, 4)],
-        "TrimBox": [round(tx0, 4), round(ty0_pdf, 4), round(tx0 + w, 4), round(ty0_pdf + h, 4)],
+        "TrimBox": [round(tx0, 4), round(ty0_pdf, 4), round(tx1, 4), round(ty1_pdf, 4)],
     }
 
 
@@ -1695,57 +1810,77 @@ def _add_mirror_bleed_for_pages(
     box_list: list[dict[str, Any]],
     draw_crops: bool = False,
     strip_dpi: int = 300,
+    is_cmyk: bool = True,
+    limiter: _CmykInkLimiter | None = None,
 ) -> None:
-    """Expand each page of `src_pdf` with 300 DPI mirror-edge bleed strips keeping inner content untouched."""
+    """Expand each pure-vector page of `src_pdf` with native DeviceCMYK/DeviceGray bleed strips.
+
+    Renders bleed strips directly in CMYK (or Gray) via fitz.csCMYK/csGRAY and embeds them as
+    native DeviceCMYK/DeviceGray Image XObjects via pikepdf so K=100% solid black stays exact
+    (0,0,0,100%) across the trim line instead of turning into 4-color rich black.
+    """
     src_doc = fitz.open(src_pdf)
     out_doc = fitz.open()
+    per_page_strips: list[list[tuple[np.ndarray, float, float, float, float]]] = []
     try:
+        cs = fitz.csCMYK if is_cmyk else fitz.csGRAY
+        nch = 4 if is_cmyk else 1
         for pidx, b in enumerate(box_list):
             spage = src_doc[pidx]
             w, h = b["w"], b["h"]
             bl_l, bl_r, bl_t, bl_b = b["bl_l"], b["bl_r"], b["bl_t"], b["bl_b"]
             extra = b["extra"]
+            cx0, cx1 = b["content_x0"], b["content_x1"]
+            cy0_f, cy1_f = b["content_y0_fitz"], b["content_y1_fitz"]
+            cy0_p, cy1_p = b["content_y0_pdf"], b["content_y1_pdf"]
             tx0, tx1 = b["tx0"], b["tx1"]
             ty0_f, ty1_f = b["ty0_fitz"], b["ty1_fitz"]
 
             npage = out_doc.new_page(width=b["new_w"], height=b["new_h"])
+            strips_for_page: list[tuple[np.ndarray, float, float, float, float]] = []
 
-            def insert_flipped_strip(
+            def collect_strip(
                 clip_rect: fitz.Rect,
-                dest_rect: fitz.Rect,
+                pdf_x: float,
+                pdf_y: float,
+                pdf_w: float,
+                pdf_h: float,
                 flip_x: bool = False,
                 flip_y: bool = False,
             ) -> None:
-                if dest_rect.is_empty or clip_rect.is_empty:
+                if clip_rect.is_empty or pdf_w <= 0 or pdf_h <= 0:
                     return
-                pix = spage.get_pixmap(clip=clip_rect, dpi=strip_dpi, alpha=False)
-                img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+                pix = spage.get_pixmap(clip=clip_rect, dpi=strip_dpi, colorspace=cs, alpha=False)
+                arr = np.frombuffer(pix.samples, dtype=np.uint8)
+                arr = arr.reshape((pix.height, pix.width, 4)) if nch == 4 else arr.reshape((pix.height, pix.width))
                 if flip_x:
-                    img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                    arr = arr[:, ::-1]
                 if flip_y:
-                    img = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                bio = io.BytesIO()
-                img.save(bio, format="PNG")
-                npage.insert_image(dest_rect, stream=bio.getvalue(), keep_proportion=False)
+                    arr = arr[::-1, :]
+                arr = np.ascontiguousarray(arr)
+                if is_cmyk and limiter is not None:
+                    arr, _ = limiter.clamp_array(arr, use_icc=False)
+                strips_for_page.append((arr, pdf_x, pdf_y, pdf_w, pdf_h))
 
             if bl_l > 0:
-                insert_flipped_strip(fitz.Rect(0, 0, min(bl_l, w), h), fitz.Rect(extra, ty0_f, tx0, ty1_f), flip_x=True)
+                collect_strip(fitz.Rect(0, 0, min(bl_l, w), h), extra, cy0_p, bl_l, h, flip_x=True)
             if bl_r > 0:
-                insert_flipped_strip(fitz.Rect(max(0, w - bl_r), 0, w, h), fitz.Rect(tx1, ty0_f, tx1 + bl_r, ty1_f), flip_x=True)
+                collect_strip(fitz.Rect(max(0, w - bl_r), 0, w, h), cx1, cy0_p, bl_r, h, flip_x=True)
             if bl_t > 0:
-                insert_flipped_strip(fitz.Rect(0, 0, w, min(bl_t, h)), fitz.Rect(tx0, extra, tx1, ty0_f), flip_y=True)
+                collect_strip(fitz.Rect(0, 0, w, min(bl_t, h)), cx0, cy1_p, w, bl_t, flip_y=True)
             if bl_b > 0:
-                insert_flipped_strip(fitz.Rect(0, max(0, h - bl_b), w, h), fitz.Rect(tx0, ty1_f, tx1, ty1_f + bl_b), flip_y=True)
+                collect_strip(fitz.Rect(0, max(0, h - bl_b), w, h), cx0, extra, w, bl_b, flip_y=True)
             if bl_l > 0 and bl_t > 0:
-                insert_flipped_strip(fitz.Rect(0, 0, min(bl_l, w), min(bl_t, h)), fitz.Rect(extra, extra, tx0, ty0_f), flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(0, 0, min(bl_l, w), min(bl_t, h)), extra, cy1_p, bl_l, bl_t, flip_x=True, flip_y=True)
             if bl_r > 0 and bl_t > 0:
-                insert_flipped_strip(fitz.Rect(max(0, w - bl_r), 0, w, min(bl_t, h)), fitz.Rect(tx1, extra, tx1 + bl_r, ty0_f), flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(max(0, w - bl_r), 0, w, min(bl_t, h)), cx1, cy1_p, bl_r, bl_t, flip_x=True, flip_y=True)
             if bl_l > 0 and bl_b > 0:
-                insert_flipped_strip(fitz.Rect(0, max(0, h - bl_b), min(bl_l, w), h), fitz.Rect(extra, ty1_f, tx0, ty1_f + bl_b), flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(0, max(0, h - bl_b), min(bl_l, w), h), extra, extra, bl_l, bl_b, flip_x=True, flip_y=True)
             if bl_r > 0 and bl_b > 0:
-                insert_flipped_strip(fitz.Rect(max(0, w - bl_r), max(0, h - bl_b), w, h), fitz.Rect(tx1, ty1_f, tx1 + bl_r, ty1_f + bl_b), flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(max(0, w - bl_r), max(0, h - bl_b), w, h), cx1, extra, bl_r, bl_b, flip_x=True, flip_y=True)
 
-            npage.show_pdf_page(fitz.Rect(tx0, ty0_f, tx1, ty1_f), src_doc, pidx)
+            per_page_strips.append(strips_for_page)
+            npage.show_pdf_page(fitz.Rect(cx0, cy0_f, cx1, cy1_f), src_doc, pidx)
             if draw_crops:
                 shape = npage.new_shape()
                 gap = max(bl_t, bl_l, bl_r, bl_b, 4.0) + 2.0
@@ -1765,6 +1900,40 @@ def _add_mirror_bleed_for_pages(
     finally:
         out_doc.close()
         src_doc.close()
+
+    # Prepend native DeviceCMYK/DeviceGray bleed strip XObjects beneath the vector content
+    if any(per_page_strips):
+        with pikepdf.open(out_pdf, allow_overwriting_input=True) as pdf:
+            for page, strips in zip(pdf.pages, per_page_strips):
+                if not strips:
+                    continue
+                pres = page.obj.get("/Resources")
+                if not isinstance(pres, pikepdf.Dictionary):
+                    pres = pikepdf.Dictionary()
+                    page.obj["/Resources"] = pres
+                xdict = pres.get("/XObject")
+                if not isinstance(xdict, pikepdf.Dictionary):
+                    xdict = pikepdf.Dictionary()
+                    pres["/XObject"] = xdict
+                cmds: list[bytes] = []
+                for sidx, (arr, px, py, pw, ph) in enumerate(strips):
+                    sname = f"/BleedS{sidx}"
+                    while pikepdf.Name(sname) in xdict:
+                        sname += "x"
+                    img_stream = _encode_raster_xobject(
+                        pdf, arr, is_cmyk=is_cmyk, compression="flate"
+                    )
+                    xdict[pikepdf.Name(sname)] = img_stream
+                    cmds.append(f"q {pw:.4f} 0 0 {ph:.4f} {px:.4f} {py:.4f} cm {sname} Do Q\n".encode("ascii"))
+                bg_cmd = pdf.make_stream(b"".join(cmds))
+                existing = page.obj.get("/Contents")
+                if existing is None:
+                    page.obj["/Contents"] = bg_cmd
+                elif isinstance(existing, pikepdf.Array):
+                    page.obj["/Contents"] = pikepdf.Array([bg_cmd, *list(existing)])
+                else:
+                    page.obj["/Contents"] = pikepdf.Array([bg_cmd, existing])
+            pdf.save(out_pdf, compress_streams=True)
 
 
 def _heal_edge_white_fringe(arr: np.ndarray, is_cmyk: bool, pad_l: int, pad_r: int, pad_t: int, pad_b: int) -> np.ndarray:
@@ -1983,7 +2152,8 @@ def _write_pdfx_def(
 ) -> None:
     """Create Ghostscript PDFX_def.ps using official Artifex pdfmark syntax."""
     icc_posix = icc_path.resolve().as_posix()
-    safe_title = title.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    clean_title = re.sub(r"[\r\n\x00-\x1f]+", " ", title).strip()[:200]
+    safe_title = clean_title.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
     content = f"""%!
 % PDF/X-1a:2001 OutputIntent definition for Ghostscript pdfwrite
 /ICCProfile ({icc_posix}) def
@@ -2057,9 +2227,14 @@ def fix_pdf(
     source_low_dpi = _collect_low_dpi_issues(input_pdf)
 
     orig_title = input_pdf.stem
+    src_unembedded_fonts: set[str] = set()
     with pikepdf.open(input_pdf) as pdf:
         if pdf.docinfo and "/Title" in pdf.docinfo:
             orig_title = str(pdf.docinfo["/Title"])
+        vis_f: set[tuple[int, int]] = set()
+        for pidx_f, p_f in enumerate(pdf.pages, start=1):
+            _scan_resources(p_f.obj.get("/Resources"), pidx_f, vis_f, set(), [], [], [], src_unembedded_fonts, set())
+    src_unembedded_nonstd = sorted(f for f in src_unembedded_fonts if _strip_subset_prefix(f) not in BASE14_FONTS)
 
     limiter = _CmykInkLimiter(
         target_icc=target_icc_path,
@@ -2096,6 +2271,9 @@ def fix_pdf(
         hybrid_pages = 0
         full_raster_pages = 0
 
+        existing_bleed_preserved_pages = 0
+        gs_substitutions: list[tuple[str, str]] = []
+
         with pikepdf.open(norm_pdf) as npdf:
             n_pages = len(npdf.pages)
             for pidx, page in enumerate(npdf.pages):
@@ -2105,7 +2283,20 @@ def fix_pdf(
                 raw_h = float(eff_box[3]) - mb_y0
                 rot = int(page.obj.get("/Rotate", 0)) % 360
                 vis_w, vis_h = (raw_h, raw_w) if rot in (90, 270) else (raw_w, raw_h)
-                binfo = _compute_page_boxes(vis_w, vis_h, pidx, bleed_mode, bleed_pt, crop_marks)
+                exist_bleed = (0.0, 0.0, 0.0, 0.0)
+                orig_tb = page.obj.get("/TrimBox")
+                if orig_tb is not None and rot == 0:
+                    ex_l = max(0.0, float(orig_tb[0]) - mb_x0)
+                    ex_b = max(0.0, float(orig_tb[1]) - mb_y0)
+                    ex_r = max(0.0, (mb_x0 + raw_w) - float(orig_tb[2]))
+                    ex_t = max(0.0, (mb_y0 + raw_h) - float(orig_tb[3]))
+                    if ex_l + ex_r < raw_w * 0.5 and ex_t + ex_b < raw_h * 0.5:
+                        exist_bleed = (ex_l, ex_r, ex_t, ex_b)
+                        if max(exist_bleed) >= 4.0:
+                            existing_bleed_preserved_pages += 1
+                binfo = _compute_page_boxes(
+                    vis_w, vis_h, pidx, bleed_mode, bleed_pt, crop_marks, exist_bleed=exist_bleed
+                )
                 binfo["mb_x0"] = mb_x0
                 binfo["mb_y0"] = mb_y0
                 binfo["rot"] = rot
@@ -2180,7 +2371,10 @@ def fix_pdf(
                         ]
                     )
                 rcmd.extend([f"-sOutputFile={pat}", str(trans_only_src)])
-                rp = subprocess.run(rcmd, capture_output=True, text=True)
+                rp = subprocess.run(rcmd, capture_output=True, text=True, timeout=180)
+                for pair in _parse_gs_font_substitutions((rp.stdout or "") + "\n" + (rp.stderr or "")):
+                    if pair not in gs_substitutions:
+                        gs_substitutions.append(pair)
                 if rp.returncode != 0:
                     raise RuntimeError(f"Ghostscript flatten chunk {fp}-{lp} failed: {rp.stderr[-400:]}")
                 out_tifs = sorted(tmp_dir.glob(f"flat_w{wi}_*.tif"))
@@ -2225,6 +2419,8 @@ def fix_pdf(
                 box_list=[box_list[pidx] for pidx in vec_indices],
                 draw_crops=crop_marks,
                 strip_dpi=flatten_dpi,
+                is_cmyk=is_cmyk,
+                limiter=limiter,
             )
 
         # Assemble combined 0-transparency PDF in exact page order
@@ -2258,11 +2454,11 @@ def fix_pdf(
                                 page_res["/Font"] = _copy_foreign_obj(out_pdf_obj, src_res["/Font"])
                             if "/ColorSpace" in src_res:
                                 page_res["/ColorSpace"] = _copy_foreign_obj(out_pdf_obj, src_res["/ColorSpace"])
-                        sx = b["tx0"] - b.get("mb_x0", 0.0)
-                        sy = b["ty0_pdf"] - b.get("mb_y0", 0.0)
-                        # Clip lifted vector text strictly to TrimBox so off-page glyphs never leak into bleed
+                        sx = b["content_x0"] - b.get("mb_x0", 0.0)
+                        sy = b["content_y0_pdf"] - b.get("mb_y0", 0.0)
+                        # Clip lifted vector text strictly to source content box so off-page glyphs never leak into added bleed
                         shift_cmd = (
-                            f"q {b['tx0']:.4f} {b['ty0_pdf']:.4f} {b['w']:.4f} {b['h']:.4f} re W n "
+                            f"q {b['content_x0']:.4f} {b['content_y0_pdf']:.4f} {b['w']:.4f} {b['h']:.4f} re W n "
                             f"1 0 0 1 {sx:.4f} {sy:.4f} cm\n"
                         ).encode("ascii")
                         content_parts.extend([shift_cmd, ov, b"\nQ\n"])
@@ -2303,7 +2499,10 @@ def fix_pdf(
             gs,
             "-dBATCH",
             "-dNOPAUSE",
-            "-dNOSAFER",  # Required so PDFX_def.ps can read local ICC file stream
+            "-dSAFER",
+            f"--permit-file-read={icc_posix}",
+            f"--permit-file-read={pdfx_def.resolve().as_posix()}",
+            f"--permit-file-read={assembled_pdf.resolve().as_posix()}",
             "-sDEVICE=pdfwrite",
             "-dCompatibilityLevel=1.3",
             "-dPDFX=true",
@@ -2344,7 +2543,10 @@ def fix_pdf(
             )
 
         cmd.extend([f"-sOutputFile={gs_out}", str(pdfx_def), str(assembled_pdf)])
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        for pair in _parse_gs_font_substitutions((proc.stdout or "") + "\n" + (proc.stderr or "")):
+            if pair not in gs_substitutions:
+                gs_substitutions.append(pair)
         gs_sec = time.perf_counter() - t3
         if proc.returncode != 0 or not gs_out.exists():
             raise RuntimeError(
@@ -2485,6 +2687,20 @@ def fix_pdf(
         "pages_full_raster": full_raster_pages,
         "vector_text_blocks_lifted": lifted_blocks_total,
         "blend_tac_clamped_pages": blend_tac_clamped_pages,
+        "existing_bleed_preserved_pages": existing_bleed_preserved_pages,
+        "substituted_fonts": [{"original": o, "substituted": s} for o, s in gs_substitutions],
+        "substituted_nonstandard_fonts": (
+            [
+                {"original": o, "substituted": s}
+                for o, s in gs_substitutions
+                if _strip_subset_prefix(o) not in BASE14_FONTS
+            ]
+            + [
+                {"original": f, "substituted": "Ghostscript-fallback"}
+                for f in src_unembedded_nonstd
+                if not any(_strip_subset_prefix(o) == _strip_subset_prefix(f) for o, _ in gs_substitutions)
+            ]
+        ),
         "color_norm_stats": norm_stats,
         "bleed_mode": bleed_mode,
         "crop_marks": crop_marks,
@@ -2512,7 +2728,7 @@ def main() -> None:
 
     p_ins = sub.add_parser("inspect", help="Inspect a PDF for IngramSpark/KDP compliance")
     p_ins.add_argument("input", type=Path)
-    p_ins.add_argument("--tac-pages", type=int, default=5)
+    p_ins.add_argument("--tac-pages", type=int, default=20)
     p_ins.add_argument("--tac-dpi", type=int, default=100)
 
     p_fix = sub.add_parser("fix", help="Fix a PDF into compliant PDF/X-1a:2001 with <=240%% TAC & mirror bleed")

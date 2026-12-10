@@ -31,6 +31,11 @@
   const btnCheckout = document.getElementById("btn-checkout");
   const readyPanel = document.getElementById("ready-panel");
   const compareGrid = document.getElementById("compare-grid");
+  const readyLowDpiNote = document.getElementById("ready-low-dpi-note");
+  const readyLowDpiList = document.getElementById("ready-low-dpi-list");
+  const paidFailedPanel = document.getElementById("paid-failed-panel");
+  const paidFailedReason = document.getElementById("paid-failed-reason");
+  const paidFailedRefs = document.getElementById("paid-failed-refs");
   const btnDownload = document.getElementById("btn-download");
   const btnNewFile = document.getElementById("btn-new-file");
   const btnRetryUpload = document.getElementById("btn-retry-upload");
@@ -65,8 +70,20 @@
     if ((m = s.match(/^Found (\d+) live transparency construct\(s\)/))) {
       return `检测到 ${m[1]} 处未拼合的活透明层（PDF/X-1a:2001 严禁活透明层）。`;
     }
+    if ((m = s.match(/^Unembedded custom font\(s\) missing font data \(cannot auto-embed without font substitution\): (.+)\. Re-export/))) {
+      return `存在未嵌入的外部自定义字体（PDF 内缺少字形数据，无法自动嵌入且会被替换成其他字体）：${m[1]}。请回 Canva/Word 重新导出并勾选“嵌入字体”。`;
+    }
     if ((m = s.match(/^Unembedded font\(s\): (.+)\.$/))) {
       return `存在未嵌入字体：${m[1]}。`;
+    }
+    if ((m = s.match(/^Existing ([\d.]+)" bleed detected \(TrimBox ([\d.]+)"×([\d.]+)" inside ([\d.]+)"×([\d.]+)"\)/))) {
+      return `检测到文件已自带 ${m[1]} 英寸出血（裁切框 ${m[2]}"×${m[3]}"，整页 ${m[4]}"×${m[5]}"）——InkCap 会自动保留原裁切框，绝不重复加出血。`;
+    }
+    if (s.startsWith("No bleed margin detected")) {
+      return "检测到当前文件无出血边（0.00\" 出血，裁切框与整页同尺寸）——如果画面顶到页面边缘，请选择带出血的封面或内页预设。";
+    }
+    if (s.includes("already been paid")) {
+      return "该任务已完成付款，请勿重复付费。请刷新状态或凭任务编号 / Creem 订单号联系客服协助或全额退款。";
     }
     if ((m = s.match(/^Max Total Ink Coverage ([\d.]+)% exceeds ([\d.]+)% limit \(([\d.]+)% pixels over\)\.$/))) {
       return `最大总墨量（TAC）达 ${m[1]}%，超过 ${m[2]}% 印刷上限（全页 ${m[3]}% 的像素超标）。`;
@@ -166,6 +183,7 @@
     hide(errorPanel);
     hide(reportPanel);
     hide(readyPanel);
+    hide(paidFailedPanel);
     hide(alreadyPassedNote);
     show(uploadPanel);
     show(recoveryArea);
@@ -262,7 +280,8 @@
       hide(warningsBlock);
     }
 
-    const radio = document.querySelector(`input[name="preset"][value="${job.preset}"]`);
+    const presetValue = (pre.has_existing_bleed && job.status === "inspected") ? "no_bleed_cmyk" : job.preset;
+    const radio = document.querySelector(`input[name="preset"][value="${presetValue}"]`);
     if (radio) radio.checked = true;
 
     show(reportPanel);
@@ -271,13 +290,15 @@
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(checkoutPanel);
-      renderReady(pre, job.post_inspect, job.download_url);
+      hide(paidFailedPanel);
+      renderReady(pre, job.post_inspect, job.download_url, job.source_low_dpi_warnings);
       show(readyPanel);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     } else if (job.status === "paid" || job.status === "processing") {
       awaitingPaymentConfirm = false;
       hide(checkoutPanel);
       hide(readyPanel);
+      hide(paidFailedPanel);
       loadingTitle.textContent = t.loading_paid_title || "Payment confirmed — fixing your PDF to PDF/X-1a:2001…";
       loadingSub.textContent = t.loading_paid_sub || "Running LittleCMS2 ink separation, vector-safe transparency flattening, and Ghostscript PDF/X-1a verification.";
       show(loadingPanel);
@@ -285,12 +306,27 @@
     } else if (job.status === "failed") {
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
-      show(checkoutPanel);
-      showError(job.error_message || t.err_convert_fallback || "Conversion failed. Please try again.");
+      hide(readyPanel);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (job.paid_at) {
+        // NEVER re-show Pay button once paid!
+        hide(checkoutPanel);
+        if (paidFailedReason) paidFailedReason.textContent = translateIssue(job.error_message || t.err_convert_fallback || "Conversion failed.");
+        if (paidFailedRefs) {
+          const refs = [`Job ID: ${job.job_id}`];
+          if (job.order_id) refs.push(`Order ID: ${job.order_id}`);
+          paidFailedRefs.textContent = refs.join("  ·  ");
+        }
+        show(paidFailedPanel);
+      } else {
+        hide(paidFailedPanel);
+        show(checkoutPanel);
+        showError(job.error_message || t.err_convert_fallback || "Conversion failed. Please try again.");
+      }
     } else if (awaitingPaymentConfirm && job.status === "checkout_pending") {
       hide(checkoutPanel);
       hide(readyPanel);
+      hide(paidFailedPanel);
       loadingTitle.textContent = t.loading_verify_title || "Verifying payment & preparing your fixed PDF…";
       loadingSub.textContent = t.loading_verify_sub || "Waiting for Creem confirmation (usually 2–5 seconds).";
       show(loadingPanel);
@@ -298,12 +334,29 @@
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(readyPanel);
+      hide(paidFailedPanel);
       show(checkoutPanel);
     }
   }
 
-  function renderReady(pre, post, downloadUrl) {
+  function renderReady(pre, post, downloadUrl, sourceLowDpi) {
     btnDownload.href = downloadUrl;
+    if (readyLowDpiNote && readyLowDpiList) {
+      const dpiItems = (sourceLowDpi && sourceLowDpi.length) ? sourceLowDpi : (pre.low_dpi_images || []);
+      if (dpiItems.length) {
+        readyLowDpiList.innerHTML = dpiItems.map((img) => `<li>${esc(fmt(t.low_dpi_tpl || 'Page {page}: image is {dpi} DPI ({wpx}×{hpx}px at {win}"×{hin}") — below 285 DPI.', {
+          page: img.page,
+          dpi: img.effective_dpi,
+          wpx: img.width_px,
+          hpx: img.height_px,
+          win: img.width_in,
+          hin: img.height_in,
+        }))}</li>`).join("");
+        show(readyLowDpiNote);
+      } else {
+        hide(readyLowDpiNote);
+      }
+    }
     if (!post) {
       compareGrid.innerHTML = "";
       return;
@@ -513,6 +566,10 @@
       if (paidFlag) awaitingPaymentConfirm = true;
       const job = await fetchJobStatus(jobId, token);
       renderJob(job, token);
+      // Scrub private access token from browser URL bar / history once loaded
+      const keepLang = params.get("lang");
+      const cleanUrl = keepLang ? `${window.location.pathname}?lang=${encodeURIComponent(keepLang)}` : window.location.pathname;
+      window.history.replaceState({}, "", cleanUrl);
       if (paidFlag && job.status === "checkout_pending") {
         startPolling(jobId, token, true);
       }

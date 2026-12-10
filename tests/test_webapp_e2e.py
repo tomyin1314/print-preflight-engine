@@ -111,11 +111,15 @@ def _make_settings(tmp_path: Path, **overrides) -> Settings:
         price_usd_display="$9",
         max_upload_bytes=1 * 1024 * 1024,  # 1 MB for fast size-limit test
         max_pages=10,
+        max_page_dim_in=24.0,
+        max_page_area_sq_in=320.0,
         max_concurrent_jobs=2,
         inspect_timeout_sec=30,
         fix_timeout_sec=30,
         rate_limit_per_hour=5,
         file_ttl_hours=24,
+        trust_proxy_headers=False,
+        ip_hash_salt="test_salt_123",
         creem_api_key="creem_test_key",
         creem_product_id="prod_test_9usd",
         creem_webhook_secret="whsec_super_secret",
@@ -192,6 +196,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
                 "id": f"ch_{job_id[:8]}",
                 "status": "completed",
                 "request_id": job_id,
+                "product": {"id": settings.creem_product_id},
                 "order": {"id": "ord_999", "status": "paid", "amount": 900, "currency": "USD"},
             },
         }
@@ -239,7 +244,8 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
 
 
 def test_security_guardrails_size_magic_pages_and_rate_limit(tmp_path):
-    settings = _make_settings(tmp_path, max_upload_bytes=100 * 1024, max_pages=3, rate_limit_per_hour=2)
+    # 3 rejected attempts (big/fake/too_many) + 2 valid uploads = 5 attempts before 6th hits 429
+    settings = _make_settings(tmp_path, max_upload_bytes=100 * 1024, max_pages=3, rate_limit_per_hour=5)
     app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
 
     with TestClient(app) as client:
@@ -417,6 +423,7 @@ def test_quality_gate_blocks_false_green_pass_when_post_inspect_fails(tmp_path):
                 "id": "ch_qgate",
                 "request_id": jid,
                 "status": "completed",
+                "product": {"id": settings.creem_product_id},
                 "order": {"id": "ord_qgate", "status": "paid"},
                 "metadata": {"job_id": jid},
             },
@@ -461,6 +468,7 @@ def test_order_recovery_returns_only_paid_orders_by_creem_order_id(tmp_path):
                 "id": "ch_unpaid_secret_99",
                 "request_id": j1,
                 "status": "completed",
+                "product": {"id": settings.creem_product_id},
                 "order": {"id": "ord_creem_paid_7788", "status": "paid"},
                 "metadata": {"job_id": j1},
             },
@@ -476,6 +484,266 @@ def test_order_recovery_returns_only_paid_orders_by_creem_order_id(tmp_path):
         assert rj["token"] == t1
         assert rj["status"] == "ready"
         assert rj["download_url"] is not None
+
+
+def test_probe1_xff_spoofing_blocked_and_failed_uploads_consume_rate_limit(tmp_path):
+    """Probe 1 regression: rotating X-Forwarded-For cannot bypass rate limit; failed uploads consume quota."""
+    settings = _make_settings(tmp_path, rate_limit_per_hour=3, trust_proxy_headers=False)
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
+    ok_pdf = _make_valid_pdf_bytes(1)
+
+    with TestClient(app) as client:
+        # Attempt 1: corrupt/non-PDF with spoofed XFF still consumes quota
+        r1 = client.post(
+            "/api/inspect",
+            files={"file": ("bad.pdf", b"not-a-pdf", "application/pdf")},
+            headers={"X-Forwarded-For": "10.0.0.1"},
+        )
+        assert r1.status_code == 400
+        # Attempts 2 & 3: valid uploads with rotating XFF headers succeed
+        r2 = client.post(
+            "/api/inspect",
+            files={"file": ("ok1.pdf", ok_pdf, "application/pdf")},
+            headers={"X-Forwarded-For": "10.0.0.2"},
+        )
+        r3 = client.post(
+            "/api/inspect",
+            files={"file": ("ok2.pdf", ok_pdf, "application/pdf")},
+            headers={"X-Forwarded-For": "10.0.0.3"},
+        )
+        assert r2.status_code == 200 and r3.status_code == 200
+        # Attempt 4: fresh spoofed XFF MUST STILL hit 429 because trust_proxy_headers=False
+        r4 = client.post(
+            "/api/inspect",
+            files={"file": ("ok3.pdf", ok_pdf, "application/pdf")},
+            headers={"X-Forwarded-For": "192.0.2.99"},
+        )
+        assert r4.status_code == 429
+
+
+def test_probe2_paid_failed_job_cannot_double_charge_and_stays_recoverable(tmp_path):
+    """Probe 2 regression: paid job that fails quality gate blocks re-checkout (409), ignores duplicate webhook, and remains recoverable."""
+    settings = _make_settings(tmp_path)
+    fix_calls = []
+    checkout_calls = []
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        fix_calls.append(1)
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    async def fake_checkout(*, job_id: str, **_kw):
+        checkout_calls.append(job_id)
+        return CheckoutSession(checkout_id=f"ch_{len(checkout_calls)}", checkout_url="https://checkout.creem.io/x")
+
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail, fix_fn=fake_fix, checkout_fn=fake_checkout)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("hard.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        jid, tok = r.json()["job_id"], r.json()["token"]
+        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"}).status_code == 200
+        assert len(checkout_calls) == 1
+
+        payload = {
+            "id": "evt_p2_1",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_1",
+                "request_id": jid,
+                "status": "completed",
+                "product": {"id": settings.creem_product_id},
+                "order": {"id": "ord_paid_failed_42", "status": "paid"},
+            },
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        sig = _sign_creem(raw, settings.creem_webhook_secret)
+        assert client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig}).status_code == 200
+        assert len(fix_calls) == 1
+
+        st = client.get(f"/api/jobs/{jid}?token={tok}").json()
+        assert st["status"] == "failed"
+        assert st["paid_at"] is not None
+        assert st["order_id"] == "ord_paid_failed_42"
+
+        # 1. Second checkout attempt on already-paid failed job MUST be rejected with 409 (no double charge!)
+        ck2 = client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"})
+        assert ck2.status_code == 409
+        assert len(checkout_calls) == 1
+        assert app.state.db.get_job(jid)["creem_checkout_id"] == "ch_1"
+
+        # 2. Webhook retry on already-paid failed job MUST return already_processed=True without re-running fix
+        wh_retry = client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig})
+        assert wh_retry.status_code == 200 and wh_retry.json()["already_processed"] is True
+        assert len(fix_calls) == 1
+
+        # 3. Order recovery MUST still return the paid failed job so user can retrieve Job ID / refund details
+        rec = client.post("/api/recover", json={"order_ref": "ord_paid_failed_42"})
+        assert rec.status_code == 200
+        assert rec.json()["job_id"] == jid
+        assert rec.json()["status"] == "failed"
+        assert rec.json()["paid_at"] is not None
+        assert rec.json()["order_id"] == "ord_paid_failed_42"
+
+
+def test_probe3_creem_webhook_rejects_mismatched_product_id(tmp_path):
+    """Probe 3 regression: signed Creem webhook for a different product_id MUST NOT unlock this job."""
+    settings = _make_settings(tmp_path, creem_product_id="prod_inkcap_9usd")
+    fix_calls = []
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        fix_calls.append(1)
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("doc.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        jid, tok = r.json()["job_id"], r.json()["token"]
+
+        # Valid HMAC signature, but wrong product_id (e.g. a $1 product on the same Creem account)
+        bad_prod_payload = {
+            "id": "evt_wrong_prod",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_cheap",
+                "request_id": jid,
+                "status": "completed",
+                "product": {"id": "prod_cheap_1usd"},
+                "order": {"id": "ord_cheap_1", "status": "paid"},
+            },
+        }
+        raw = json.dumps(bad_prod_payload).encode("utf-8")
+        sig = _sign_creem(raw, settings.creem_webhook_secret)
+        wh = client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig})
+        assert wh.status_code == 200
+        assert wh.json().get("ignored_event") == "checkout.completed"
+        assert len(fix_calls) == 0
+
+        # Missing product_id completely must also be ignored
+        no_prod_payload = {
+            "id": "evt_no_prod",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_none",
+                "request_id": jid,
+                "status": "completed",
+                "order": {"id": "ord_none_1", "status": "paid"},
+            },
+        }
+        raw2 = json.dumps(no_prod_payload).encode("utf-8")
+        sig2 = _sign_creem(raw2, settings.creem_webhook_secret)
+        wh2 = client.post("/api/webhooks/creem", content=raw2, headers={"creem-signature": sig2})
+        assert wh2.status_code == 200 and wh2.json().get("ignored_event") == "checkout.completed"
+        assert len(fix_calls) == 0
+
+        st = client.get(f"/api/jobs/{jid}?token={tok}").json()
+        assert st["status"] == "inspected"
+        assert st["paid_at"] is None
+
+
+def test_quality_gate_blocks_nonstandard_font_substitution(tmp_path):
+    """S3 regression: even if post-inspect sees embedded fonts, silent non-Base14 substitution MUST block delivery."""
+    settings = _make_settings(tmp_path)
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {
+            "substituted_nonstandard_fonts": [
+                {"original": "Montserrat-Bold", "substituted": "NimbusSans-Bold"}
+            ]
+        }
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("custom_font.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        jid, tok = r.json()["job_id"], r.json()["token"]
+
+        payload = {
+            "id": "evt_font_1",
+            "eventType": "checkout.completed",
+            "object": {
+                "id": "ch_font_1",
+                "request_id": jid,
+                "status": "completed",
+                "product": {"id": settings.creem_product_id},
+                "order": {"id": "ord_font_1", "status": "paid"},
+            },
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        sig = _sign_creem(raw, settings.creem_webhook_secret)
+        assert client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig}).status_code == 200
+
+        st = client.get(f"/api/jobs/{jid}?token={tok}").json()
+        assert st["status"] == "failed"
+        assert st["download_url"] is None
+        assert "Montserrat-Bold" in (st["error_message"] or "")
+
+
+def test_legal_pages_security_headers_restart_recovery_and_page_dim_limit(tmp_path):
+    """Covers Creem /privacy & /terms pages, security headers (#14), 24in/320sqin limit (#12), and startup recovery (#10)."""
+    import io
+    settings = _make_settings(tmp_path, max_page_dim_in=24.0, max_page_area_sq_in=320.0)
+    recovered_calls = []
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        recovered_calls.append(input_pdf.parent.name)
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"source_low_dpi_warnings": [{"page": 1, "effective_dpi": 140.0}]}
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix)
+    with TestClient(app) as client:
+        # 1. Privacy & Terms pages render in EN and ZH with security headers
+        for path in ("/privacy", "/terms", "/privacy?lang=zh", "/terms?lang=zh"):
+            resp = client.get(path)
+            assert resp.status_code == 200
+            assert resp.headers.get("referrer-policy") == "no-referrer"
+            assert resp.headers.get("x-content-type-options") == "nosniff"
+            assert resp.headers.get("x-frame-options") == "DENY"
+        sm = client.get("/sitemap.xml").text
+        assert "/privacy" in sm and "/terms" in sm
+
+        # 2. Oversized billboard page (26x18 in = 468 sq in) rejected with HTTP 400
+        giant = pikepdf.Pdf.new()
+        giant.add_blank_page(page_size=(26 * 72, 18 * 72))
+        buf = io.BytesIO()
+        giant.save(buf)
+        r_giant = client.post("/api/inspect", files={"file": ("poster.pdf", buf.getvalue(), "application/pdf")})
+        assert r_giant.status_code == 400
+        assert "exceeding" in r_giant.json()["detail"].lower()
+
+        # 3. Simulate a paid job left stuck in 'processing' when server restarts -> lifespan must recover it
+        r_ok = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        assert r_ok.status_code == 200
+        stuck_id, stuck_tok = r_ok.json()["job_id"], r_ok.json()["token"]
+        app.state.db.update_job(
+            stuck_id,
+            status="processing",
+            paid_at="2026-01-01T00:00:00+00:00",
+            creem_order_id="ord_restart_1",
+        )
+
+    # Boot a fresh FastAPI instance pointing at the same DB/data dir -> lifespan requeues & finishes stuck_id
+    import time
+    app2 = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix)
+    with TestClient(app2) as client2:
+        st = None
+        for _ in range(30):
+            st = client2.get(f"/api/jobs/{stuck_id}?token={stuck_tok}").json()
+            if st["status"] == "ready":
+                break
+            time.sleep(0.05)
+        assert stuck_id in recovered_calls
+        assert st is not None and st["status"] == "ready"
+        assert st["source_low_dpi_warnings"] == [{"page": 1, "effective_dpi": 140.0}]
+
 
 
 

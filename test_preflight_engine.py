@@ -322,3 +322,179 @@ def test_real_canva_exports_pass_strict_pdfx1a_and_layout_regression(tmp_path: P
         la = 0.299 * a[:, :, 0] + 0.587 * a[:, :, 1] + 0.114 * a[:, :, 2]
         lb = 0.299 * b[:, :, 0] + 0.587 * b[:, :, 1] + 0.114 * b[:, :, 2]
         assert float(np.corrcoef(la.ravel(), lb.ravel())[0, 1]) >= 0.98
+
+
+def test_s1_existing_trimbox_preserved_without_double_bleed(tmp_path: Path, gs_bin: str) -> None:
+    """S1 regression: a 6.25x9.25 PDF that ALREADY has a 6x9 TrimBox MUST NOT be double-bled to 6.5x9.5."""
+    src_raw = tmp_path / "already_bled_raw.pdf"
+    c = canvas.Canvas(str(src_raw), pagesize=(450, 666))  # 6.25 x 9.25 in
+    c.setFillColor(Color(0.1, 0.35, 0.55))
+    c.rect(0, 0, 450, 666, fill=1, stroke=0)
+    c.setFillColor(Color(1, 1, 1))
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(50, 330, "EXISTING BLEED TEST")
+    c.showPage()
+    c.save()
+
+    src = tmp_path / "already_bled.pdf"
+    with pikepdf.open(src_raw) as pdf:
+        pdf.pages[0].obj["/TrimBox"] = pikepdf.Array([9, 9, 441, 657])  # Exact 6.0 x 9.0 in inset
+        pdf.pages[0].obj["/BleedBox"] = pikepdf.Array([0, 0, 450, 666])
+        pdf.save(src)
+
+    pre = inspect_pdf(src, gs_exe=gs_bin)
+    assert pre.has_existing_bleed is True
+    assert pre.min_bleed_in == 0.125
+
+    for mode in ("all4", "none"):
+        out = tmp_path / f"out_{mode}.pdf"
+        meta = fix_pdf(
+            src,
+            out,
+            target_icc_path=ICC_CRPC1,
+            source_cmyk_icc_path=ICC_GRACOL,
+            bleed_mode=mode,
+            gs_exe=gs_bin,
+        )
+        assert meta["existing_bleed_preserved_pages"] == 1
+        post = inspect_pdf(out, gs_exe=gs_bin)
+        assert post.passed_strict_ingramspark is True, post.errors
+        assert post.first_page_mediabox_in == [6.25, 9.25]
+        assert post.first_page_bleedbox_in == [6.25, 9.25]
+        assert post.first_page_trimbox_in == [6.0, 9.0]
+        assert post.searchable_word_count == 3
+
+
+def test_s3_unembedded_custom_font_detected_and_reported(tmp_path: Path, gs_bin: str) -> None:
+    """S3 regression: unembedded non-Base14 custom font must be flagged in inspect AND reported by fix_pdf."""
+    src = tmp_path / "custom_unembedded.pdf"
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(432, 648))
+    font_dict = pikepdf.Dictionary(
+        Type=pikepdf.Name("/Font"),
+        Subtype=pikepdf.Name("/Type1"),
+        BaseFont=pikepdf.Name("/Montserrat-Bold"),
+    )
+    page.obj["/Resources"] = pikepdf.Dictionary(
+        Font=pikepdf.Dictionary(F1=pdf.make_indirect(font_dict))
+    )
+    page.obj["/Contents"] = pdf.make_stream(b"0 0 0 1 k BT /F1 18 Tf 50 500 Td (Custom Font Check) Tj ET\n")
+    pdf.save(src)
+
+    pre = inspect_pdf(src, gs_exe=gs_bin)
+    assert pre.passed_strict_ingramspark is False
+    assert "Montserrat-Bold" in pre.unembedded_fonts
+    assert "Montserrat-Bold" in pre.unembedded_nonstandard_fonts
+
+    out = tmp_path / "custom_out.pdf"
+    meta = fix_pdf(
+        src,
+        out,
+        target_icc_path=ICC_CRPC1,
+        source_cmyk_icc_path=ICC_GRACOL,
+        bleed_mode="none",
+        gs_exe=gs_bin,
+    )
+    sub_names = [x["original"] for x in meta["substituted_nonstandard_fonts"]]
+    assert any("Montserrat-Bold" in n for n in sub_names), meta
+
+
+def test_s4b_page7_high_tac_cmyk_jpeg_caught_by_inspect_and_fixed(tmp_path: Path, gs_bin: str) -> None:
+    """S4b regression: high-TAC CMYK photo hiding on page 7 (or page 25 of a 25p book) is caught & fixed."""
+    from PIL import Image
+
+    # Build a 360% TAC CMYK JPEG (C=90%, M=90%, Y=90%, K=90%)
+    cmyk_img = tmp_path / "rich360.jpg"
+    arr = np.full((120, 120, 4), int(round(0.90 * 255)), dtype=np.uint8)
+    Image.fromarray(arr, mode="CMYK").save(cmyk_img, format="JPEG", quality=95)
+
+    def _build_book(dest: Path, total_pages: int, bad_page_1based: int) -> None:
+        c = canvas.Canvas(str(dest), pagesize=(432, 648))
+        for p in range(1, total_pages + 1):
+            c.setFillColor(CMYKColor(0, 0, 0, 1))
+            c.setFont("Helvetica", 12)
+            c.drawString(50, 580, f"Page {p} clean body text")
+            if p == bad_page_1based:
+                c.drawImage(str(cmyk_img), 100, 200, width=200, height=200)
+            c.showPage()
+        c.save()
+
+    # 1. 8-page book with defect on page 7 (default tac_sample_pages=20 scans all 8 pages)
+    book8 = tmp_path / "book8_p7.pdf"
+    _build_book(book8, total_pages=8, bad_page_1based=7)
+    pre8 = inspect_pdf(book8, gs_exe=gs_bin)
+    assert pre8.passed_strict_ingramspark is False
+    assert pre8.max_tac_pct >= 330.0
+
+    fixed8 = tmp_path / "book8_p7_fixed.pdf"
+    fix_pdf(
+        book8,
+        fixed8,
+        target_icc_path=ICC_CRPC1,
+        source_cmyk_icc_path=ICC_GRACOL,
+        bleed_mode="kdp_interior",
+        gs_exe=gs_bin,
+    )
+    post8 = inspect_pdf(fixed8, gs_exe=gs_bin)
+    assert post8.passed_strict_ingramspark is True, post8.errors
+    assert post8.max_tac_pct <= 240.0 and post8.pct_pixels_over_240 == 0.0
+
+    # 2. 25-page book with defect on page 25 (last page) -> stratified sampling MUST include page 25!
+    book25 = tmp_path / "book25_p25.pdf"
+    _build_book(book25, total_pages=25, bad_page_1based=25)
+    pre25 = inspect_pdf(book25, gs_exe=gs_bin)
+    assert pre25.max_tac_pct >= 330.0
+
+
+def test_s5_pure_vector_k100_bleed_strip_stays_pure_k100(tmp_path: Path, gs_bin: str) -> None:
+    """S5 regression: pure-vector K=100% full-bleed background MUST NOT turn into 4-color rich black in bleed strips."""
+    import subprocess
+    from PIL import Image
+
+    src = tmp_path / "vec_k100.pdf"
+    c = canvas.Canvas(str(src), pagesize=(432, 648))  # 6x9 in
+    c.setFillColor(CMYKColor(0, 0, 0, 1))
+    c.rect(0, 0, 432, 648, fill=1, stroke=0)
+    c.setFillColor(CMYKColor(0, 0, 0, 0))
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(120, 320, "PURE K100 BLEED")
+    c.showPage()
+    c.save()
+
+    out = tmp_path / "vec_k100_out.pdf"
+    meta = fix_pdf(
+        src,
+        out,
+        target_icc_path=ICC_CRPC1,
+        source_cmyk_icc_path=ICC_GRACOL,
+        bleed_mode="all4",
+        gs_exe=gs_bin,
+    )
+    assert meta["pages_pure_vector"] == 1
+    post = inspect_pdf(out, gs_exe=gs_bin)
+    assert post.passed_strict_ingramspark is True, post.errors
+    assert post.max_tac_pct <= 105.0, f"Pure K100 vector bleed contaminated into 4-color black: TAC={post.max_tac_pct}%"
+
+    # Render with Ghostscript tiff32nc and sample all 4 outer bleed strips (4px inside 12.5px bleed margin @ 100 DPI)
+    tif = tmp_path / "bleed_check.tif"
+    proc = subprocess.run(
+        [gs_bin, "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=tiff32nc", "-r100", f"-sOutputFile={tif}", str(out)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0 and tif.exists(), proc.stderr
+    arr = np.array(Image.open(tif), dtype=np.float32) * (100.0 / 255.0)
+    h, w, _ = arr.shape
+    samples = [
+        arr[4, w // 2],      # top bleed strip
+        arr[h - 5, w // 2],  # bottom bleed strip
+        arr[h // 2, 4],      # left bleed strip
+        arr[h // 2, w - 5],  # right bleed strip
+    ]
+    for px in samples:
+        c_v, m_v, y_v, k_v = [float(v) for v in px]
+        assert c_v <= 1.0 and m_v <= 1.0 and y_v <= 1.0 and k_v >= 99.0, (
+            f"Bleed strip pixel not pure K100: C={c_v:.1f} M={m_v:.1f} Y={y_v:.1f} K={k_v:.1f}"
+        )
+

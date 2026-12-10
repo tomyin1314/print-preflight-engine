@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import logging
 import secrets
 import shutil
 import uuid
@@ -38,6 +39,13 @@ from app.service import (
 
 APP_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=str(APP_DIR / "templates"))
+logger = logging.getLogger("inkcap")
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
 
 
 class CheckoutRequest(BaseModel):
@@ -48,10 +56,16 @@ class RecoverRequest(BaseModel):
     order_ref: str
 
 
-def _client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",")[0].strip()
+def _client_ip(request: Request, *, trust_proxy_headers: bool = False) -> str:
+    if trust_proxy_headers:
+        for hdr in ("cf-connecting-ip", "fly-client-ip"):
+            val = request.headers.get(hdr)
+            if val and val.strip():
+                return val.strip()
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            # Prefer the rightmost entry appended by the trusted reverse proxy rather than spoofable leftmost
+            return xff.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
@@ -66,6 +80,7 @@ def _require_job_token(job: dict[str, Any] | None, token: str | None) -> dict[st
 def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
     pre_summary = summarize_issues(job["inspect_json"]) if job.get("inspect_json") else None
     post_summary = summarize_issues(job["post_inspect_json"]) if job.get("post_inspect_json") else None
+    fix_meta = job.get("fix_meta_json") or {}
     return {
         "job_id": job["id"],
         "filename": job["original_filename"],
@@ -76,9 +91,11 @@ def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
         "created_at": job["created_at"],
         "expires_at": job["expires_at"],
         "paid_at": job["paid_at"],
+        "order_id": job.get("creem_order_id"),
         "error_message": job["error_message"],
         "pre_inspect": pre_summary,
         "post_inspect": post_summary,
+        "source_low_dpi_warnings": list(fix_meta.get("source_low_dpi_warnings") or [])[:10],
         "download_url": (
             f"/api/jobs/{job['id']}/download?token={token}" if job["status"] == "ready" else None
         ),
@@ -107,6 +124,11 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         service.cleanup_expired_jobs()
+        stuck_ids = db.requeue_stuck_processing_jobs()
+        recovery_tasks = []
+        for sid in stuck_ids:
+            logger.warning("Re-queuing paid job interrupted by server restart: %s", sid)
+            recovery_tasks.append(asyncio.create_task(service.process_paid_job(sid)))
 
         async def _cleanup_loop() -> None:
             while True:
@@ -118,10 +140,20 @@ def create_app(
             yield
         finally:
             task.cancel()
+            for rt in recovery_tasks:
+                rt.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
 
     app = FastAPI(title=f"{cfg.brand_name} — Canva to IngramSpark PDF/X-1a Preflight", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
     app.state.settings = cfg
     app.state.db = db
     app.state.service = service
@@ -164,12 +196,15 @@ def create_app(
             "creem_ready": bool(cfg.creem_api_key and cfg.creem_product_id),
         }
 
+    def _req_ip_hash(request: Request) -> str:
+        return hash_ip(_client_ip(request, trust_proxy_headers=cfg.trust_proxy_headers), cfg.ip_hash_salt)
+
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
         lang = resolve_lang(request)
         ctx = _base_ctx(request, lang)
         t = ctx["t"]
-        db.log_event("page_view", client_ip_hash=hash_ip(_client_ip(request)), meta={"path": "/", "lang": lang})
+        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": "/", "lang": lang})
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="index.html",
@@ -190,7 +225,7 @@ def create_app(
         lang = resolve_lang(request)
         slug = request.url.path.lstrip("/")
         page = SEO_COPY.get(lang, SEO_COPY["en"])[slug]
-        db.log_event("page_view", client_ip_hash=hash_ip(_client_ip(request)), meta={"path": f"/{slug}", "lang": lang})
+        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": f"/{slug}", "lang": lang})
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="seo_page.html",
@@ -205,13 +240,41 @@ def create_app(
         )
         return attach_lang_cookie(resp, request, lang)
 
+    @app.get("/privacy", response_class=HTMLResponse)
+    @app.get("/terms", response_class=HTMLResponse)
+    async def legal_page(request: Request):
+        lang = resolve_lang(request)
+        ctx = _base_ctx(request, lang)
+        kind = request.url.path.lstrip("/")
+        legal = ctx["t"][f"legal_{kind}"]
+        resp = TEMPLATES.TemplateResponse(
+            request=request,
+            name="legal.html",
+            context={
+                **ctx,
+                "legal": legal,
+                "page_title": legal["title"],
+                "meta_description": legal["meta_description"],
+                "canonical_path": f"/{kind}",
+                "default_preset": "ingramspark_cover",
+            },
+        )
+        return attach_lang_cookie(resp, request, lang)
+
     @app.get("/robots.txt", response_class=PlainTextResponse)
     async def robots_txt():
         return f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {cfg.public_base_url}/sitemap.xml\n"
 
     @app.get("/sitemap.xml")
     async def sitemap_xml():
-        paths = ["/", "/fix-ingramspark-240-ink-limit", "/canva-to-pdf-x-1a-2001", "/fix-ingramspark-icc-profile-rejected"]
+        paths = [
+            "/",
+            "/fix-ingramspark-240-ink-limit",
+            "/canva-to-pdf-x-1a-2001",
+            "/fix-ingramspark-icc-profile-rejected",
+            "/privacy",
+            "/terms",
+        ]
         urls = "\n".join(f"  <url><loc>{cfg.public_base_url}{p}</loc></url>" for p in paths)
         xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
         return Response(content=xml, media_type="application/xml")
@@ -243,12 +306,22 @@ def create_app(
         if preset not in PRESETS:
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {preset}")
 
-        ip_hash = hash_ip(_client_ip(request))
+        content_len = request.headers.get("content-length")
+        if content_len and content_len.isdigit():
+            if int(content_len) > cfg.max_upload_bytes + 1_048_576:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"PDF exceeds the {cfg.max_upload_bytes // (1024 * 1024)} MB upload limit.",
+                )
+
+        ip_hash = _req_ip_hash(request)
         if db.count_recent_ip_uploads(ip_hash, window_seconds=3600) >= cfg.rate_limit_per_hour:
             raise HTTPException(
                 status_code=429,
                 detail=f"Rate limit exceeded (max {cfg.rate_limit_per_hour} inspections per hour). Please try again later.",
             )
+        # Count every upload attempt (including invalid/corrupt/timed-out PDFs) against rate limit
+        db.log_event("inspect_attempt", client_ip_hash=ip_hash, meta={"preset": preset})
 
         job_id = uuid.uuid4().hex
         access_token = secrets.token_urlsafe(24)
@@ -274,18 +347,26 @@ def create_app(
                 raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
             try:
-                page_count = validate_pdf_file(in_path, cfg.max_pages)
+                page_count = validate_pdf_file(
+                    in_path,
+                    cfg.max_pages,
+                    max_page_dim_in=cfg.max_page_dim_in,
+                    max_page_area_sq_in=cfg.max_page_area_sq_in,
+                )
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
             try:
                 report_dict = await service.run_inspect(in_path)
             except asyncio.TimeoutError as exc:
+                logger.warning("Inspect timeout for job %s", job_id)
                 raise HTTPException(status_code=504, detail="PDF inspection timed out. Try a smaller file.") from exc
             except FileNotFoundError as exc:
-                raise HTTPException(status_code=503, detail=str(exc)) from exc
+                logger.error("Ghostscript missing during inspect: %s", exc)
+                raise HTTPException(status_code=503, detail="PDF preflight engine is temporarily unavailable.") from exc
             except Exception as exc:
-                raise HTTPException(status_code=422, detail=f"Could not inspect PDF: {exc}") from exc
+                logger.exception("Inspect failed for job %s", job_id)
+                raise HTTPException(status_code=422, detail="Could not inspect this PDF file.") from exc
         except HTTPException:
             shutil.rmtree(jdir, ignore_errors=True)
             raise
@@ -367,6 +448,14 @@ def create_app(
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {body.preset}")
         if job["status"] == "ready":
             return {"status": "ready", "download_url": f"/api/jobs/{job_id}/download?token={tok}"}
+        if job.get("paid_at") or job["status"] in ("paid", "processing"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"This file has already been paid (Job ID: {job_id}). "
+                    "Please do not pay again — refresh status or contact support for assistance/refund."
+                ),
+            )
 
         db.update_job(job_id, preset=body.preset)
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
@@ -380,6 +469,7 @@ def create_app(
                 success_url=success_url,
             )
         except CreemError as exc:
+            logger.warning("Creem checkout creation failed for job %s: %s", job_id, exc)
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
         db.update_job(
@@ -391,7 +481,7 @@ def create_app(
         db.log_event(
             "checkout_started",
             job_id=job_id,
-            client_ip_hash=hash_ip(_client_ip(request)),
+            client_ip_hash=_req_ip_hash(request),
             meta={"preset": body.preset, "checkout_id": session.checkout_id},
         )
         return {
@@ -407,21 +497,28 @@ def create_app(
     ):
         raw_body = await request.body()
         if not verify_creem_signature(raw_body, creem_signature, cfg.creem_webhook_secret):
+            logger.warning("Rejected Creem webhook with invalid signature")
             raise HTTPException(status_code=401, detail="Invalid Creem webhook signature.")
 
         try:
-            event_type, job_id, order_id = parse_checkout_completed(raw_body)
+            event_type, job_id, order_id = parse_checkout_completed(
+                raw_body,
+                expected_product_id=cfg.creem_product_id,
+            )
         except CreemError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         if not job_id:
+            logger.info("Ignored Creem webhook event=%s (non-matching event/status/product)", event_type)
             return JSONResponse({"ok": True, "ignored_event": event_type})
 
         transitioned, job = db.mark_paid_if_unpaid(job_id, order_id)
         if not job:
+            logger.warning("Creem webhook referenced unknown job_id=%s order_id=%s", job_id, order_id)
             return JSONResponse({"ok": True, "warning": "job_not_found"})
 
         if transitioned:
+            logger.info("Payment confirmed via Creem webhook: job_id=%s order_id=%s", job_id, order_id)
             db.log_event(
                 "payment_completed",
                 job_id=job_id,
@@ -451,7 +548,7 @@ def create_app(
         db.log_event(
             "download_completed",
             job_id=job_id,
-            client_ip_hash=hash_ip(_client_ip(request)),
+            client_ip_hash=_req_ip_hash(request),
             meta={"preset": job["preset"]},
         )
         return FileResponse(
@@ -466,7 +563,7 @@ def create_app(
         request: Request,
         background_tasks: BackgroundTasks,
     ):
-        ip_hash = hash_ip(_client_ip(request))
+        ip_hash = _req_ip_hash(request)
         if db.count_recent_events("recover_attempt", ip_hash, window_seconds=3600) >= 20:
             raise HTTPException(status_code=429, detail="Too many recovery attempts. Please try again later.")
         db.log_event("recover_attempt", client_ip_hash=ip_hash)

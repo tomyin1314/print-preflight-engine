@@ -35,8 +35,8 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 PRESET_COPY: dict[str, dict[str, dict[str, str]]] = {
     "en": {
         "ingramspark_cover": {
-            "label": "IngramSpark / KDP Cover (Color CMYK)",
-            "subtitle": 'Adds 0.125" mirror bleed on all 4 sides · PDF/X-1a:2001 · ≤240% TAC · No crop marks',
+            "label": "IngramSpark / KDP Cover or Spread (Color CMYK)",
+            "subtitle": 'Adds 0.125" bleed on missing edges (preserves existing TrimBox bleed; does not calculate spine width) · PDF/X-1a:2001 · ≤240% TAC',
         },
         "kdp_color_interior": {
             "label": "KDP / IngramSpark Color Interior",
@@ -53,8 +53,8 @@ PRESET_COPY: dict[str, dict[str, dict[str, str]]] = {
     },
     "zh": {
         "ingramspark_cover": {
-            "label": "IngramSpark / KDP 彩色封面（CMYK 四边出血）",
-            "subtitle": "四边自动补齐 0.125 英寸镜像出血 · 严格 PDF/X-1a:2001 · 总墨量 ≤240% · 无裁切线",
+            "label": "IngramSpark / KDP 封面/展开图（CMYK 补齐四边出血）",
+            "subtitle": "仅对缺失边补齐 0.125 英寸出血（若原稿已含出血会自动保留原裁切框，不自动计算书脊宽度）· PDF/X-1a:2001 · ≤240% TAC",
         },
         "kdp_color_interior": {
             "label": "KDP / IngramSpark 彩色内页（奇偶页外侧出血）",
@@ -212,6 +212,10 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "ready_title": "你的印刷级 PDF 已修复完成并通过 IngramSpark / KDP 严格校验",
             "btn_download": "立即下载修复后的 PDF/X-1a",
             "ready_ttl": f"下载链接保留 {ttl_hours} 小时，到期后服务器将自动永久销毁原文件与成品。",
+            "ready_low_dpi_title": "印前提醒：以下原图分辨率低于 285 DPI（格式转换无法补回缺失像素，建议印前在 Canva 换高清原图）：",
+            "paid_failed_badge": "已付款 · 质检拦截 / 转换异常（请勿重复付费）",
+            "paid_failed_title": "您的订单已付款成功，但本文件未能自动通过严格 PDF/X-1a 质检",
+            "paid_failed_help": "请勿重复支付！请保存下方的任务编号 / Creem 订单号联系客服，我们将在 3 个工作日内免费为您人工核查或全额退款。",
             "recent_title": "本机最近检测记录（24 小时内可一键恢复）：",
             "recover_summary": "已经付款但关掉了页面？凭 Creem 订单号自助找回下载",
             "recover_placeholder": "输入 Creem 邮件回执里的订单号（如 ord_...）",
@@ -264,11 +268,86 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "aria_tool": "PDF 印前预检与修复工具",
             "aria_proof": "InkCap 核心修复能力",
             "footer_support": "技术支持：",
+            "footer_disclaimer": f"透明定价：免费印前检测；仅在你需要下载转换后的 PDF/X-1a 成品时收取 {price_display} 一次性费用（无订阅）。{brand} 是独立印前工具，与 Canva、IngramSpark 或 Amazon KDP 无任何隶属或授权关系。",
             "footer_links": [
                 ("/fix-ingramspark-240-ink-limit", "修复 240% 总墨量报错"),
                 ("/canva-to-pdf-x-1a-2001", "Canva 转 PDF/X-1a:2001"),
                 ("/fix-ingramspark-icc-profile-rejected", "修复 ICC 色彩配置拒稿"),
+                ("/privacy", "隐私政策"),
+                ("/terms", "服务条款与退款政策"),
             ],
+            "legal_privacy": {
+                "eyebrow": "隐私与书稿安全",
+                "title": f"隐私政策 — {brand}",
+                "meta_description": f"{brand} 隐私政策：上传 PDF 仅用于印前检测与转换，{ttl_hours} 小时自动永久销毁。",
+                "h1": "隐私政策（Privacy Policy）",
+                "updated": "最后更新：2026-12-09",
+                "back_home": "← 返回首页",
+                "sections": [
+                    {
+                        "heading": "1. 我们收集哪些数据",
+                        "paragraphs": [
+                            f"你上传的 PDF 书稿仅用于在服务器上执行即时的印前预检与 PDF/X-1a:2001 格式转换。原文件与转换成品均绑定在随机私有令牌下，并在 {ttl_hours} 小时内从服务器磁盘自动永久删除。",
+                            "我们不会将你的书稿内容用于 AI 模型训练、广告投放或向任何第三方出售、共享。",
+                        ],
+                    },
+                    {
+                        "heading": "2. 技术日志与防滥用限流",
+                        "paragraphs": [
+                            "为防止恶意刷量与服务器过载，我们会使用服务端随机加盐后的单向 SHA-256 哈希处理来访 IP 地址用于小时频控与匿名漏斗统计，不存储明文 IP 地址。",
+                            "浏览器本地仅使用必要 Cookie（inkcap_lang 记住语言偏好）和 localStorage（在本机浏览器保留 24 小时内的最近任务恢复记录，你可随时在浏览器清除）。",
+                        ],
+                    },
+                    {
+                        "heading": "3. 支付处理（Creem）",
+                        "paragraphs": [
+                            "所有付费交易均由我们的 Merchant of Record 合作方 Creem 安全处理。本服务不收集、不接触、也不存储你的银行卡号或完整支付凭证；我们仅保存 Creem 回调中的订单号（Order ID）以解锁下载与支持自助找回。",
+                        ],
+                    },
+                    {
+                        "heading": "4. 欧盟（GDPR）及全球用户权利",
+                        "paragraphs": [
+                            "由于书稿文件在 24 小时内自动销毁且免注册账号，如你希望提前立即删除特定任务文件或查询/删除与订单号关联的记录，请凭任务编号（Job ID）或 Creem 订单号联系页脚客服邮箱，我们将在 3 个工作日内处理。",
+                        ],
+                    },
+                ],
+            },
+            "legal_terms": {
+                "eyebrow": "服务条款与退款保障",
+                "title": f"服务条款与退款政策 — {brand}",
+                "meta_description": f"{brand} 服务条款、{price_display} 一次性定价说明与 3 个工作日退款保障。",
+                "h1": "服务条款与退款政策（Terms & Refunds）",
+                "updated": "最后更新：2026-12-09",
+                "back_home": "← 返回首页",
+                "sections": [
+                    {
+                        "heading": "1. 服务范围与透明定价",
+                        "paragraphs": [
+                            f"{brand} 提供免费的 PDF 印前缺陷检测服务，以及 {price_display} 美元一次性按份买断的 PDF/X-1a:2001 自动转换服务（无订阅、无自动续费）。",
+                            "本工具对上传文件执行压墨（≤240% TAC）、去除对象级 ICC/RGB、透明层拼合、裁切/出血框处理与字体嵌入核验；本工具不提供自动书脊宽度计算、封底排版设计，亦无法凭空提升低分辨率（<285 DPI）原始图片的清晰度。",
+                        ],
+                    },
+                    {
+                        "heading": "2. 严格质检门禁与退款政策",
+                        "paragraphs": [
+                            "每笔付费转换后均会自动执行严格复检。如因源 PDF 缺失自定义字体文件或其他异常导致质检未通过，系统将主动拦截放行并阻止重复扣款。",
+                            "如出现转换失败、质检拦截，或经本服务转换且按推荐预设输出的 PDF 仍因墨量（>240%）、对象 ICC/RGB、透明层或非 PDF/X-1a 格式被 IngramSpark / Amazon KDP 拒稿，请凭 Creem 订单号与拒稿截图联系客服邮箱，我们承诺在 3 个工作日内响应并提供免费人工修复或全额退款。",
+                        ],
+                    },
+                    {
+                        "heading": "3. 商标与独立性声明",
+                        "paragraphs": [
+                            f"{brand} 为独立第三方印前软件服务，与 Canva、IngramSpark（Ingram Content Group）或 Amazon KDP 无任何隶属、合作或官方背书关系。文中提及的商标均归其各自权利人所有。",
+                        ],
+                    },
+                    {
+                        "heading": "4. 开源许可说明（AGPLv3）",
+                        "paragraphs": [
+                            "本服务的 PDF 渲染与印前转换核心基于开源软件 Ghostscript 与 PyMuPDF（AGPLv3 协议）。正式对外收费运营时对应服务端源码遵循 AGPLv3 协议开放获取。",
+                        ],
+                    },
+                ],
+            },
             "js": {
                 "lang": "zh",
                 "metric_tac": "最大总墨量 (TAC)",
@@ -348,6 +427,10 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "ready_title": "Your print-ready PDF passed strict IngramSpark / KDP checks",
         "btn_download": "Download Fixed PDF/X-1a",
         "ready_ttl": f"Link stays active for {ttl_hours} hours before files are permanently wiped.",
+        "ready_low_dpi_title": "Prepress reminder: your original PDF contained low-resolution (<285 DPI) photos (conversion cannot invent missing pixels — swap them in Canva if sharpness is critical):",
+        "paid_failed_badge": "PAYMENT RECEIVED · DELIVERY BLOCKED (DO NOT PAY AGAIN)",
+        "paid_failed_title": "Your payment succeeded, but this file did not pass our strict PDF/X-1a quality gate",
+        "paid_failed_help": "Please do not pay again. Contact support with your Job ID / Creem Order ID below for a free manual check or a full refund within 3 business days.",
         "recent_title": "Recent checks on this browser (24h):",
         "recover_summary": "Already paid and closed this tab? Recover download with your Creem Order ID",
         "recover_placeholder": "Paste Creem Order ID from receipt email (e.g. ord_...)",
@@ -400,11 +483,86 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "aria_tool": "PDF Preflight Inspector and Fixer",
         "aria_proof": "What InkCap fixes",
         "footer_support": "Support: ",
+        "footer_disclaimer": f"Simple pricing: Free instant preflight check; {price_display} USD one-time only when you choose to fix and download a PDF/X-1a file (no subscriptions). {brand} is an independent prepress tool and is not affiliated with, endorsed by, or sponsored by Canva, IngramSpark, or Amazon KDP.",
         "footer_links": [
             ("/fix-ingramspark-240-ink-limit", "Fix 240% Ink Limit"),
             ("/canva-to-pdf-x-1a-2001", "Canva to PDF/X-1a:2001"),
             ("/fix-ingramspark-icc-profile-rejected", "Fix ICC Profile Error"),
+            ("/privacy", "Privacy Policy"),
+            ("/terms", "Terms & Refunds"),
         ],
+        "legal_privacy": {
+            "eyebrow": "PRIVACY & MANUSCRIPT SECURITY",
+            "title": f"Privacy Policy — {brand}",
+            "meta_description": f"{brand} Privacy Policy: uploaded PDFs are processed solely for preflight/conversion and automatically deleted within {ttl_hours} hours.",
+            "h1": "Privacy Policy",
+            "updated": "Last updated: 2026-12-09",
+            "back_home": "← Back to InkCap",
+            "sections": [
+                {
+                    "heading": "1. Manuscript Files & Automatic 24-Hour Deletion",
+                    "paragraphs": [
+                        f"PDF files you upload are used solely to run automated prepress inspection and PDF/X-1a:2001 conversion. Both your original PDF and converted output are stored under a random private token and automatically deleted from disk within {ttl_hours} hours.",
+                        "We never sell, publish, share, or use your book manuscripts to train AI models.",
+                    ],
+                },
+                {
+                    "heading": "2. Technical Data, Rate Limiting & Cookies",
+                    "paragraphs": [
+                        "To prevent server abuse, we store a salted one-way SHA-256 hash of request IP addresses solely for hourly rate limiting and aggregate funnel counts; raw IP addresses are not stored in our database.",
+                        "We use only essential browser storage: an optional language preference cookie (inkcap_lang) and localStorage entries so you can reopen your own recent checks within 24 hours.",
+                    ],
+                },
+                {
+                    "heading": "3. Payment Processing (Creem)",
+                    "paragraphs": [
+                        "Payments are processed securely by our Merchant of Record, Creem. We never see or store your card details; we store only the Creem Order ID and Checkout ID to unlock your converted PDF and allow self-service download recovery.",
+                    ],
+                },
+                {
+                    "heading": "4. EU/GDPR & Deletion Requests",
+                    "paragraphs": [
+                        "No user account is required. If you want immediate deletion before the 24-hour automatic wipe, or have a data access/deletion request tied to an Order ID, email our support address listed in the footer; we respond within 3 business days.",
+                    ],
+                },
+            ],
+        },
+        "legal_terms": {
+            "eyebrow": "TERMS OF SERVICE & REFUND POLICY",
+            "title": f"Terms of Service & Refund Policy — {brand}",
+            "meta_description": f"{brand} Terms of Service, {price_display} one-time pricing, and 3-business-day refund guarantee.",
+            "h1": "Terms of Service & Refund Policy",
+            "updated": "Last updated: 2026-12-09",
+            "back_home": "← Back to InkCap",
+            "sections": [
+                {
+                    "heading": "1. Service Scope & Clear Pricing",
+                    "paragraphs": [
+                        f"{brand} provides free PDF prepress inspection and a {price_display} USD one-time per-file conversion to strict PDF/X-1a:2001 (≤240% TAC, zero object ICC/RGB, flattened transparency with vector text preservation, and TrimBox/BleedBox setup). There are no recurring subscriptions.",
+                        "InkCap converts the PDF pages you upload; it does not calculate spine width or generate a wraparound back cover from a front-only cover, and it cannot invent pixels missing from low-resolution (<285 DPI) source photos.",
+                    ],
+                },
+                {
+                    "heading": "2. Quality Gate & Refund Guarantee",
+                    "paragraphs": [
+                        "Every paid conversion runs an automated strict PDF/X-1a post-verification check. If conversion fails or is blocked by our quality gate (for example due to unembedded custom fonts missing from your source PDF), you will not be asked to pay again.",
+                        "If conversion fails, or if an InkCap-converted PDF produced with the appropriate preset is still rejected by IngramSpark or Amazon KDP for Total Ink Coverage (>240%), object ICC/RGB profiles, live transparency, or PDF/X-1a non-compliance, contact our support email with your Creem Order ID and rejection notice. We respond within 3 business days with a free manual fix or a full refund.",
+                    ],
+                },
+                {
+                    "heading": "3. Non-Affiliation Notice",
+                    "paragraphs": [
+                        f"{brand} is an independent prepress tool and is not affiliated with, endorsed by, or sponsored by Canva, IngramSpark (Ingram Content Group), or Amazon KDP. All trademarks belong to their respective owners.",
+                    ],
+                },
+                {
+                    "heading": "4. Open-Source Engine (AGPLv3)",
+                    "paragraphs": [
+                        "Our PDF rendering and prepress pipeline uses Ghostscript and PyMuPDF under AGPLv3. Source code for the hosted conversion server is provided under AGPLv3 via the footer link when operating publicly.",
+                    ],
+                },
+            ],
+        },
         "js": {
             "lang": "en",
             "metric_tac": "Max Ink (TAC)",

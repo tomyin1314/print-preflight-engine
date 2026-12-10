@@ -164,6 +164,7 @@ class Database:
                        paid_at = COALESCE(paid_at, ?),
                        updated_at = ?
                  WHERE id = ?
+                   AND paid_at IS NULL
                    AND status IN ('inspected', 'checkout_pending', 'failed')
                 """,
                 (order_id, now, now, job_id),
@@ -228,6 +229,21 @@ class Database:
                 ),
             )
 
+    def requeue_stuck_processing_jobs(self) -> list[str]:
+        """Reset paid jobs left in 'processing' after an unexpected server restart back to 'paid'."""
+        now = utcnow_iso()
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT id FROM jobs WHERE status = 'processing' AND paid_at IS NOT NULL"
+            ).fetchall()
+            ids = [str(r["id"]) for r in rows]
+            if ids:
+                conn.execute(
+                    "UPDATE jobs SET status = 'paid', updated_at = ? WHERE status = 'processing' AND paid_at IS NOT NULL",
+                    (now,),
+                )
+        return ids
+
     def find_paid_job_by_order_ref(self, order_ref: str) -> dict[str, Any] | None:
         """Locate an active paid job by Creem Order ID or Checkout ID for self-service download recovery."""
         ref = order_ref.strip()
@@ -238,7 +254,8 @@ class Database:
                 """
                 SELECT * FROM jobs
                  WHERE (creem_order_id = ? OR creem_checkout_id = ?)
-                   AND status IN ('paid', 'processing', 'ready', 'failed')
+                   AND (paid_at IS NOT NULL OR status IN ('paid', 'processing', 'ready'))
+                   AND status != 'expired'
                  ORDER BY created_at DESC
                  LIMIT 1
                 """,
@@ -261,7 +278,7 @@ class Database:
         return int(row["cnt"]) if row else 0
 
     def count_recent_ip_uploads(self, client_ip_hash: str, window_seconds: int = 3600) -> int:
-        return self.count_recent_events("inspect_completed", client_ip_hash, window_seconds)
+        return self.count_recent_events("inspect_attempt", client_ip_hash, window_seconds)
 
     def experiment_metrics(self) -> dict[str, Any]:
         """Return exact 14-day experiment card counters (never fake or extrapolated)."""

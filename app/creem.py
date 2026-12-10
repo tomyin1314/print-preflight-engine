@@ -29,10 +29,15 @@ def verify_creem_signature(raw_body: bytes, signature_header: str | None, webhoo
     return hmac.compare_digest(expected, provided)
 
 
-def parse_checkout_completed(raw_body: bytes) -> tuple[str | None, str | None, str | None]:
+def parse_checkout_completed(
+    raw_body: bytes,
+    *,
+    expected_product_id: str = "",
+) -> tuple[str | None, str | None, str | None]:
     """Extract (event_type, job_id, order_id) from a verified Creem webhook payload.
 
-    Returns job_id=None if the event is not a completed/paid checkout.
+    Returns job_id=None if the event is not a completed/paid checkout or if product_id does
+    not match `expected_product_id` (prevents cross-product substitution on shared Creem accounts).
     """
     try:
         payload = json.loads(raw_body.decode("utf-8"))
@@ -54,6 +59,17 @@ def parse_checkout_completed(raw_body: bytes) -> tuple[str | None, str | None, s
     status_ok = (obj.get("status") == "completed") or (order.get("status") == "paid")
     if not status_ok:
         return event_type, None, None
+
+    if expected_product_id:
+        prod_field = obj.get("product")
+        order_prod = order.get("product")
+        actual_pid = (
+            (prod_field.get("id") if isinstance(prod_field, dict) else (str(prod_field) if prod_field else None))
+            or (obj.get("product_id"))
+            or (order_prod.get("id") if isinstance(order_prod, dict) else (str(order_prod) if order_prod else None))
+        )
+        if not actual_pid or str(actual_pid) != expected_product_id:
+            return event_type, None, None
 
     metadata = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
     job_id = obj.get("request_id") or metadata.get("job_id")

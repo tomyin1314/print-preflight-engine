@@ -166,7 +166,18 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .footer { border-top: 1px solid var(--border); padding: 28px 0 40px; margin-top: 32px; font-size: 0.86rem; color: var(--muted); }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; }
 .footer-meta { margin: 6px 0 0; font-size: 0.8rem; }
+.footer-disclaimer { opacity: 0.88; }
 .footer-links { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+
+.paid-refs { margin: 10px 0 0; font-family: var(--mono); font-size: 0.82rem; color: var(--ink); }
+.legal-doc { max-width: 740px; padding: 36px 0 48px; }
+.legal-doc h1 { font-family: var(--serif); font-size: clamp(1.7rem, 3.5vw, 2.3rem); margin: 0 0 8px; }
+.legal-updated { margin-bottom: 24px; }
+.legal-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; margin-bottom: 14px; }
+.legal-section h2 { font-size: 1.05rem; margin: 0 0 10px; }
+.legal-section p { margin: 0 0 10px; font-size: 0.93rem; color: #36342f; }
+.legal-section p:last-child { margin-bottom: 0; }
+.legal-back { margin-top: 22px; }
 
 @media (max-width: 720px) {
   .topbar { position: static; }

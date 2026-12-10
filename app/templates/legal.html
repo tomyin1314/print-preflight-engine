@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="legal-doc">
+  <p class="eyebrow">{{ legal.eyebrow }}</p>
+  <h1>{{ legal.h1 }}</h1>
+  <p class="muted legal-updated">{{ legal.updated }}</p>
+
+  {% for sec in legal.sections %}
+  <section class="legal-section">
+    <h2>{{ sec.heading }}</h2>
+    {% for para in sec.paragraphs %}
+    <p>{{ para }}</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <div class="legal-back">
+    <a href="/" class="btn-ghost">{{ legal.back_home }}</a>
+  </div>
+</article>
+{% endblock %}

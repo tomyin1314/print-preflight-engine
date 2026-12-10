@@ -1,4 +1,4 @@
-"""PDF inspection, fixing, filename safety, concurrency control, and 24h TTL cleanup."""
+"""PDF inspection, fixing, filename safety, concurrency control, subprocess isolation, and 24h TTL cleanup."""
 from __future__ import annotations
 
 import asyncio
@@ -6,8 +6,11 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
+import logging
+import os
 import re
 import shutil
+import signal
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -22,6 +25,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import preflight_engine as pe  # noqa: E402
 
+logger = logging.getLogger("inkcap")
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -39,12 +43,20 @@ def fixed_download_name(original_filename: str, preset_id: str) -> str:
     return f"{stem}_{suffix}.pdf"
 
 
-def hash_ip(ip: str | None) -> str:
-    return hashlib.sha256((ip or "unknown").encode("utf-8")).hexdigest()[:16]
+def hash_ip(ip: str | None, salt: str = "") -> str:
+    """Return full salted SHA-256 hex digest so raw IPv4 addresses cannot be trivially reversed."""
+    raw = f"{salt}:{ip or 'unknown'}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
-def validate_pdf_file(pdf_path: Path, max_pages: int) -> int:
-    """Verify PDF magic header and page count BEFORE invoking Ghostscript."""
+def validate_pdf_file(
+    pdf_path: Path,
+    max_pages: int,
+    *,
+    max_page_dim_in: float = 24.0,
+    max_page_area_sq_in: float = 320.0,
+) -> int:
+    """Verify PDF magic header, encryption, page count, and print-safe page dimensions BEFORE Ghostscript."""
     with pdf_path.open("rb") as f:
         magic = f.read(5)
     if magic != b"%PDF-":
@@ -59,9 +71,11 @@ def validate_pdf_file(pdf_path: Path, max_pages: int) -> int:
                 if box and len(box) == 4:
                     w_in = abs(float(box[2]) - float(box[0])) / 72.0
                     h_in = abs(float(box[3]) - float(box[1])) / 72.0
-                    if max(w_in, h_in) > 36.0:
+                    area = w_in * h_in
+                    if max(w_in, h_in) > max_page_dim_in or area > max_page_area_sq_in:
                         raise ValueError(
-                            f"Page {idx} is {w_in:.1f}\"×{h_in:.1f}\", exceeding the 36\" max print dimension supported."
+                            f"Page {idx} is {w_in:.1f}\"×{h_in:.1f}\" ({area:.0f} sq in), exceeding the "
+                            f"{max_page_dim_in:.0f}\" / {max_page_area_sq_in:.0f} sq in book-print limit."
                         )
     except ValueError:
         raise
@@ -100,6 +114,9 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "device_rgb_object_count": int(report.get("device_rgb_object_count") or 0),
         "transparency_issue_count": int(report.get("transparency_issue_count") or 0),
         "unembedded_fonts": list(report.get("unembedded_fonts") or []),
+        "unembedded_nonstandard_fonts": list(report.get("unembedded_nonstandard_fonts") or []),
+        "has_existing_bleed": bool(report.get("has_existing_bleed")),
+        "min_bleed_in": float(report.get("min_bleed_in") or 0.0),
         "pages_missing_trimbox": int(report.get("pages_missing_trimbox") or 0),
         "pages_missing_bleedbox": int(report.get("pages_missing_bleedbox") or 0),
         "has_canva_metadata": bool(report.get("has_canva_metadata")),
@@ -111,6 +128,24 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "warnings": warnings,
         "defect_count": len(errors),
     }
+
+
+def _kill_process_tree(proc: asyncio.subprocess.Process) -> None:
+    """Terminate the worker subprocess AND any child Ghostscript processes cleanly."""
+    if proc.returncode is not None:
+        return
+    try:
+        if os.name != "nt" and proc.pid:
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except ProcessLookupError:
+        pass
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
 
 
 class PreflightService:
@@ -146,72 +181,71 @@ class PreflightService:
         except FileNotFoundError:
             return None
 
-    async def run_inspect(self, pdf_path: Path) -> dict[str, Any]:
-        gs_exe = self._resolve_gs_bin()
-        async with self._semaphore:
-            raw = await asyncio.wait_for(
-                asyncio.to_thread(
-                    self.inspect_fn,
-                    pdf_path,
-                    gs_exe=gs_exe,
-                    tac_limit=240.0,
-                    tac_sample_pages=5,
-                    tac_dpi=100,
-                ),
-                timeout=self.settings.inspect_timeout_sec,
-            )
-        return serialize_report(raw)
-
-    async def _run_isolated_fix_and_inspect(
+    async def _run_worker(
         self,
-        *,
-        in_path: Path,
-        out_path: Path,
-        preset: Any,
-        gs_exe: str | None,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        payload: dict[str, Any],
+        result_path: Path,
+        timeout_sec: int,
+    ) -> dict[str, Any]:
         worker_script = Path(__file__).resolve().parent / "_worker.py"
-        result_path = out_path.with_suffix(".result.json")
         result_path.unlink(missing_ok=True)
-        req_payload = json.dumps(
-            {
-                "input_pdf": str(in_path),
-                "output_pdf": str(out_path),
-                "result_json_path": str(result_path),
-                "target_icc_path": str(PROFILES_DIR / preset.target_icc),
-                "source_cmyk_icc_path": str(PROFILES_DIR / preset.source_cmyk_icc),
-                "condition_id": preset.condition_id,
-                "condition_desc": preset.condition_desc,
-                "bleed_mode": preset.bleed_mode,
-                "color_mode": preset.color_mode,
-                "gs_exe": gs_exe,
-                "max_tac_pct": preset.max_tac_pct,
-            }
-        ).encode("utf-8")
+        req_bytes = json.dumps(payload).encode("utf-8")
         proc = await asyncio.create_subprocess_exec(
             sys.executable,
             str(worker_script),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            start_new_session=(os.name != "nt"),
         )
-        total_timeout = self.settings.fix_timeout_sec + self.settings.inspect_timeout_sec
         try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(req_payload), timeout=total_timeout)
+            stdout, stderr = await asyncio.wait_for(proc.communicate(req_bytes), timeout=timeout_sec)
         except asyncio.TimeoutError:
-            proc.kill()
+            _kill_process_tree(proc)
             await proc.wait()
             result_path.unlink(missing_ok=True)
-            raise asyncio.TimeoutError("PDF conversion timed out.")
+            raise asyncio.TimeoutError("PDF processing timed out.")
         if proc.returncode != 0:
             result_path.unlink(missing_ok=True)
-            err_tail = (stderr or stdout).decode("utf-8", errors="replace").strip()[-400:]
-            raise RuntimeError(f"Worker exited with code {proc.returncode}: {err_tail}")
+            err_tail = (stderr or stdout).decode("utf-8", errors="replace").strip()[-500:]
+            logger.error("Worker process failed (mode=%s, rc=%s): %s", payload.get("mode"), proc.returncode, err_tail)
+            raise RuntimeError("Internal PDF engine error while processing this file.")
         try:
-            data = json.loads(result_path.read_text(encoding="utf-8"))
+            return json.loads(result_path.read_text(encoding="utf-8"))
         finally:
             result_path.unlink(missing_ok=True)
-        return data["fix_meta"], data["post_report"]
+
+    async def run_inspect(self, pdf_path: Path) -> dict[str, Any]:
+        gs_exe = self._resolve_gs_bin()
+        async with self._semaphore:
+            if self.inspect_fn is pe.inspect_pdf:
+                result_path = pdf_path.with_suffix(".inspect.json")
+                data = await self._run_worker(
+                    {
+                        "mode": "inspect",
+                        "input_pdf": str(pdf_path),
+                        "result_json_path": str(result_path),
+                        "gs_exe": gs_exe,
+                        "tac_limit": 240.0,
+                        "tac_sample_pages": 20,
+                        "tac_dpi": 100,
+                    },
+                    result_path=result_path,
+                    timeout_sec=self.settings.inspect_timeout_sec,
+                )
+                return data["report"]
+            raw = await asyncio.wait_for(
+                asyncio.to_thread(
+                    self.inspect_fn,
+                    pdf_path,
+                    gs_exe=gs_exe,
+                    tac_limit=240.0,
+                    tac_sample_pages=20,
+                    tac_dpi=100,
+                ),
+                timeout=self.settings.inspect_timeout_sec,
+            )
+        return serialize_report(raw)
 
     async def process_paid_job(self, job_id: str) -> dict[str, Any] | None:
         """Execute real preflight_engine.fix_pdf() + post-fix inspect_pdf() verification (single-flight locked)."""
@@ -225,22 +259,42 @@ class PreflightService:
         in_path = self.input_pdf_path(job_id)
         out_path = self.output_pdf_path(job_id)
         if not in_path.exists():
+            logger.error("Paid job %s missing input file on disk", job_id)
             return self.db.update_job(
                 job_id,
                 status="failed",
-                error_message="Original uploaded PDF has expired or is no longer on disk.",
+                error_message=(
+                    f"Original uploaded PDF is no longer on disk. "
+                    f"Please contact support with Job ID {job_id} for a refund."
+                ),
             )
 
         gs_exe = self._resolve_gs_bin()
         try:
             async with self._semaphore:
                 if self.fix_fn is pe.fix_pdf and self.inspect_fn is pe.inspect_pdf:
-                    fix_meta, post_report = await self._run_isolated_fix_and_inspect(
-                        in_path=in_path,
-                        out_path=out_path,
-                        preset=preset,
-                        gs_exe=gs_exe,
+                    result_path = out_path.with_suffix(".result.json")
+                    data = await self._run_worker(
+                        {
+                            "mode": "fix",
+                            "input_pdf": str(in_path),
+                            "output_pdf": str(out_path),
+                            "result_json_path": str(result_path),
+                            "target_icc_path": str(PROFILES_DIR / preset.target_icc),
+                            "source_cmyk_icc_path": str(PROFILES_DIR / preset.source_cmyk_icc),
+                            "condition_id": preset.condition_id,
+                            "condition_desc": preset.condition_desc,
+                            "bleed_mode": preset.bleed_mode,
+                            "color_mode": preset.color_mode,
+                            "gs_exe": gs_exe,
+                            "max_tac_pct": preset.max_tac_pct,
+                            "tac_sample_pages": 20,
+                            "tac_dpi": 100,
+                        },
+                        result_path=result_path,
+                        timeout_sec=self.settings.fix_timeout_sec + self.settings.inspect_timeout_sec,
                     )
+                    fix_meta, post_report = data["fix_meta"], data["post_report"]
                 else:
                     fix_meta = await asyncio.wait_for(
                         asyncio.to_thread(
@@ -265,14 +319,23 @@ class PreflightService:
                             out_path,
                             gs_exe=gs_exe,
                             tac_limit=preset.max_tac_pct,
-                            tac_sample_pages=5,
+                            tac_sample_pages=20,
                             tac_dpi=100,
                         ),
                         timeout=self.settings.inspect_timeout_sec,
                     )
                     post_report = serialize_report(post_raw)
-            if not post_report.get("passed_strict_ingramspark"):
-                rem_errors = "; ".join(post_report.get("errors") or ["Strict PDF/X-1a post-check did not pass."])
+
+            sub_nonstd = list((fix_meta or {}).get("substituted_nonstandard_fonts") or [])
+            if sub_nonstd or not post_report.get("passed_strict_ingramspark"):
+                reasons = list(post_report.get("errors") or [])
+                if sub_nonstd:
+                    names = ", ".join(sorted({str(x.get("original", "")) for x in sub_nonstd if x.get("original")}))
+                    reasons.append(
+                        f"Missing custom font(s) ({names}) were not embedded in your source PDF and would be substituted with a fallback font."
+                    )
+                rem_errors = "; ".join(reasons or ["Strict PDF/X-1a post-check did not pass."])
+                logger.warning("Quality gate blocked paid job %s (order=%s): %s", job_id, job.get("creem_order_id"), rem_errors)
                 self.db.log_event(
                     "fix_failed_postcheck",
                     job_id=job_id,
@@ -280,7 +343,7 @@ class PreflightService:
                     meta={
                         "preset": preset.id,
                         "post_max_tac_pct": float(post_report.get("max_tac_pct") or 0.0),
-                        "errors": post_report.get("errors") or [],
+                        "errors": reasons,
                     },
                 )
                 return self.db.update_job(
@@ -290,9 +353,10 @@ class PreflightService:
                     post_inspect_json=post_report,
                     error_message=(
                         f"Strict PDF/X-1a quality gate blocked delivery: {rem_errors} "
-                        f"(Job ID: {job_id} — please contact support for a free manual check or refund.)"
+                        f"(Job ID: {job_id} — do not pay again; contact support for a free manual check or full refund.)"
                     ),
                 )
+
             updated = self.db.update_job(
                 job_id,
                 status="ready",
@@ -309,12 +373,27 @@ class PreflightService:
                     "post_max_tac_pct": float(post_report.get("max_tac_pct") or 0.0),
                 },
             )
+            logger.info("Paid job %s completed cleanly (preset=%s, TAC=%.1f%%)", job_id, preset.id, float(post_report.get("max_tac_pct") or 0.0))
             return updated
-        except Exception as exc:
+        except asyncio.TimeoutError:
+            logger.error("Paid job %s timed out during conversion", job_id)
             return self.db.update_job(
                 job_id,
                 status="failed",
-                error_message=f"Processing failed: {exc}",
+                error_message=(
+                    f"PDF conversion timed out. Do not pay again — contact support with Job ID {job_id} "
+                    "for manual conversion or a full refund."
+                ),
+            )
+        except Exception:
+            logger.exception("Paid job %s failed unexpectedly", job_id)
+            return self.db.update_job(
+                job_id,
+                status="failed",
+                error_message=(
+                    f"Conversion failed due to an internal PDF engine error. Do not pay again — "
+                    f"contact support with Job ID {job_id} for a free manual check or full refund."
+                ),
             )
 
     def cleanup_expired_jobs(self, now: dt.datetime | None = None) -> int:

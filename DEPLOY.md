@@ -13,6 +13,8 @@ Ghostscript and PyMuPDF are licensed under **AGPLv3**. To legally charge `$9` vi
 3. Create an API key under **Developers → API Keys** (`creem_...`).
 
 ## 3. Deploy Container (Fly.io / Railway / Any `$5` Docker VPS)
+> **Reverse proxy requirement**: Configure your reverse proxy (Caddy / Nginx / Fly) with a **52 MB max request body limit** (e.g., Nginx `client_max_body_size 52m;`) so oversized uploads are rejected before touching disk, and set `TRUST_PROXY_HEADERS=true` + a random `IP_HASH_SALT` in `.env` when behind that trusted proxy.
+
 ```bash
 docker build -t inkcap:latest .
 docker run -d --name inkcap --restart unless-stopped \

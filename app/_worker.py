@@ -1,7 +1,8 @@
-"""Isolated single-job subprocess worker for fix_pdf + post-fix inspect_pdf.
+"""Isolated single-job subprocess worker for inspect_pdf and fix_pdf + post-fix inspect_pdf.
 
-Writes result JSON to a dedicated file (never stdout) so native C-library
-warnings on stdout/stderr can never corrupt IPC.
+Writes result JSON to a dedicated file (never stdout) so native C-library warnings on
+stdout/stderr can never corrupt IPC. Launched in its own process group (`start_new_session=True`
+on POSIX) so timeout cancellation kills both Python and any child Ghostscript process cleanly.
 """
 from __future__ import annotations
 
@@ -17,11 +18,29 @@ if str(ROOT_DIR) not in sys.path:
 import preflight_engine as pe  # noqa: E402
 
 
+def _to_dict(obj: object) -> dict:
+    return dataclasses.asdict(obj) if dataclasses.is_dataclass(obj) else obj  # type: ignore[return-value]
+
+
 def main() -> None:
     req = json.loads(sys.stdin.read())
-    out_pdf = Path(req["output_pdf"])
+    mode = req.get("mode", "fix")
     result_path = Path(req["result_json_path"])
+    sample_pages = int(req.get("tac_sample_pages", 20))
+    tac_dpi = int(req.get("tac_dpi", 100))
 
+    if mode == "inspect":
+        raw = pe.inspect_pdf(
+            Path(req["input_pdf"]),
+            gs_exe=req.get("gs_exe"),
+            tac_limit=float(req.get("tac_limit", 240.0)),
+            tac_sample_pages=sample_pages,
+            tac_dpi=tac_dpi,
+        )
+        result_path.write_text(json.dumps({"report": _to_dict(raw)}, ensure_ascii=False), encoding="utf-8")
+        return
+
+    out_pdf = Path(req["output_pdf"])
     fix_meta = pe.fix_pdf(
         input_pdf=Path(req["input_pdf"]),
         output_pdf=out_pdf,
@@ -39,12 +58,11 @@ def main() -> None:
         out_pdf,
         gs_exe=req.get("gs_exe"),
         tac_limit=float(req["max_tac_pct"]),
-        tac_sample_pages=5,
-        tac_dpi=100,
+        tac_sample_pages=sample_pages,
+        tac_dpi=tac_dpi,
     )
-    post_report = dataclasses.asdict(post_raw) if dataclasses.is_dataclass(post_raw) else post_raw
     result_path.write_text(
-        json.dumps({"fix_meta": fix_meta, "post_report": post_report}, ensure_ascii=False),
+        json.dumps({"fix_meta": fix_meta, "post_report": _to_dict(post_raw)}, ensure_ascii=False),
         encoding="utf-8",
     )
 

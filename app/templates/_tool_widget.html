@@ -113,10 +113,23 @@
       <div class="verdict-badge verdict-pass">{{ t.ready_badge }}</div>
       <h3>{{ t.ready_title }}</h3>
       <div id="compare-grid" class="compare-grid"></div>
+      <div id="ready-low-dpi-note" class="issue-block issue-warn hidden">
+        <h3>{{ t.ready_low_dpi_title }}</h3>
+        <ul id="ready-low-dpi-list" class="issue-list"></ul>
+      </div>
       <div class="ready-actions">
         <a id="btn-download" class="btn-primary btn-download" href="#">{{ t.btn_download }}</a>
         <p class="muted">{{ t.ready_ttl }}</p>
       </div>
+    </div>
+
+    <!-- Step 4b: Paid but Blocked/Failed (NEVER show Pay button again!) -->
+    <div id="paid-failed-panel" class="issue-block hidden" role="alert">
+      <div class="verdict-badge verdict-fail">{{ t.paid_failed_badge }}</div>
+      <h3>{{ t.paid_failed_title }}</h3>
+      <p id="paid-failed-reason"></p>
+      <p class="muted">{{ t.paid_failed_help }}</p>
+      <p id="paid-failed-refs" class="paid-refs"></p>
     </div>
   </div>
 </section>

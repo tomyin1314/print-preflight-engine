@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -86,11 +87,15 @@ class Settings:
     price_usd_display: str
     max_upload_bytes: int
     max_pages: int
+    max_page_dim_in: float
+    max_page_area_sq_in: float
     max_concurrent_jobs: int
     inspect_timeout_sec: int
     fix_timeout_sec: int
     rate_limit_per_hour: int
     file_ttl_hours: int
+    trust_proxy_headers: bool
+    ip_hash_salt: str
     creem_api_key: str
     creem_product_id: str
     creem_webhook_secret: str
@@ -103,6 +108,7 @@ def load_settings() -> Settings:
     data_dir = Path(os.environ.get("INKCAP_DATA_DIR", str(ROOT_DIR / "var" / "data"))).resolve()
     db_path = Path(os.environ.get("INKCAP_DB_PATH", str(data_dir / "inkcap.sqlite3"))).resolve()
     test_mode = os.environ.get("CREEM_TEST_MODE", "").strip().lower() in ("1", "true", "yes")
+    trust_proxy = os.environ.get("TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes")
     default_creem_base = "https://test-api.creem.io" if test_mode else "https://api.creem.io"
     return Settings(
         brand_name=os.environ.get("INKCAP_BRAND_NAME", "InkCap"),
@@ -116,11 +122,15 @@ def load_settings() -> Settings:
         price_usd_display=os.environ.get("PRICE_USD_DISPLAY", "$9"),
         max_upload_bytes=int(os.environ.get("MAX_UPLOAD_MB", "50")) * 1024 * 1024,
         max_pages=int(os.environ.get("MAX_PAGES", "120")),
+        max_page_dim_in=float(os.environ.get("MAX_PAGE_DIM_IN", "24.0")),
+        max_page_area_sq_in=float(os.environ.get("MAX_PAGE_AREA_SQ_IN", "320.0")),
         max_concurrent_jobs=max(1, int(os.environ.get("MAX_CONCURRENT_JOBS", "1"))),
         inspect_timeout_sec=int(os.environ.get("INSPECT_TIMEOUT_SEC", "60")),
         fix_timeout_sec=int(os.environ.get("FIX_TIMEOUT_SEC", "180")),
         rate_limit_per_hour=int(os.environ.get("RATE_LIMIT_PER_HOUR", "12")),
         file_ttl_hours=int(os.environ.get("FILE_TTL_HOURS", "24")),
+        trust_proxy_headers=trust_proxy,
+        ip_hash_salt=os.environ.get("IP_HASH_SALT", "").strip() or secrets.token_hex(16),
         creem_api_key=os.environ.get("CREEM_API_KEY", "").strip(),
         creem_product_id=os.environ.get("CREEM_PRODUCT_ID", "").strip(),
         creem_webhook_secret=os.environ.get("CREEM_WEBHOOK_SECRET", "").strip(),
