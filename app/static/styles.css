@@ -152,8 +152,14 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .proof-card h3 { margin: 6px 0 8px; font-size: 1.05rem; }
 .proof-card p { margin: 0; font-size: 0.9rem; color: #3d3b36; }
 
-.faq-section, .seo-explain { margin-bottom: 48px; }
-.faq-section h2, .seo-explain h2 { font-family: var(--serif); font-size: 1.5rem; margin: 0 0 16px; }
+.faq-section, .seo-explain, .benchmark-section { margin-bottom: 48px; }
+.faq-section h2, .seo-explain h2, .benchmark-section h2 { font-family: var(--serif); font-size: 1.5rem; margin: 0 0 12px; }
+.table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; margin-top: 14px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+.data-table th, .data-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table th { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); background: rgba(24,23,21,0.03); letter-spacing: 0.03em; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody td:first-child { font-weight: 600; color: var(--ink); }
 .faq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .faq-grid article { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
 .faq-grid h3 { margin: 0 0 6px; font-size: 0.98rem; }

@@ -151,17 +151,29 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
     app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix, checkout_fn=fake_checkout)
 
     with TestClient(app) as client:
-        # 1. Landing page + 3 SEO pages + robots/sitemap all render cleanly with AGPL footer
-        for path in ("/", "/fix-ingramspark-240-ink-limit", "/canva-to-pdf-x-1a-2001", "/fix-ingramspark-icc-profile-rejected"):
+        # 1. Landing page + all 6 SEO/comparison pages + robots/llms/sitemap all render cleanly with AGPL footer & JSON-LD
+        seo_paths = (
+            "/",
+            "/fix-ingramspark-240-ink-limit",
+            "/canva-to-pdf-x-1a-2001",
+            "/fix-ingramspark-icc-profile-rejected",
+            "/inkcap-vs-adobe-acrobat-preflight",
+            "/canva-kdp-alternating-bleed-zero-gutter",
+            "/free-ingramspark-pdf-preflight-checker",
+        )
+        for path in seo_paths:
             r = client.get(path)
-            assert r.status_code == 200
+            assert r.status_code == 200, path
             assert "AGPLv3" in r.text and "preflight-tool" in r.text
+            assert "application/ld+json" in r.text and "SoftwareApplication" in r.text and "FAQPage" in r.text
+            r_zh = client.get(f"{path}?lang=zh")
+            assert r_zh.status_code == 200, f"{path}?lang=zh"
         assert client.get("/robots.txt").status_code == 200
         llms = client.get("/llms.txt")
-        assert llms.status_code == 200 and "PDF/X-1a:2001" in llms.text
-        home_html = client.get("/").text
-        assert "application/ld+json" in home_html and "SoftwareApplication" in home_html and "FAQPage" in home_html
-        assert "/fix-ingramspark-240-ink-limit" in client.get("/sitemap.xml").text
+        assert llms.status_code == 200 and "PDF/X-1a:2001" in llms.text and "inkcap-vs-adobe-acrobat-preflight" in llms.text
+        sm = client.get("/sitemap.xml").text
+        for path in seo_paths[1:]:
+            assert path in sm
 
         # 2. Free PDF upload & inspection
         pdf_bytes = _make_valid_pdf_bytes(2)

@@ -9,6 +9,32 @@
 
 {% include "_tool_widget.html" %}
 
+{% if seo.table_rows %}
+<section class="benchmark-section">
+  <h2>{{ seo.table_heading }}</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% for h in seo.table_headers %}
+          <th>{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in seo.table_rows %}
+        <tr>
+          {% for cell in row %}
+          <td>{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
 <section class="seo-explain">
   <h2>{{ t.seo_explain_heading }}</h2>
   <ol class="explain-list">
@@ -21,4 +47,18 @@
     <a href="#preflight-tool" class="btn-ghost">{{ t.seo_cta_btn }}</a>
   </div>
 </section>
+
+{% if seo.faqs %}
+<section class="faq-section">
+  <h2>{{ t.faq_title }}</h2>
+  <div class="faq-grid">
+    {% for item in seo.faqs %}
+    <article>
+      <h3>{{ item.q }}</h3>
+      <p>{{ item.a }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

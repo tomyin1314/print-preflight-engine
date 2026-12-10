@@ -20,6 +20,31 @@
   {% endfor %}
 </section>
 
+<section class="benchmark-section">
+  <h2>{{ t.benchmarks_title }}</h2>
+  <p class="muted">{{ t.benchmarks_sub }}</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% for h in t.benchmarks_headers %}
+          <th>{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in t.benchmarks_rows %}
+        <tr>
+          {% for cell in row %}
+          <td>{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="faq-section">
   <h2>{{ t.faq_title }}</h2>
   <div class="faq-grid">
