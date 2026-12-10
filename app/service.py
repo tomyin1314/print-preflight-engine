@@ -282,6 +282,10 @@ class PreflightService:
             )
 
         gs_exe = self._resolve_gs_bin()
+        eff_fix_timeout = max(
+            self.settings.fix_timeout_sec,
+            min(600, 60 + int(job.get("page_count") or 1) * 4),
+        )
         try:
             async with self._semaphore:
                 if self.fix_fn is pe.fix_pdf and self.inspect_fn is pe.inspect_pdf:
@@ -300,12 +304,12 @@ class PreflightService:
                             "color_mode": preset.color_mode,
                             "gs_exe": gs_exe,
                             "max_tac_pct": preset.max_tac_pct,
-                            "fix_timeout_sec": self.settings.fix_timeout_sec,
+                            "fix_timeout_sec": eff_fix_timeout,
                             "tac_sample_pages": 20,
                             "tac_dpi": 100,
                         },
                         result_path=result_path,
-                        timeout_sec=self.settings.fix_timeout_sec + self.settings.inspect_timeout_sec,
+                        timeout_sec=eff_fix_timeout + self.settings.inspect_timeout_sec,
                     )
                     fix_meta, post_report = data["fix_meta"], data["post_report"]
                 else:

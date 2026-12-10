@@ -1,0 +1,43 @@
+services:
+  inkcap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: inkcap-app
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      INKCAP_DATA_DIR: /data
+    volumes:
+      - inkcap_data:/data
+    expose:
+      - "8000"
+    mem_limit: 2g
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: inkcap-caddy
+    restart: unless-stopped
+    depends_on:
+      inkcap:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  inkcap_data:
+  caddy_data:
+  caddy_config:

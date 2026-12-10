@@ -1,0 +1,15 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Reject oversized or chunked uploads (>52 MB) at the reverse proxy before hitting FastAPI
+	request_body {
+		max_size 52MB
+	}
+
+	reverse_proxy inkcap:8000 {
+		transport http {
+			read_timeout 360s
+			write_timeout 360s
+		}
+	}
+}
