@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -115,6 +116,7 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "transparency_issue_count": int(report.get("transparency_issue_count") or 0),
         "unembedded_fonts": list(report.get("unembedded_fonts") or []),
         "unembedded_nonstandard_fonts": list(report.get("unembedded_nonstandard_fonts") or []),
+        "can_auto_fix": not bool(report.get("unembedded_nonstandard_fonts")),
         "has_existing_bleed": bool(report.get("has_existing_bleed")),
         "min_bleed_in": float(report.get("min_bleed_in") or 0.0),
         "pages_missing_trimbox": int(report.get("pages_missing_trimbox") or 0),
@@ -137,6 +139,16 @@ def _kill_process_tree(proc: asyncio.subprocess.Process) -> None:
     try:
         if os.name != "nt" and proc.pid:
             os.killpg(proc.pid, signal.SIGKILL)
+        elif os.name == "nt" and proc.pid:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode is None:
+                proc.kill()
         else:
             proc.kill()
     except ProcessLookupError:
@@ -288,6 +300,7 @@ class PreflightService:
                             "color_mode": preset.color_mode,
                             "gs_exe": gs_exe,
                             "max_tac_pct": preset.max_tac_pct,
+                            "fix_timeout_sec": self.settings.fix_timeout_sec,
                             "tac_sample_pages": 20,
                             "tac_dpi": 100,
                         },

@@ -76,6 +76,32 @@ PRESETS: dict[str, PrintPreset] = {
 }
 
 
+ALLOWED_CLIENT_IP_HEADERS: frozenset[str] = frozenset(
+    {"", "x-forwarded-for", "cf-connecting-ip", "fly-client-ip", "x-real-ip"}
+)
+
+
+def _load_or_create_ip_salt(data_dir: Path) -> str:
+    """Return a non-placeholder IP rate-limit salt persisted under data_dir across restarts."""
+    env_salt = os.environ.get("IP_HASH_SALT", "").strip()
+    if env_salt and not env_salt.lower().startswith(("change_me", "replace_", "example")):
+        return env_salt
+    salt_file = data_dir / ".ip_salt"
+    try:
+        if salt_file.exists():
+            stored = salt_file.read_text(encoding="utf-8").strip()
+            if len(stored) >= 16:
+                return stored
+        data_dir.mkdir(parents=True, exist_ok=True)
+        generated = secrets.token_hex(32)
+        salt_file.write_text(generated + "\n", encoding="utf-8")
+        if os.name != "nt":
+            os.chmod(salt_file, 0o600)
+        return generated
+    except OSError:
+        return secrets.token_hex(32)
+
+
 @dataclass(frozen=True)
 class Settings:
     brand_name: str
@@ -94,7 +120,7 @@ class Settings:
     fix_timeout_sec: int
     rate_limit_per_hour: int
     file_ttl_hours: int
-    trust_proxy_headers: bool
+    client_ip_header: str
     ip_hash_salt: str
     creem_api_key: str
     creem_product_id: str
@@ -108,7 +134,16 @@ def load_settings() -> Settings:
     data_dir = Path(os.environ.get("INKCAP_DATA_DIR", str(ROOT_DIR / "var" / "data"))).resolve()
     db_path = Path(os.environ.get("INKCAP_DB_PATH", str(data_dir / "inkcap.sqlite3"))).resolve()
     test_mode = os.environ.get("CREEM_TEST_MODE", "").strip().lower() in ("1", "true", "yes")
-    trust_proxy = os.environ.get("TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes")
+    raw_ip_hdr = os.environ.get("CLIENT_IP_HEADER", "").strip().lower()
+    if raw_ip_hdr == "none":
+        raw_ip_hdr = ""
+    if not raw_ip_hdr and os.environ.get("TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes"):
+        # Legacy fallback only trusts rightmost X-Forwarded-For, never arbitrary CF/Fly headers
+        raw_ip_hdr = "x-forwarded-for"
+    if raw_ip_hdr not in ALLOWED_CLIENT_IP_HEADERS:
+        raise ValueError(
+            f"Unsupported CLIENT_IP_HEADER={raw_ip_hdr!r}; allowed: {sorted(h for h in ALLOWED_CLIENT_IP_HEADERS if h)}"
+        )
     default_creem_base = "https://test-api.creem.io" if test_mode else "https://api.creem.io"
     return Settings(
         brand_name=os.environ.get("INKCAP_BRAND_NAME", "InkCap"),
@@ -129,8 +164,8 @@ def load_settings() -> Settings:
         fix_timeout_sec=int(os.environ.get("FIX_TIMEOUT_SEC", "180")),
         rate_limit_per_hour=int(os.environ.get("RATE_LIMIT_PER_HOUR", "12")),
         file_ttl_hours=int(os.environ.get("FILE_TTL_HOURS", "24")),
-        trust_proxy_headers=trust_proxy,
-        ip_hash_salt=os.environ.get("IP_HASH_SALT", "").strip() or secrets.token_hex(16),
+        client_ip_header=raw_ip_hdr,
+        ip_hash_salt=_load_or_create_ip_salt(data_dir),
         creem_api_key=os.environ.get("CREEM_API_KEY", "").strip(),
         creem_product_id=os.environ.get("CREEM_PRODUCT_ID", "").strip(),
         creem_webhook_secret=os.environ.get("CREEM_WEBHOOK_SECRET", "").strip(),

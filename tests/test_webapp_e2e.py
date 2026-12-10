@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import pikepdf
-import pytest
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,7 +117,7 @@ def _make_settings(tmp_path: Path, **overrides) -> Settings:
         fix_timeout_sec=30,
         rate_limit_per_hour=5,
         file_ttl_hours=24,
-        trust_proxy_headers=False,
+        client_ip_header="",
         ip_hash_salt="test_salt_123",
         creem_api_key="creem_test_key",
         creem_product_id="prod_test_9usd",
@@ -488,7 +487,7 @@ def test_order_recovery_returns_only_paid_orders_by_creem_order_id(tmp_path):
 
 def test_probe1_xff_spoofing_blocked_and_failed_uploads_consume_rate_limit(tmp_path):
     """Probe 1 regression: rotating X-Forwarded-For cannot bypass rate limit; failed uploads consume quota."""
-    settings = _make_settings(tmp_path, rate_limit_per_hour=3, trust_proxy_headers=False)
+    settings = _make_settings(tmp_path, rate_limit_per_hour=3, client_ip_header="")
     app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
     ok_pdf = _make_valid_pdf_bytes(1)
 
@@ -743,6 +742,146 @@ def test_legal_pages_security_headers_restart_recovery_and_page_dim_limit(tmp_pa
         assert stuck_id in recovered_calls
         assert st is not None and st["status"] == "ready"
         assert st["source_low_dpi_warnings"] == [{"page": 1, "effective_dpi": 140.0}]
+
+
+def test_probe5_unembedded_custom_font_blocked_before_checkout(tmp_path):
+    """Probe 5 (Round 2 Issue A): missing custom font data MUST block checkout with HTTP 422 before payment."""
+    settings = _make_settings(tmp_path)
+    checkout_calls = []
+
+    def inspect_with_missing_custom_font(pdf_path: Path, **_kw):
+        rep = _fake_inspect_fail(pdf_path)
+        rep["unembedded_fonts"] = ["Montserrat-Bold"]
+        rep["unembedded_nonstandard_fonts"] = ["Montserrat-Bold"]
+        return rep
+
+    async def fake_checkout(*, job_id: str, **_kw):
+        checkout_calls.append(job_id)
+        return CheckoutSession(checkout_id="ch_never", checkout_url="https://checkout.creem.io/never")
+
+    app = create_app(settings=settings, inspect_fn=inspect_with_missing_custom_font, checkout_fn=fake_checkout)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("missing_font.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["pre_inspect"]["unembedded_nonstandard_fonts"] == ["Montserrat-Bold"]
+        assert body["pre_inspect"]["can_auto_fix"] is False
+
+        ck = client.post(
+            f"/api/jobs/{body['job_id']}/checkout?token={body['token']}",
+            json={"preset": "ingramspark_cover"},
+        )
+        assert ck.status_code == 422
+        assert "Montserrat-Bold" in ck.json()["detail"]
+        assert len(checkout_calls) == 0
+
+
+def test_probe1b_client_ip_header_prevents_cross_header_spoofing(tmp_path):
+    """Probe 1b (Round 2 Issue C): trusting one platform header MUST ignore spoofed headers from other platforms."""
+    ok_pdf = _make_valid_pdf_bytes(1)
+
+    # 1. Fly.io mode: ONLY Fly-Client-IP is trusted; rotating CF-Connecting-IP or XFF still hits 429
+    fly_settings = _make_settings(tmp_path / "fly", rate_limit_per_hour=2, client_ip_header="fly-client-ip")
+    app_fly = create_app(settings=fly_settings, inspect_fn=_fake_inspect_fail)
+    with TestClient(app_fly) as client:
+        for i in range(2):
+            r = client.post(
+                "/api/inspect",
+                files={"file": (f"a{i}.pdf", ok_pdf, "application/pdf")},
+                headers={"Fly-Client-IP": "198.51.100.10", "CF-Connecting-IP": f"203.0.113.{i}", "X-Forwarded-For": f"10.0.0.{i}"},
+            )
+            assert r.status_code == 200
+        r3 = client.post(
+            "/api/inspect",
+            files={"file": ("a3.pdf", ok_pdf, "application/pdf")},
+            headers={"Fly-Client-IP": "198.51.100.10", "CF-Connecting-IP": "203.0.113.99", "X-Forwarded-For": "10.0.0.99"},
+        )
+        assert r3.status_code == 429
+
+    # 2. Nginx/Caddy XFF mode: ONLY rightmost XFF is trusted; rotating CF/Fly headers still hits 429
+    xff_settings = _make_settings(tmp_path / "xff", rate_limit_per_hour=2, client_ip_header="x-forwarded-for")
+    app_xff = create_app(settings=xff_settings, inspect_fn=_fake_inspect_fail)
+    with TestClient(app_xff) as client:
+        for i in range(2):
+            r = client.post(
+                "/api/inspect",
+                files={"file": (f"b{i}.pdf", ok_pdf, "application/pdf")},
+                headers={"X-Forwarded-For": f"1.1.1.{i}, 198.51.100.20", "CF-Connecting-IP": f"203.0.113.{i}", "Fly-Client-IP": f"192.0.2.{i}"},
+            )
+            assert r.status_code == 200
+        r3 = client.post(
+            "/api/inspect",
+            files={"file": ("b3.pdf", ok_pdf, "application/pdf")},
+            headers={"X-Forwarded-For": "9.9.9.9, 198.51.100.20", "CF-Connecting-IP": "203.0.113.88", "Fly-Client-IP": "192.0.2.88"},
+        )
+        assert r3.status_code == 429
+
+
+def test_probe2b_duplicate_second_order_is_logged_for_refund_audit(tmp_path):
+    """Probe 2b (Round 2 Issue D): a second paid order on the same job MUST log duplicate_payment for refund reconciliation."""
+    settings = _make_settings(tmp_path)
+    fix_calls = []
+
+    def fake_fix(*, input_pdf: Path, output_pdf: Path, **_kw):
+        fix_calls.append(1)
+        output_pdf.write_bytes(_make_valid_pdf_bytes(1))
+        return {"ok": True}
+
+    def fake_inspect(pdf_path: Path, **kw):
+        return _fake_inspect_pass(pdf_path) if pdf_path.name == "output.pdf" else _fake_inspect_fail(pdf_path)
+
+    app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix)
+    with TestClient(app) as client:
+        r = client.post("/api/inspect", files={"file": ("dup.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
+        jid = r.json()["job_id"]
+
+        def _send_wh(order_id: str, evt_id: str):
+            raw = json.dumps({
+                "id": evt_id,
+                "eventType": "checkout.completed",
+                "object": {
+                    "id": f"ch_{evt_id}",
+                    "request_id": jid,
+                    "status": "completed",
+                    "product": {"id": settings.creem_product_id},
+                    "order": {"id": order_id, "status": "paid"},
+                },
+            }).encode("utf-8")
+            sig = _sign_creem(raw, settings.creem_webhook_secret)
+            return client.post("/api/webhooks/creem", content=raw, headers={"creem-signature": sig})
+
+        w1 = _send_wh("ord_FIRST_100", "evt_1")
+        assert w1.status_code == 200 and w1.json()["status"] == "paid"
+        # Same order retry: already_processed=True, duplicate_payment=False
+        w1_retry = _send_wh("ord_FIRST_100", "evt_1_retry")
+        assert w1_retry.status_code == 200 and w1_retry.json()["duplicate_payment"] is False
+        # Different order ID on same already-paid job: duplicate_payment=True + audit event logged!
+        w2 = _send_wh("ord_SECOND_200", "evt_2")
+        assert w2.status_code == 200
+        assert w2.json()["already_processed"] is True
+        assert w2.json()["duplicate_payment"] is True
+        assert len(fix_calls) == 1
+
+        m = client.get("/api/admin/metrics", headers={"Authorization": "Bearer admin_secret_123"}).json()
+        assert m["events"].get("duplicate_payment") == 1
+        with app.state.db.connect() as conn:
+            row = conn.execute("SELECT meta_json FROM funnel_events WHERE event_type = 'duplicate_payment'").fetchone()
+            assert row is not None
+            meta = json.loads(row["meta_json"])
+            assert meta == {"existing_order_id": "ord_FIRST_100", "duplicate_order_id": "ord_SECOND_200"}
+
+
+def test_ip_salt_persists_across_restarts_and_ignores_placeholders(tmp_path, monkeypatch):
+    """Round 2 Issue F: placeholder IP_HASH_SALT is rejected and a random salt persists under data_dir/.ip_salt."""
+    from app.config import _load_or_create_ip_salt
+
+    monkeypatch.setenv("IP_HASH_SALT", "change_me_random_32_hex_chars")
+    s1 = _load_or_create_ip_salt(tmp_path)
+    assert not s1.startswith("change_me") and len(s1) == 64
+    s2 = _load_or_create_ip_salt(tmp_path)
+    assert s2 == s1
+    assert (tmp_path / ".ip_salt").exists()
+
 
 
 

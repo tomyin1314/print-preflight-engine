@@ -33,4 +33,4 @@ See [DEPLOY.md](DEPLOY.md) for the 5-minute Creem + Docker + reverse-proxy check
 
 ## Licensing Notice (AGPLv3)
 
-Both **Artifex Ghostscript** and **PyMuPDF (`pymupdf`)** are licensed under **AGPLv3**. Before serving paid public traffic, publish the server source repository with an AGPLv3 `LICENSE` file and set `AGPL_SOURCE_URL` in `.env` (or obtain commercial licenses from Artifex).
+This repository is licensed under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)), matching **Artifex Ghostscript** and **PyMuPDF (`pymupdf`)**. Before serving paid public traffic, make the repository public and set `AGPL_SOURCE_URL` in `.env` (or obtain commercial licenses from Artifex).

@@ -70,6 +70,14 @@
       <p class="honest-note">{{ t.low_dpi_honest }}</p>
     </div>
 
+    <!-- Step 2b: Unfixable Before Payment (Missing Custom Font Data) -->
+    <div id="unfixable-panel" class="issue-block hidden" role="alert">
+      <div class="verdict-badge verdict-fail">{{ t.unfixable_badge }}</div>
+      <h3>{{ t.unfixable_title }}</h3>
+      <p id="unfixable-fonts" class="paid-refs"></p>
+      <p class="muted">{{ t.unfixable_help }}</p>
+    </div>
+
     <!-- Step 3: One-Time Fix Checkout -->
     <div id="checkout-panel" class="checkout-box">
       <div id="already-passed-note" class="pass-notice hidden">

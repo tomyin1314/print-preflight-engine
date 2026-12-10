@@ -53,6 +53,7 @@ def main() -> None:
         gs_exe=req.get("gs_exe"),
         max_tac_pct=float(req["max_tac_pct"]),
         workers=1,
+        gs_timeout_sec=int(req.get("fix_timeout_sec", 180)),
     )
     post_raw = pe.inspect_pdf(
         out_pdf,

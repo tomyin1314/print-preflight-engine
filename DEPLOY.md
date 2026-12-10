@@ -2,7 +2,7 @@
 
 ## 1. AGPLv3 Compliance (Mandatory Before Taking Paid Traffic)
 Ghostscript and PyMuPDF are licensed under **AGPLv3**. To legally charge `$9` via Creem:
-1. Push this repository (including `preflight_engine.py` and `app/`) to a public GitHub repo (e.g. `https://github.com/tomyin1314/print-preflight-engine`) with an AGPLv3 `LICENSE` file.
+1. Push this repository (including `preflight_engine.py`, `app/`, and the included AGPLv3 `LICENSE` file) and flip the GitHub repository visibility to **Public** before taking paid public traffic.
 2. Set `AGPL_SOURCE_URL` in your production environment to that public repo URL (linked automatically in every page footer).
 
 ## 2. Creem Setup (3 Minutes)
@@ -13,7 +13,7 @@ Ghostscript and PyMuPDF are licensed under **AGPLv3**. To legally charge `$9` vi
 3. Create an API key under **Developers → API Keys** (`creem_...`).
 
 ## 3. Deploy Container (Fly.io / Railway / Any `$5` Docker VPS)
-> **Reverse proxy requirement**: Configure your reverse proxy (Caddy / Nginx / Fly) with a **52 MB max request body limit** (e.g., Nginx `client_max_body_size 52m;`) so oversized uploads are rejected before touching disk, and set `TRUST_PROXY_HEADERS=true` + a random `IP_HASH_SALT` in `.env` when behind that trusted proxy.
+> **Reverse proxy requirement**: Configure your reverse proxy (Caddy / Nginx / Fly / Cloudflare) with a **52 MB max request body limit** (e.g., Nginx `client_max_body_size 52m;`) so oversized uploads are rejected before touching disk, and set `CLIENT_IP_HEADER` to **only** the single header overwritten by your platform (`x-forwarded-for` for Nginx/Caddy/Railway, `fly-client-ip` for Fly.io, or `cf-connecting-ip` for Cloudflare). Leave `IP_HASH_SALT` blank to auto-persist a unique random salt in `/data/.ip_salt` (or set your own 32+ char secret).
 
 ```bash
 docker build -t inkcap:latest .

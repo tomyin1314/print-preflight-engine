@@ -56,16 +56,19 @@ class RecoverRequest(BaseModel):
     order_ref: str
 
 
-def _client_ip(request: Request, *, trust_proxy_headers: bool = False) -> str:
-    if trust_proxy_headers:
-        for hdr in ("cf-connecting-ip", "fly-client-ip"):
-            val = request.headers.get(hdr)
-            if val and val.strip():
-                return val.strip()
+def _client_ip(request: Request, *, client_ip_header: str = "") -> str:
+    hdr = client_ip_header.strip().lower()
+    if hdr == "x-forwarded-for":
         xff = request.headers.get("x-forwarded-for")
         if xff:
-            # Prefer the rightmost entry appended by the trusted reverse proxy rather than spoofable leftmost
-            return xff.split(",")[-1].strip()
+            parts = [p.strip() for p in xff.split(",") if p.strip()]
+            if parts:
+                # Trust only the rightmost entry appended by our single trusted reverse proxy
+                return parts[-1]
+    elif hdr in ("cf-connecting-ip", "fly-client-ip", "x-real-ip"):
+        val = request.headers.get(hdr)
+        if val and val.strip():
+            return val.strip()
     return request.client.host if request.client else "unknown"
 
 
@@ -197,7 +200,7 @@ def create_app(
         }
 
     def _req_ip_hash(request: Request) -> str:
-        return hash_ip(_client_ip(request, trust_proxy_headers=cfg.trust_proxy_headers), cfg.ip_hash_salt)
+        return hash_ip(_client_ip(request, client_ip_header=cfg.client_ip_header), cfg.ip_hash_salt)
 
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
@@ -456,6 +459,17 @@ def create_app(
                     "Please do not pay again — refresh status or contact support for assistance/refund."
                 ),
             )
+        nonstd_fonts = list((job.get("inspect_json") or {}).get("unembedded_nonstandard_fonts") or [])
+        if nonstd_fonts:
+            names = ", ".join(nonstd_fonts)
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Cannot start paid fix: missing custom font data ({names}) is not embedded in this PDF "
+                    "and would be substituted with a different font. Re-export your PDF with all fonts embedded "
+                    "and upload again — no charge was made."
+                ),
+            )
 
         db.update_job(job_id, preset=body.preset)
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
@@ -528,7 +542,30 @@ def create_app(
             background_tasks.add_task(service.process_paid_job, job_id)
             return JSONResponse({"ok": True, "job_id": job_id, "status": "paid"})
 
-        return JSONResponse({"ok": True, "job_id": job_id, "already_processed": True, "status": job["status"]})
+        existing_order = job.get("creem_order_id")
+        is_dup_order = bool(order_id and existing_order and order_id != existing_order)
+        if is_dup_order:
+            logger.warning(
+                "Duplicate payment received for already-paid job_id=%s: existing_order=%s duplicate_order=%s",
+                job_id,
+                existing_order,
+                order_id,
+            )
+            db.log_event(
+                "duplicate_payment",
+                job_id=job_id,
+                client_ip_hash=job.get("client_ip_hash"),
+                meta={"existing_order_id": existing_order, "duplicate_order_id": order_id},
+            )
+        return JSONResponse(
+            {
+                "ok": True,
+                "job_id": job_id,
+                "already_processed": True,
+                "duplicate_payment": is_dup_order,
+                "status": job["status"],
+            }
+        )
 
     @app.get("/api/jobs/{job_id}/download")
     async def download_fixed(

@@ -27,6 +27,8 @@
   const warningsBlock = document.getElementById("warnings-block");
   const warningsList = document.getElementById("warnings-list");
   const checkoutPanel = document.getElementById("checkout-panel");
+  const unfixablePanel = document.getElementById("unfixable-panel");
+  const unfixableFonts = document.getElementById("unfixable-fonts");
   const alreadyPassedNote = document.getElementById("already-passed-note");
   const btnCheckout = document.getElementById("btn-checkout");
   const readyPanel = document.getElementById("ready-panel");
@@ -184,6 +186,7 @@
     hide(reportPanel);
     hide(readyPanel);
     hide(paidFailedPanel);
+    hide(unfixablePanel);
     hide(alreadyPassedNote);
     show(uploadPanel);
     show(recoveryArea);
@@ -290,6 +293,7 @@
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(checkoutPanel);
+      hide(unfixablePanel);
       hide(paidFailedPanel);
       renderReady(pre, job.post_inspect, job.download_url, job.source_low_dpi_warnings);
       show(readyPanel);
@@ -297,6 +301,7 @@
     } else if (job.status === "paid" || job.status === "processing") {
       awaitingPaymentConfirm = false;
       hide(checkoutPanel);
+      hide(unfixablePanel);
       hide(readyPanel);
       hide(paidFailedPanel);
       loadingTitle.textContent = t.loading_paid_title || "Payment confirmed — fixing your PDF to PDF/X-1a:2001…";
@@ -307,6 +312,7 @@
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(readyPanel);
+      hide(unfixablePanel);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (job.paid_at) {
         // NEVER re-show Pay button once paid!
@@ -325,16 +331,31 @@
       }
     } else if (awaitingPaymentConfirm && job.status === "checkout_pending") {
       hide(checkoutPanel);
+      hide(unfixablePanel);
       hide(readyPanel);
       hide(paidFailedPanel);
       loadingTitle.textContent = t.loading_verify_title || "Verifying payment & preparing your fixed PDF…";
       loadingSub.textContent = t.loading_verify_sub || "Waiting for Creem confirmation (usually 2–5 seconds).";
       show(loadingPanel);
+    } else if ((pre.unembedded_nonstandard_fonts || []).length > 0) {
+      // Deterministic pre-payment block: missing custom font data cannot be auto-embedded without substitution
+      awaitingPaymentConfirm = false;
+      hide(loadingPanel);
+      hide(readyPanel);
+      hide(paidFailedPanel);
+      hide(checkoutPanel);
+      if (unfixableFonts) {
+        unfixableFonts.textContent = fmt(t.unfixable_fonts_tpl || "Missing custom font(s): {fonts}", {
+          fonts: pre.unembedded_nonstandard_fonts.join(", "),
+        });
+      }
+      show(unfixablePanel);
     } else {
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(readyPanel);
       hide(paidFailedPanel);
+      hide(unfixablePanel);
       show(checkoutPanel);
     }
   }

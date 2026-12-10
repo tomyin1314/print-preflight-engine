@@ -1713,22 +1713,31 @@ def _compute_page_boxes(
 
     `exist_bleed` is `(ex_l, ex_r, ex_t, ex_b)` in points (TrimBox inset inside input CropBox/MediaBox).
     - When `bleed_mode == "none"`: adds 0pt padding and preserves the exact existing TrimBox inset.
-    - When `bleed_mode in ("all4", "kdp_interior")`: only adds missing bleed (`max(0, req - existing)`)
-      so a file exported from Canva "with bleed" (e.g. 6.25"x9.25" with 6"x9" TrimBox) is NEVER double-bled.
+    - When `bleed_mode == "all4"`: only adds missing bleed (`max(0, req - existing)`) so a file exported
+      from Canva "with bleed" (e.g. 6.25"x9.25" with 6"x9" TrimBox) is NEVER double-bled.
+    - When `bleed_mode == "kdp_interior"`: enforces KDP's 0pt spine-gutter rule (trims any existing
+      gutter bleed on odd-left / even-right edges so 4-side-bled 6.25"x9.25" becomes exact 6.125"x9.25").
     """
     ex_l, ex_r, ex_t, ex_b = exist_bleed
     extra = CROP_MARGIN_PT if crop_marks else 0.0
+    crop_l = crop_r = 0.0
     if bleed_mode == "none":
         bl_l = bl_r = bl_t = bl_b = 0.0
     elif bleed_mode == "kdp_interior":
         # KDP rule: odd (recto/right, pidx 0,2,4..) bleed on right/top/bottom; even (verso/left) on left/top/bottom; 0 gutter!
         is_odd = (pidx % 2 == 0)
+        if is_odd and ex_l > 0.5:
+            crop_l = ex_l
+        elif (not is_odd) and ex_r > 0.5:
+            crop_r = ex_r
+        kept_ex_l = ex_l - crop_l
+        kept_ex_r = ex_r - crop_r
         req_l = 0.0 if is_odd else bleed_pt
         req_r = bleed_pt if is_odd else 0.0
         req_t = bleed_pt
         req_b = bleed_pt
-        bl_l = 0.0 if ex_l >= req_l - 0.5 else max(0.0, req_l - ex_l)
-        bl_r = 0.0 if ex_r >= req_r - 0.5 else max(0.0, req_r - ex_r)
+        bl_l = 0.0 if kept_ex_l >= req_l - 0.5 else max(0.0, req_l - kept_ex_l)
+        bl_r = 0.0 if kept_ex_r >= req_r - 0.5 else max(0.0, req_r - kept_ex_r)
         bl_t = 0.0 if ex_t >= req_t - 0.5 else max(0.0, req_t - ex_t)
         bl_b = 0.0 if ex_b >= req_b - 0.5 else max(0.0, req_b - ex_b)
     else:
@@ -1737,19 +1746,25 @@ def _compute_page_boxes(
         bl_t = 0.0 if ex_t >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_t)
         bl_b = 0.0 if ex_b >= bleed_pt - 0.5 else max(0.0, bleed_pt - ex_b)
 
-    new_w = w + bl_l + bl_r + 2 * extra
+    kept_ex_l = ex_l - crop_l
+    kept_ex_r = ex_r - crop_r
+    kept_w = w - crop_l - crop_r
+    new_w = kept_w + bl_l + bl_r + 2 * extra
     new_h = h + bl_t + bl_b + 2 * extra
     cx0 = extra + bl_l
     cy0_pdf = extra + bl_b
     cy0_fitz = extra + bl_t
-    # TrimBox sits inside content box by original existing bleed insets
-    tx0 = cx0 + ex_l
-    tx1 = cx0 + w - ex_r
+    # TrimBox sits inside kept content box by remaining existing bleed insets
+    tx0 = cx0 + kept_ex_l
+    tx1 = cx0 + kept_w - kept_ex_r
     ty0_pdf = cy0_pdf + ex_b
     ty1_pdf = cy0_pdf + h - ex_t
     return {
         "w": w,
+        "kept_w": kept_w,
         "h": h,
+        "crop_l": crop_l,
+        "crop_r": crop_r,
         "bl_l": bl_l,
         "bl_r": bl_r,
         "bl_t": bl_t,
@@ -1762,7 +1777,7 @@ def _compute_page_boxes(
         "new_w": new_w,
         "new_h": new_h,
         "content_x0": cx0,
-        "content_x1": cx0 + w,
+        "content_x1": cx0 + kept_w,
         "content_y0_pdf": cy0_pdf,
         "content_y1_pdf": cy0_pdf + h,
         "content_y0_fitz": cy0_fitz,
@@ -1828,6 +1843,9 @@ def _add_mirror_bleed_for_pages(
         for pidx, b in enumerate(box_list):
             spage = src_doc[pidx]
             w, h = b["w"], b["h"]
+            src_x0 = b.get("crop_l", 0.0)
+            src_x1 = w - b.get("crop_r", 0.0)
+            kept_w = b.get("kept_w", w)
             bl_l, bl_r, bl_t, bl_b = b["bl_l"], b["bl_r"], b["bl_t"], b["bl_b"]
             extra = b["extra"]
             cx0, cx1 = b["content_x0"], b["content_x1"]
@@ -1863,24 +1881,25 @@ def _add_mirror_bleed_for_pages(
                 strips_for_page.append((arr, pdf_x, pdf_y, pdf_w, pdf_h))
 
             if bl_l > 0:
-                collect_strip(fitz.Rect(0, 0, min(bl_l, w), h), extra, cy0_p, bl_l, h, flip_x=True)
+                collect_strip(fitz.Rect(src_x0, 0, min(src_x0 + bl_l, src_x1), h), extra, cy0_p, bl_l, h, flip_x=True)
             if bl_r > 0:
-                collect_strip(fitz.Rect(max(0, w - bl_r), 0, w, h), cx1, cy0_p, bl_r, h, flip_x=True)
+                collect_strip(fitz.Rect(max(src_x0, src_x1 - bl_r), 0, src_x1, h), cx1, cy0_p, bl_r, h, flip_x=True)
             if bl_t > 0:
-                collect_strip(fitz.Rect(0, 0, w, min(bl_t, h)), cx0, cy1_p, w, bl_t, flip_y=True)
+                collect_strip(fitz.Rect(src_x0, 0, src_x1, min(bl_t, h)), cx0, cy1_p, kept_w, bl_t, flip_y=True)
             if bl_b > 0:
-                collect_strip(fitz.Rect(0, max(0, h - bl_b), w, h), cx0, extra, w, bl_b, flip_y=True)
+                collect_strip(fitz.Rect(src_x0, max(0, h - bl_b), src_x1, h), cx0, extra, kept_w, bl_b, flip_y=True)
             if bl_l > 0 and bl_t > 0:
-                collect_strip(fitz.Rect(0, 0, min(bl_l, w), min(bl_t, h)), extra, cy1_p, bl_l, bl_t, flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(src_x0, 0, min(src_x0 + bl_l, src_x1), min(bl_t, h)), extra, cy1_p, bl_l, bl_t, flip_x=True, flip_y=True)
             if bl_r > 0 and bl_t > 0:
-                collect_strip(fitz.Rect(max(0, w - bl_r), 0, w, min(bl_t, h)), cx1, cy1_p, bl_r, bl_t, flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(max(src_x0, src_x1 - bl_r), 0, src_x1, min(bl_t, h)), cx1, cy1_p, bl_r, bl_t, flip_x=True, flip_y=True)
             if bl_l > 0 and bl_b > 0:
-                collect_strip(fitz.Rect(0, max(0, h - bl_b), min(bl_l, w), h), extra, extra, bl_l, bl_b, flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(src_x0, max(0, h - bl_b), min(src_x0 + bl_l, src_x1), h), extra, extra, bl_l, bl_b, flip_x=True, flip_y=True)
             if bl_r > 0 and bl_b > 0:
-                collect_strip(fitz.Rect(max(0, w - bl_r), max(0, h - bl_b), w, h), cx1, extra, bl_r, bl_b, flip_x=True, flip_y=True)
+                collect_strip(fitz.Rect(max(src_x0, src_x1 - bl_r), max(0, h - bl_b), src_x1, h), cx1, extra, bl_r, bl_b, flip_x=True, flip_y=True)
 
             per_page_strips.append(strips_for_page)
-            npage.show_pdf_page(fitz.Rect(cx0, cy0_f, cx1, cy1_f), src_doc, pidx)
+            src_clip = fitz.Rect(src_x0, 0, src_x1, h) if (src_x0 > 0 or src_x1 < w) else None
+            npage.show_pdf_page(fitz.Rect(cx0, cy0_f, cx1, cy1_f), src_doc, pidx, clip=src_clip)
             if draw_crops:
                 shape = npage.new_shape()
                 gap = max(bl_t, bl_l, bl_r, bl_b, 4.0) + 2.0
@@ -2198,6 +2217,7 @@ def fix_pdf(
     compression: Literal["dct", "flate"] = "dct",
     jpeg_quality: int = 88,
     workers: int | None = None,
+    gs_timeout_sec: int = 180,
 ) -> dict[str, Any]:
     """Run full deterministic prepress fix pipeline and return timing/diagnostic metadata.
 
@@ -2371,7 +2391,8 @@ def fix_pdf(
                         ]
                     )
                 rcmd.extend([f"-sOutputFile={pat}", str(trans_only_src)])
-                rp = subprocess.run(rcmd, capture_output=True, text=True, timeout=180)
+                chunk_timeout = max(120, gs_timeout_sec, min(600, 60 + n_pages * 4))
+                rp = subprocess.run(rcmd, capture_output=True, text=True, timeout=chunk_timeout)
                 for pair in _parse_gs_font_substitutions((rp.stdout or "") + "\n" + (rp.stderr or "")):
                     if pair not in gs_substitutions:
                         gs_substitutions.append(pair)
@@ -2454,11 +2475,12 @@ def fix_pdf(
                                 page_res["/Font"] = _copy_foreign_obj(out_pdf_obj, src_res["/Font"])
                             if "/ColorSpace" in src_res:
                                 page_res["/ColorSpace"] = _copy_foreign_obj(out_pdf_obj, src_res["/ColorSpace"])
-                        sx = b["content_x0"] - b.get("mb_x0", 0.0)
+                        sx = b["content_x0"] - b.get("crop_l", 0.0) - b.get("mb_x0", 0.0)
                         sy = b["content_y0_pdf"] - b.get("mb_y0", 0.0)
-                        # Clip lifted vector text strictly to source content box so off-page glyphs never leak into added bleed
+                        kept_w = b.get("kept_w", b["w"])
+                        # Clip lifted vector text strictly to kept content box so off-page/gutter glyphs never leak
                         shift_cmd = (
-                            f"q {b['content_x0']:.4f} {b['content_y0_pdf']:.4f} {b['w']:.4f} {b['h']:.4f} re W n "
+                            f"q {b['content_x0']:.4f} {b['content_y0_pdf']:.4f} {kept_w:.4f} {b['h']:.4f} re W n "
                             f"1 0 0 1 {sx:.4f} {sy:.4f} cm\n"
                         ).encode("ascii")
                         content_parts.extend([shift_cmd, ov, b"\nQ\n"])
@@ -2543,7 +2565,8 @@ def fix_pdf(
             )
 
         cmd.extend([f"-sOutputFile={gs_out}", str(pdfx_def), str(assembled_pdf)])
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        pdfwrite_timeout = max(120, gs_timeout_sec, min(600, 60 + n_pages * 4))
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=pdfwrite_timeout)
         for pair in _parse_gs_font_substitutions((proc.stdout or "") + "\n" + (proc.stderr or "")):
             if pair not in gs_substitutions:
                 gs_substitutions.append(pair)
@@ -2600,6 +2623,12 @@ def fix_pdf(
                         arr, did_clamp = limiter.clamp_array(arr, use_icc=False, limit_pct=raster_cap)
                         if did_clamp:
                             blend_tac_clamped_pages += 1
+                    cl_px = int(round(b.get("crop_l", 0.0) * px_per_pt))
+                    cr_px = int(round(b.get("crop_r", 0.0) * px_per_pt))
+                    if cl_px > 0 or cr_px > 0:
+                        end_x = arr.shape[1] - cr_px if cr_px > 0 else arr.shape[1]
+                        if end_x > cl_px:
+                            arr = np.ascontiguousarray(arr[:, cl_px:end_x])
                     padded = _mirror_pad_array(
                         arr,
                         pad_l=int(round(b["bl_l"] * px_per_pt)),

@@ -365,6 +365,65 @@ def test_s1_existing_trimbox_preserved_without_double_bleed(tmp_path: Path, gs_b
         assert post.searchable_word_count == 3
 
 
+def test_s1_kdp_interior_trims_existing_gutter_bleed_to_6_125x9_25(tmp_path: Path, gs_bin: str) -> None:
+    """Round 2 Issue E regression: 4-side-bled 6.25x9.25 PDF under kdp_interior MUST trim spine gutter to 6.125x9.25."""
+    src_raw = tmp_path / "bled_2p_raw.pdf"
+    c = canvas.Canvas(str(src_raw), pagesize=(450, 666))  # 6.25 x 9.25 in
+    # Page 1 (odd/recto, pure vector): left edge is spine gutter
+    c.setFillColor(CMYKColor(0.2, 0.1, 0.0, 0.0))
+    c.rect(0, 0, 450, 666, fill=1, stroke=0)
+    c.setFillColor(CMYKColor(0, 0, 0, 1))
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(50, 330, "RECTO PAGE ONE")
+    c.showPage()
+    # Page 2 (even/verso, transparent/hybrid): right edge is spine gutter
+    c.setFillColor(Color(0.1, 0.35, 0.55))
+    c.rect(0, 0, 450, 666, fill=1, stroke=0)
+    c.saveState()
+    c.setFillColor(Color(1, 1, 1, alpha=0.4))
+    c.rect(30, 500, 390, 80, fill=1, stroke=0)
+    c.restoreState()
+    c.setFillColor(Color(1, 1, 1))
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(50, 330, "VERSO PAGE TWO")
+    c.showPage()
+    c.save()
+
+    src = tmp_path / "bled_2p.pdf"
+    with pikepdf.open(src_raw) as pdf:
+        for pg in pdf.pages:
+            pg.obj["/TrimBox"] = pikepdf.Array([9, 9, 441, 657])  # 6.0 x 9.0 in inset
+            pg.obj["/BleedBox"] = pikepdf.Array([0, 0, 450, 666])
+        pdf.save(src)
+
+    for cmode in ("cmyk", "gray"):
+        out = tmp_path / f"kdp_{cmode}.pdf"
+        fix_pdf(
+            src,
+            out,
+            target_icc_path=ICC_CRPC1,
+            source_cmyk_icc_path=ICC_GRACOL,
+            bleed_mode="kdp_interior",
+            color_mode=cmode,
+            gs_exe=gs_bin,
+        )
+        post = inspect_pdf(out, gs_exe=gs_bin)
+        assert post.passed_strict_ingramspark is True, post.errors
+        assert post.first_page_mediabox_in == [6.125, 9.25]
+        assert post.first_page_bleedbox_in == [6.125, 9.25]
+        assert post.first_page_trimbox_in == [6.0, 9.0]
+        assert post.searchable_word_count == 6
+        with pikepdf.open(out) as pdf:
+            mb0 = [round(float(x), 2) for x in pdf.pages[0].obj["/MediaBox"]]
+            tb0 = [round(float(x), 2) for x in pdf.pages[0].obj["/TrimBox"]]
+            mb1 = [round(float(x), 2) for x in pdf.pages[1].obj["/MediaBox"]]
+            tb1 = [round(float(x), 2) for x in pdf.pages[1].obj["/TrimBox"]]
+            assert mb0 == [0.0, 0.0, 441.0, 666.0]
+            assert tb0 == [0.0, 9.0, 432.0, 657.0]  # Odd page: 0pt left gutter, 9pt right outer bleed
+            assert mb1 == [0.0, 0.0, 441.0, 666.0]
+            assert tb1 == [9.0, 9.0, 441.0, 657.0]  # Even page: 9pt left outer bleed, 0pt right gutter
+
+
 def test_s3_unembedded_custom_font_detected_and_reported(tmp_path: Path, gs_bin: str) -> None:
     """S3 regression: unembedded non-Base14 custom font must be flagged in inspect AND reported by fix_pdf."""
     src = tmp_path / "custom_unembedded.pdf"

@@ -216,6 +216,9 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "paid_failed_badge": "已付款 · 质检拦截 / 转换异常（请勿重复付费）",
             "paid_failed_title": "您的订单已付款成功，但本文件未能自动通过严格 PDF/X-1a 质检",
             "paid_failed_help": "请勿重复支付！请保存下方的任务编号 / Creem 订单号联系客服，我们将在 3 个工作日内免费为您人工核查或全额退款。",
+            "unfixable_badge": "付费前主动拦截 · 未产生任何扣费",
+            "unfixable_title": "检测到未嵌入的外部自定义字体，请先重新导出后再修复",
+            "unfixable_help": "您的 PDF 内缺少以下字体的字形数据，任何云端自动转换都只能用近似字体强行替换，导致成书排版走样。为了避免让您白花钱，系统已隐藏付费入口：请回到 Canva（导出“PDF 打印”并勾选拼合/嵌入字体）、Word（选项 → 保存 → 将字体嵌入文件）或 InDesign 重新导出，再免费重新检测。",
             "recent_title": "本机最近检测记录（24 小时内可一键恢复）：",
             "recover_summary": "已经付款但关掉了页面？凭 Creem 订单号自助找回下载",
             "recover_placeholder": "输入 Creem 邮件回执里的订单号（如 ord_...）",
@@ -381,6 +384,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 "recover_btn": "找回下载",
                 "recover_empty": "请输入 Creem 邮件回执中的订单号（如 ord_...）。",
                 "recover_not_found": "未找到该订单号对应的有效付费任务（文件在 24 小时后会自动销毁）。",
+                "unfixable_fonts_tpl": "缺失字形数据的自定义字体：{fonts}",
             },
         }
 
@@ -431,6 +435,9 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "paid_failed_badge": "PAYMENT RECEIVED · DELIVERY BLOCKED (DO NOT PAY AGAIN)",
         "paid_failed_title": "Your payment succeeded, but this file did not pass our strict PDF/X-1a quality gate",
         "paid_failed_help": "Please do not pay again. Contact support with your Job ID / Creem Order ID below for a free manual check or a full refund within 3 business days.",
+        "unfixable_badge": "BLOCKED BEFORE PAYMENT · NO CHARGE",
+        "unfixable_title": "Missing embedded custom font data — re-export before fixing",
+        "unfixable_help": "Your PDF references custom font(s) without embedding their glyph data. Any server-side conversion would silently substitute a fallback font and alter your book typography. Checkout is disabled so you are not charged: re-export from Canva (PDF Print / Flatten PDF), Word (Embed fonts in file), or InDesign, then run a free check again.",
         "recent_title": "Recent checks on this browser (24h):",
         "recover_summary": "Already paid and closed this tab? Recover download with your Creem Order ID",
         "recover_placeholder": "Paste Creem Order ID from receipt email (e.g. ord_...)",
@@ -596,5 +603,6 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "recover_btn": "Recover download",
             "recover_empty": "Please paste your Creem Order ID (e.g. ord_...).",
             "recover_not_found": "No active paid order found for that Order ID (files are deleted after 24h).",
+            "unfixable_fonts_tpl": "Missing custom font(s): {fonts}",
         },
     }
