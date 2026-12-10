@@ -157,6 +157,10 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
             assert r.status_code == 200
             assert "AGPLv3" in r.text and "preflight-tool" in r.text
         assert client.get("/robots.txt").status_code == 200
+        llms = client.get("/llms.txt")
+        assert llms.status_code == 200 and "PDF/X-1a:2001" in llms.text
+        home_html = client.get("/").text
+        assert "application/ld+json" in home_html and "SoftwareApplication" in home_html and "FAQPage" in home_html
         assert "/fix-ingramspark-240-ink-limit" in client.get("/sitemap.xml").text
 
         # 2. Free PDF upload & inspection

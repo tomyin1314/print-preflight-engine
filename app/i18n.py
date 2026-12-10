@@ -76,8 +76,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
-            "title": "Fix IngramSpark 240% Total Ink Limit Error from Canva PDF — InkCap",
-            "meta_description": "Canva PDF rejected by IngramSpark for exceeding 240% Total Ink Coverage (TAC)? Check exact ink % free in 10 seconds, then fix to strict PDF/X-1a:2001 for $9 one-time.",
+            "title": "Fix IngramSpark 240% Ink Limit Error from Canva — InkCap",
+            "meta_description": "Canva PDF rejected for >240% Total Ink Coverage on IngramSpark? Measure exact TAC % free, then re-separate cleanly to PDF/X-1a:2001 for $9 one-time.",
             "eyebrow": "INGRAMSPARK REJECTION FIX · TAC ≤ 240%",
             "h1": "Canva PDF rejected for exceeding IngramSpark’s 240% ink limit?",
             "lead": "Canva exports rich black and dark graphics at 295%–360% CMYK ink coverage. IngramSpark’s preflight hard-rejects anything over 240%. Inspect your exact ink density free below, then re-separate cleanly to CGATS21 CRPC1 PDF/X-1a:2001 in one click.",
@@ -91,8 +91,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Convert Canva PDF to Strict PDF/X-1a:2001 (No Acrobat Needed) — InkCap",
-            "meta_description": "Convert any Canva PDF Print export into strict ISO 15930-1 PDF/X-1a:2001 with embedded fonts, flattened transparency, 0.125\" mirror bleed, and ≤240% CMYK ink.",
+            "title": "Convert Canva PDF to Strict PDF/X-1a:2001 — InkCap",
+            "meta_description": "Convert Canva PDF Print exports to strict ISO 15930-1 PDF/X-1a:2001 with embedded fonts, flattened transparency, 0.125\" mirror bleed & ≤240% CMYK ink.",
             "eyebrow": "ISO 15930-1 PREPRESS · NO ACROBAT PRO REQUIRED",
             "h1": "Convert your Canva PDF to strict PDF/X-1a:2001 in 30 seconds",
             "lead": "Canva does not export PDF/X-1a:2001. It leaves live transparency, RGB/ICCBased color profiles, and missing TrimBox/BleedBox boxes. Run a free preflight check first, then convert to print-ready PDF/X-1a:2001 with vector text preserved.",
@@ -106,8 +106,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "fix-ingramspark-icc-profile-rejected": {
             "slug": "fix-ingramspark-icc-profile-rejected",
-            "title": "Fix IngramSpark ICC Profile & RGB Color Space Rejection from Canva — InkCap",
-            "meta_description": "IngramSpark rejected your Canva PDF for embedded ICC color profiles or RGB elements? Strip object-level ICCBased profiles and convert cleanly to CMYK PDF/X-1a:2001.",
+            "title": "Fix IngramSpark Embedded ICC & RGB Rejection — InkCap",
+            "meta_description": "IngramSpark rejected your Canva PDF for embedded ICC profiles or RGB? Strip object-level ICCBased profiles and convert cleanly to CMYK PDF/X-1a:2001.",
             "eyebrow": "COLOR SPACE CLEANUP · ZERO OBJECT ICC / RGB",
             "h1": "IngramSpark rejected your Canva PDF for embedded ICC profiles?",
             "lead": "Canva tags images and elements with sRGB and object-level /ICCBased profiles that trigger IngramSpark’s color-space rejection. Upload your PDF for a free instant count of ICC/RGB/transparency defects before paying anything.",
@@ -393,10 +393,10 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "nav_ink": "240% Ink Limit",
         "nav_pdfx": "PDF/X-1a:2001",
         "nav_icc": "ICC / RGB Fix",
-        "page_title_home": f"{brand} — Free Canva to IngramSpark / KDP PDF/X-1a Preflight & {price_display} Fix",
+        "page_title_home": f"{brand} — Canva to IngramSpark PDF/X-1a Preflight & {price_display} Fix",
         "meta_desc_home": (
-            f"Free instant IngramSpark & KDP preflight check for Canva PDFs. Detect >240% ink limit, "
-            f"embedded ICC profiles, RGB, live transparency, and missing bleed — fix to PDF/X-1a:2001 for {price_display} one-time."
+            f"Free IngramSpark & KDP preflight for Canva PDFs: check 240% ink limit, ICC/RGB, "
+            f"transparency & bleed, then fix to PDF/X-1a:2001 for {price_display} one-time."
         ),
         "hero_eyebrow": "CANVA → INGRAMSPARK & AMAZON KDP PREFLIGHT",
         "hero_h1": "Fix rejected Canva PDFs for IngramSpark & KDP in 30 seconds.",

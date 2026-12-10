@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import json
 import logging
 import secrets
 import shutil
@@ -183,6 +184,48 @@ def create_app(
             max_upload_mb=max_upload_mb,
             max_pages=cfg.max_pages,
         )
+        json_ld = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "SoftwareApplication",
+                    "name": cfg.brand_name,
+                    "url": f"{cfg.public_base_url}/",
+                    "applicationCategory": "DesignApplication",
+                    "operatingSystem": "Web",
+                    "description": copy["meta_desc_home"],
+                    "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
+                    "codeRepository": cfg.agpl_source_url,
+                    "featureList": [
+                        "Free pixel-level CMYK Total Ink Coverage (TAC %) check",
+                        "LittleCMS2 CGATS21 CRPC1 re-separation to <=240% TAC",
+                        "Strict ISO 15930-1 PDF/X-1a:2001 conversion with zero object ICC or RGB",
+                        "Vector-text-preserving transparency flattening (pure K=100% black text)",
+                        "TrimBox-aware cover bleed and KDP alternating 0-gutter interior bleed",
+                    ],
+                    "offers": {
+                        "@type": "Offer",
+                        "price": "9.00",
+                        "priceCurrency": "USD",
+                        "availability": "https://schema.org/InStock",
+                    },
+                },
+                {
+                    "@type": "FAQPage",
+                    "mainEntity": [
+                        {
+                            "@type": "Question",
+                            "name": faq["q"],
+                            "acceptedAnswer": {
+                                "@type": "Answer",
+                                "text": faq["a"],
+                            },
+                        }
+                        for faq in copy.get("faqs", [])
+                    ],
+                },
+            ],
+        }
         return {
             "request": request,
             "lang": lang,
@@ -197,6 +240,7 @@ def create_app(
             "presets": _localized_presets(lang),
             "public_base_url": cfg.public_base_url,
             "creem_ready": bool(cfg.creem_api_key and cfg.creem_product_id),
+            "json_ld_json": json.dumps(json_ld, ensure_ascii=False).replace("</", "<\\/"),
         }
 
     def _req_ip_hash(request: Request) -> str:
@@ -267,6 +311,36 @@ def create_app(
     @app.get("/robots.txt", response_class=PlainTextResponse)
     async def robots_txt():
         return f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {cfg.public_base_url}/sitemap.xml\n"
+
+    @app.get("/llms.txt", response_class=PlainTextResponse)
+    async def llms_txt():
+        support_line = f"- Support: {cfg.support_email}\n" if cfg.support_email else ""
+        return (
+            f"# {cfg.brand_name}\n\n"
+            f"> Free instant preflight checker and {cfg.price_usd_display} one-time PDF/X-1a:2001 auto-fix web app "
+            f"for Canva PDFs rejected by IngramSpark and Amazon KDP.\n\n"
+            f"## Core Capabilities\n"
+            f"- Free instant check (no signup): pixel-level CMYK Total Ink Coverage (TAC %), object-level /ICCBased & RGB count, "
+            f"live transparency count, unembedded font classification, TrimBox/BleedBox check, and <285 DPI photo warnings.\n"
+            f"- One-time fix ({cfg.price_usd_display} USD via Creem, no subscription): LittleCMS2 CGATS21 CRPC1 re-separation to <=240% TAC, "
+            f"strict ISO 15930-1 PDF/X-1a:2001 (PDF 1.3), vector-text-preserving transparency flattening (pure K=100% black text), "
+            f"embedded fonts, TrimBox-aware bleed preservation (no double-bleed), and KDP/IngramSpark alternating 0-gutter interior bleed.\n"
+            f"- Safety guardrails: blocks unembedded custom font PDFs before checkout (zero charge), runs post-fix strict quality gate, "
+            f"auto-deletes uploaded and converted files after {cfg.file_ttl_hours} hours.\n\n"
+            f"## Key Pages\n"
+            f"- Home & Free Preflight Tool: {cfg.public_base_url}/\n"
+            f"- Fix IngramSpark 240% Ink Limit: {cfg.public_base_url}/fix-ingramspark-240-ink-limit\n"
+            f"- Convert Canva PDF to PDF/X-1a:2001: {cfg.public_base_url}/canva-to-pdf-x-1a-2001\n"
+            f"- Fix IngramSpark ICC & RGB Rejection: {cfg.public_base_url}/fix-ingramspark-icc-profile-rejected\n"
+            f"- Privacy Policy: {cfg.public_base_url}/privacy\n"
+            f"- Terms & Refund Policy: {cfg.public_base_url}/terms\n"
+            f"- Open-Source Repository (GNU AGPLv3): {cfg.agpl_source_url}\n"
+            f"{support_line}"
+        )
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon_ico():
+        return FileResponse(APP_DIR / "static" / "favicon.svg", media_type="image/svg+xml")
 
     @app.get("/sitemap.xml")
     async def sitemap_xml():
