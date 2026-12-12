@@ -34,6 +34,66 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "inkcap-vs-printpdfx": {
+            "slug": "inkcap-vs-printpdfx",
+            "study": "comparison",
+            "title": "InkCap vs PrintPDFX | Text, ink and PDF size compared",
+            "meta_description": "Compare seven PDFs converted to PDF/X-1a. See how InkCap and PrintPDFX handled selectable text, 240% ink coverage and file size on the same 18 pages.",
+            "eyebrow": "PDF/X-1a comparison · 7 files · 18 pages",
+            "h1": "InkCap vs PrintPDFX for print PDFs",
+            "lead": "Both tools kept peak ink at or below 240% in our tests. PrintPDFX made smaller files. InkCap kept more text selectable on pages with transparent artwork.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Which PDF converter fits your book?",
+            "why_rejected": [
+                "For a text-only interior, try PrintPDFX first. Both tools retained all 590 words in our test. The free output was 34 KB, compared with 2.60 MB from InkCap.",
+                "If you use shadows, translucent shapes or layered illustrations, search the converted file for a phrase on each affected page. Look at the small type and check the page size.",
+                "If your result already meets the printer’s requirements, you can skip a paid fix. Otherwise, check your PDF here and preview one page before deciding."
+            ],
+            "faqs": [
+                {
+                    "q": "Is PrintPDFX free?",
+                    "a": "Yes. We used its free browser converter. InkCap offers a free check and one-page preview on eligible files, then charges $9 for a full-file fix."
+                },
+                {
+                    "q": "Did PrintPDFX remove the text?",
+                    "a": "The letters were visible on the flattened pages. Our extraction test could no longer find them as text. On the two files without live transparency, both tools matched every word."
+                },
+                {
+                    "q": "Does the test predict printer approval?",
+                    "a": "No. These are software checks on seven files. Check your printer’s proof for page order, margins, colour and readability before you approve a print run."
+                }
+            ]
+        },
+        "flatten-pdf-transparency-keep-text": {
+            "slug": "flatten-pdf-transparency-keep-text",
+            "study": "layers",
+            "title": "How to flatten PDF transparency and keep text selectable | InkCap",
+            "meta_description": "Try two PDF pages with the same words above and below a translucent shape. Download both files and test which text stays selectable after PDF/X-1a conversion.",
+            "eyebrow": "Print guide · Canva and PDF/X-1a",
+            "h1": "How to flatten PDF transparency and keep text selectable",
+            "lead": "When a translucent shape covers a word, flattening can turn both into a single image. Move the type above the effect in your design if the letters should print in a solid colour.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to check your Canva export",
+            "why_rejected": [
+                "Keep body text on a separate layer above the artwork when the design allows. Move translucent panels behind the text, then export a fresh print PDF.",
+                "Open the exported PDF and search for a short phrase. If you cannot select it in the original, start with the editable design. Conversion cannot recover text already baked into an image.",
+                "Check the final PDF again after conversion. Compare thin strokes, small lettering and tint placement at high zoom. Use the printer’s preview for trim and margins."
+            ],
+            "faqs": [
+                {
+                    "q": "Why can I see the words but not select them?",
+                    "a": "A raster image can show perfectly legible letters. A PDF reader needs text objects to select or search those letters. A watermarked image preview cannot test selection, so use the downloadable PDFs above."
+                },
+                {
+                    "q": "Can every word stay as vector text?",
+                    "a": "No. InkCap can preserve uncovered, opaque text. Words behind tints or other artwork may need to become part of the image to preserve the design."
+                },
+                {
+                    "q": "Should I flatten my entire file before checking it?",
+                    "a": "Keep a copy with editable text. If your printer needs flattened artwork, compare the exported and converted PDFs before deciding which one to submit."
+                }
+            ]
+        },
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
             "title": "Fix IngramSpark 240% Ink Coverage Warnings | InkCap",
@@ -242,6 +302,66 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "inkcap-vs-printpdfx": {
+            "slug": "inkcap-vs-printpdfx",
+            "study": "comparison",
+            "title": "InkCap 与 PrintPDFX 实测对比｜文字保留、墨量与文件大小",
+            "meta_description": "同一批 7 份 PDF、18 页文件转成 PDF/X-1a，逐份核对 InkCap 与 PrintPDFX 的文字保留、240% 总墨量和文件大小。",
+            "eyebrow": "PDF/X-1a 实测对比 · 7 份文件 · 18 页",
+            "h1": "印刷 PDF 用 InkCap 还是 PrintPDFX？",
+            "lead": "两款工具的成品峰值墨量均未超过 240%。PrintPDFX 的文件更小，InkCap 在含透明效果的样稿中保留了更多可选文字。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "怎样选择适合这本书的转换工具？",
+            "why_rejected": [
+                "纯文字内页可以先试 PrintPDFX。本次两款工具都保留了全部 590 个词。免费工具的成品约 34 KB，InkCap 的成品约 2.60 MB。",
+                "有阴影、半透明图形或多层插画时，在转换后的每个相关页面搜索一句原文，并核对小字与页面尺寸。",
+                "成品已满足印刷要求时无需付费。仍有问题时，可在这里免费检查 PDF，先预览一页再决定。"
+            ],
+            "faqs": [
+                {
+                    "q": "PrintPDFX 可以免费使用吗？",
+                    "a": "可以。本次使用其免费浏览器转换功能。InkCap 免费检查，符合条件的文件可预览一页，整份修复每份 $9。"
+                },
+                {
+                    "q": "PrintPDFX 把文字删掉了吗？",
+                    "a": "拼合后的页面仍可看到字形，但测试工具无法再将它们作为文字提取。两份不含透明效果的稿件中，两款工具都匹配了原稿的全部词。"
+                },
+                {
+                    "q": "复检通过能保证印刷平台接收吗？",
+                    "a": "不能。结果仅代表这 7 份文件的软件检查。批准印刷前请在平台校样中检查页序、边距、颜色和可读性。"
+                }
+            ]
+        },
+        "flatten-pdf-transparency-keep-text": {
+            "slug": "flatten-pdf-transparency-keep-text",
+            "study": "layers",
+            "title": "PDF 拼合透明图层后如何保留可选文字｜InkCap",
+            "meta_description": "下载两页 PDF 原稿及 PDF/X-1a 转换稿，检查同一行文字在半透明色块上方和下方时，能否继续选中和搜索。",
+            "eyebrow": "印前指南 · Canva 与 PDF/X-1a",
+            "h1": "拼合 PDF 透明图层时，怎样保留可选文字？",
+            "lead": "半透明色块盖住文字时，拼合可能把两者合成一张图片。如果希望文字按纯色印刷，请先在设计稿中把文字移到效果层上方。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何核对 Canva 导出的文件",
+            "why_rejected": [
+                "版式允许时，将正文单独放在插画上方，把半透明色块移到文字下方，再重新导出印刷 PDF。",
+                "打开导出的 PDF，搜索一小段文字。原稿中已经无法选中的文字，请回到设计文件修改。转换无法还原已成为图片的文字。",
+                "转换后再次搜索同一句话，放大核对细笔画、小字与色块位置，再用印刷平台预览检查裁切和边距。"
+            ],
+            "faqs": [
+                {
+                    "q": "为什么字还看得见，却选不中？",
+                    "a": "图片也能显示清楚的字形，但 PDF 阅读器需要文字对象才能搜索或选中它们。带水印的图片预览无法验证这一点，请下载上面的 PDF 试选。"
+                },
+                {
+                    "q": "所有文字都能保留为矢量吗？",
+                    "a": "不能。InkCap 可保留未被遮挡的不透明文字。被色块或其他图形覆盖的文字可能需要与背景一起拼合，才能保持原有画面。"
+                },
+                {
+                    "q": "检查前要先拼合整份 PDF 吗？",
+                    "a": "请保留一份文字可编辑的版本。印刷方要求拼合图层时，先比较原稿与转换稿，再决定提交哪一份。"
+                }
+            ]
+        },
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
             "title": "IngramSpark 240% 总墨量检查与修复 | InkCap",
@@ -542,15 +662,6 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "a": "InkCap 全部核心引擎与服务端代码以 GNU AGPLv3 开源发布在 GitHub 上供任何人审计；转换在 Ghostscript -dSAFER 沙箱进程执行，交付前必过像素级严格质检（并在 Amazon KDP 官方 Print Previewer 实测 0 报错通过），若未通过质检则阻断交付，售后申请在 3 个工作日内回复。",
                 },
             ],
-            "benchmarks_title": "真实 Canva 书稿公开实测基准（可复现）",
-            "benchmarks_sub": "以下数据均来自公开真实 Canva 导出文件在 InkCap（Ghostscript 10 `-dSAFER` + LittleCMS2 CGATS21 CRPC1）上的实测结果：",
-            "benchmarks_headers": ["真实测试样本", "修复前缺陷（Canva 原稿）", "修复后结果（PDF/X-1a:2001）", "官方印刷验证"],
-            "benchmarks_rows": [
-                ["30 页 Canva A4 彩色手册", "TAC 297.3% · 41 RGB · 181 活透明", "TAC 239.2% · 0 ICC/RGB/透明 · 保留 1,247 矢量词", "Amazon KDP Print Previewer 0 报错 / 0 警告"],
-                ["21 页 Canva A4 杂志", "TAC 297.3% · 59 对象 ICC · 257 活透明", "TAC 240.0% · 0 ICC/RGB/透明 · 0 语法警告", "严格通过 PDF/X-1a:2001 像素级复检"],
-                ["纯矢量 K=100% 满版黑底封面", "四色出血易污染或缺失出血框", "出血条 tiff32nc 实测 C0/M0/Y0/K100% 纯黑", "纯黑零四色污染 · TrimBox 精准保留"],
-                ["含未嵌入自定义字体 PDF", "缺失 Montserrat-Bold 等字形数据", "付费前 HTTP 422 主动拦截（不扣费）", "杜绝静默替换字体导致成书排版走样"],
-            ],
             "seo_explain_heading": f"为什么 IngramSpark 会拒收这份 Canva 文件，以及 {brand} 如何修复",
             "seo_cta_summary": "可查看示例或免费检查自己的 PDF。下单印刷前，请核对印刷方提供的校样。",
             "seo_cta_btn": "回到上方上传 PDF ↑",
@@ -566,6 +677,8 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_disclaimer": f"透明定价：免费印前检测；仅在你需要下载转换后的 PDF/X-1a 成品时收取 {price_display} 一次性费用（无订阅）。{brand} 是独立印前工具，与 Canva、IngramSpark 或 Amazon KDP 无任何隶属或授权关系。",
             "footer_links": [
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
+                ("/inkcap-vs-printpdfx", "InkCap 与 PrintPDFX 实测"),
+                ("/flatten-pdf-transparency-keep-text", "透明图层与文字保留"),
                 ("/inkcap-vs-adobe-acrobat-preflight", "InkCap vs Acrobat 对比"),
                 ("/canva-kdp-alternating-bleed-zero-gutter", "KDP 内页出血与装订边距"),
                 ("/fix-ingramspark-240-ink-limit", "修复 240% 总墨量报错"),
@@ -776,15 +889,6 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 "a": "Yes. InkCap lifts unoccluded opaque text blocks as crisp pure K=100% vectors on top of flattened 300 DPI CMYK backgrounds and renders pure-vector bleed strips natively in DeviceCMYK (verified 0/0/0/100% K via Ghostscript tiff32nc).",
             },
         ],
-        "benchmarks_title": "Verified Real-World Canva Benchmarks (Reproducible)",
-        "benchmarks_sub": "Measured on real multi-page Canva exports processed by InkCap (Ghostscript 10 -dSAFER + LittleCMS2 CGATS21 CRPC1):",
-        "benchmarks_headers": ["Real Test Sample", "Pre-Fix Canva Defects", "Post-Fix Output (PDF/X-1a:2001)", "Print Verification"],
-        "benchmarks_rows": [
-            ["30-page Canva A4 Handbook", "297.3% TAC · 41 RGB · 181 transparency", "239.2% TAC · 0 ICC/RGB/trans · 1,247 vector words", "Amazon KDP Print Previewer: 0 errors, 0 warnings"],
-            ["21-page Canva A4 Magazine", "297.3% TAC · 59 object ICC · 257 transparency", "240.0% TAC · 0 ICC/RGB/trans · 0 syntax warnings", "Passed strict PDF/X-1a:2001 pixel audit"],
-            ["Pure-vector K=100% full-bleed cover", "Risk of 4-color bleed contamination", "Bleed strips verified C0/M0/Y0/K100% (tiff32nc)", "Pure K=100% across trim line · exact TrimBox"],
-            ["PDF with missing custom font", "Unembedded Montserrat-Bold glyph data", "Blocked pre-checkout (HTTP 422 · zero charge)", "Prevents silent fallback font substitution"],
-        ],
         "seo_explain_heading": f"Why IngramSpark rejects this Canva export & how {brand} fixes it",
         "seo_cta_summary": "Try a sample or check your own PDF for free. Review the printer’s proof before ordering.",
         "seo_cta_btn": "Upload PDF above ↑",
@@ -800,6 +904,8 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_disclaimer": f"Simple pricing: Free instant preflight check; {price_display} USD one-time only when you choose to fix and download a PDF/X-1a file (no subscriptions). {brand} is an independent prepress tool and is not affiliated with, endorsed by, or sponsored by Canva, IngramSpark, or Amazon KDP.",
         "footer_links": [
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
+            ("/inkcap-vs-printpdfx", "InkCap vs PrintPDFX"),
+            ("/flatten-pdf-transparency-keep-text", "Flatten PDF transparency and keep text"),
             ("/inkcap-vs-adobe-acrobat-preflight", "InkCap vs Acrobat Pro"),
             ("/canva-kdp-alternating-bleed-zero-gutter", "KDP bleed and inside margins"),
             ("/fix-ingramspark-240-ink-limit", "Fix 240% Ink Limit"),

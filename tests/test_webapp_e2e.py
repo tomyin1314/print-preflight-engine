@@ -1153,6 +1153,34 @@ def test_anonymous_funnel_and_qa_separation(tmp_path):
         assert upload_touch('{"source":"partner0012"}')["source"] == "partner12"
 
 
+def test_print_studies_and_downloadable_evidence(tmp_path):
+    import pymupdf as fitz
+
+    paths = ("/inkcap-vs-printpdfx", "/flatten-pdf-transparency-keep-text")
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        sitemap = client.get("/sitemap.xml").text
+        links = client.get("/llms.txt").text
+        for path in paths:
+            assert sitemap.count(path + "</loc>") == 1 and path in links
+            assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+        for lang in ("en", "zh"):
+            home, comparison, layers = [
+                client.get(path + "?lang=" + lang).raise_for_status().text for path in ("/", *paths)
+            ]
+            assert "1,068" in home and all(f'href="{path}"' in home for path in paths)
+            assert comparison.count('<th scope="row">') == 7
+            assert "1,149 / 1,200" in comparison and "6.36 MB" in comparison
+            for name, counts in (("source", [22, 22]), ("inkcap", [19, 17])):
+                url = f"/static/layer-study-{name}.pdf"
+                assert f'href="{url}" download' in layers
+                with fitz.open(stream=client.get(url).raise_for_status().content, filetype="pdf") as doc:
+                    assert [len(page.get_text("words")) for page in doc] == counts
+                    assert ["LIVE TYPE" in page.get_text() for page in doc] == [True, name == "source"]
+        for number in (1, 2):
+            image = fitz.Pixmap(client.get(f"/static/layer-study-{number}.jpg").raise_for_status().content)
+            assert (image.width, image.height) == (720, 200)
+
+
 def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
     import html
     import re
@@ -1161,14 +1189,15 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
              "fix-ingramspark-icc-profile-rejected", "free-ingramspark-pdf-preflight-checker"]
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
         for lang in ("en", "zh"):
-            for slug in paths:
+            for slug in [*paths, "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
                 response = client.get(f"/{slug}?lang={lang}")
                 assert response.status_code == 200
                 page = response.text
-                assert "file-creation-guide.pdf" in page and "error-quote" not in page
-                guides = page.split('<nav class="seo-explain" ')[1].split("</nav>")[0]
-                for target in paths:
-                    assert (f'href="/{target}"' in guides) == (target != slug)
+                if slug in paths:
+                    assert "file-creation-guide.pdf" in page and "error-quote" not in page
+                    guides = page.split('<nav class="seo-explain" ')[1].split("</nav>")[0]
+                    for target in paths:
+                        assert (f'href="/{target}"' in guides) == (target != slug)
                 data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])
                 faq = next(node for node in data["@graph"] if node["@type"] == "FAQPage")
                 visible = html.unescape(page.split("</head>")[1])

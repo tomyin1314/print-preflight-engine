@@ -285,6 +285,8 @@ def create_app(
         )
         return attach_lang_cookie(resp, request, lang)
 
+    @app.get("/inkcap-vs-printpdfx", response_class=HTMLResponse)
+    @app.get("/flatten-pdf-transparency-keep-text", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-240-ink-limit", response_class=HTMLResponse)
     @app.get("/canva-to-pdf-x-1a-2001", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-icc-profile-rejected", response_class=HTMLResponse)
@@ -360,6 +362,8 @@ def create_app(
             f"and KDP interior bleed examples. Previews compare one page. Printer acceptance is not guaranteed.\n\n"
             f"## Key Pages\n"
             f"- Home & Free Preflight Tool: {cfg.public_base_url}/\n"
+            f"- InkCap vs PrintPDFX, seven-file study: {cfg.public_base_url}/inkcap-vs-printpdfx\n"
+            f"- Flatten transparency and test selectable text with two sample PDFs: {cfg.public_base_url}/flatten-pdf-transparency-keep-text\n"
             f"- Free Online IngramSpark Preflight Checker: {cfg.public_base_url}/free-ingramspark-pdf-preflight-checker\n"
             f"- InkCap vs Adobe Acrobat Pro Preflight (per file vs subscription): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
             f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"
@@ -378,17 +382,7 @@ def create_app(
 
     @app.get("/sitemap.xml")
     async def sitemap_xml():
-        paths = [
-            "/",
-            "/free-ingramspark-pdf-preflight-checker",
-            "/inkcap-vs-adobe-acrobat-preflight",
-            "/canva-kdp-alternating-bleed-zero-gutter",
-            "/fix-ingramspark-240-ink-limit",
-            "/canva-to-pdf-x-1a-2001",
-            "/fix-ingramspark-icc-profile-rejected",
-            "/privacy",
-            "/terms",
-        ]
+        paths = ["/", *("/" + slug for slug in SEO_COPY["en"]), "/privacy", "/terms"]
         urls = "\n".join(f"  <url><loc>{cfg.public_base_url}{p}</loc></url>" for p in paths)
         xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
         return Response(content=xml, media_type="application/xml")

@@ -1,0 +1,94 @@
+{% set cn = lang == 'zh' %}
+{% set mode = seo.study if seo is defined else 'home' %}
+{% set layers = '/flatten-pdf-transparency-keep-text' %}
+{% set compare = '/inkcap-vs-printpdfx' %}
+<section class="benchmark-section study" aria-labelledby="study-title">
+{% if mode == 'layers' %}
+  <h2 id="study-title">{{ '试着在两页中选中 LIVE TYPE' if cn else 'Try selecting “LIVE TYPE” on both pages' }}</h2>
+  <p>{{ '两页原稿都能选中这行字。下载转换稿，在 PDF 阅读器中试选。下方是转换稿的局部截图。' if cn else 'The original lets you select these words on both pages. Open the converted PDF in a reader and try again. These close-ups show the result.' }}</p>
+  <div class="study-pair">
+    {% for page, label, caption in [
+      (1, '可以选中' if cn else 'Selectable', '文字没有被遮挡，转换后仍是文字。' if cn else 'Nothing covers the lettering. It stays searchable.'),
+      (2, '已与色块拼合' if cn else 'Part of the image', '橙色色块盖住文字。字形仍在，无法单独选中。' if cn else 'An orange tint covers the words. They remain visible but no longer select as text.')
+    ] %}
+    <figure>
+      <img src="/static/layer-study-{{ page }}.jpg" alt="{{ '转换稿局部' if cn else 'Converted page detail' }} {{ page }} · LIVE TYPE" width="720" height="200">
+      <figcaption><strong>{{ '第 ' ~ page ~ ' 页' if cn else 'Page ' ~ page }} · {{ label }}</strong>{{ caption }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  <p class="study-links">
+    <a href="/static/layer-study-source.pdf" download>{{ '下载原稿' if cn else 'Download original' }} (PDF · 30 KB)</a>
+    <a href="/static/layer-study-inkcap.pdf" download>{{ '下载转换稿' if cn else 'Download converted file' }} (PDF · 3.03 MB)</a>
+  </p>
+  <p class="muted">{{ '自制两页样稿 · 转换后匹配到原稿 44 个词中的 36 个。' if cn else 'Two pages of original test artwork. We could still extract 36 of 44 words after conversion.' }}
+    <a href="{{ compare }}">{{ '查看完整对比' if cn else 'See the seven-file comparison' }}</a>
+  </p>
+{% else %}
+  {# Name, pages, original words, matched words (InkCap, PrintPDFX), peak ink (original, InkCap, PrintPDFX). #}
+  {% set files = [
+    ('Canva · Wikeys', 2, 163, 159, 0, '326.7', '240.0', '235.7'),
+    ('Canva · Lingua Libre', 2, 400, 384, 0, '295.7', '240.0', '238.8'),
+    ('Canva · SignIt', 2, 548, 525, 0, '295.7', '240.0', '238.8'),
+    ('图文内页' if cn else 'Illustrated interior', 4, 661, 661, 661, '273.3', '204.3', '187.8'),
+    ('儿童绘本' if cn else 'Picture book', 4, 45, 45, 0, '287.5', '223.1', '199.6'),
+    ('多层透明效果' if cn else 'Layered artwork', 2, 44, 36, 0, '400.0', '230.2', '226.3'),
+    ('纯文字内页' if cn else 'Text-only interior', 2, 590, 590, 590, '100.0', '100.0', '100.0')
+  ] %}
+  {% if mode == 'comparison' %}
+    <h2 id="study-title">{{ '转换后还可以提取多少原文？' if cn else 'How much text survived conversion?' }}</h2>
+    <div class="study-pair">
+      {% for group, total, ink, other in [
+        ('含透明效果的 5 份文件' if cn else '5 files with transparency', '1,200', '1,149', '0'),
+        ('无透明效果的 2 份文件' if cn else '2 files without transparency', '1,251', '1,251', '1,251')
+      ] %}
+      <div class="study-counts">
+        <h3>{{ group }}</h3>
+        {% for name, kept in [('InkCap', ink), ('PrintPDFX', other)] %}
+        <div><span>{{ name }}</span><b>{{ kept }} / {{ total }}</b></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <p>{{ '两款工具均保留了全部 18 页。7 份成品合计，InkCap 为 23.83 MB，PrintPDFX 为 6.36 MB。0 表示没有匹配到可提取的词，页面上仍可看到字形。' if cn else 'Both tools kept all 18 pages. The seven outputs totalled 23.83 MB with InkCap and 6.36 MB with PrintPDFX. A zero means no matching words could be extracted. The letters were still visible.' }}</p>
+  {% else %}
+    <p class="eyebrow">{{ '2026 年 12 月 12 日 · 3 份 Canva 导出' if cn else 'December 12, 2026 · Three Canva exports' }}</p>
+    <h2 id="study-title">{{ '降低墨量后，文字还能选中吗？' if cn else 'Can you still select the text after an ink fix?' }}</h2>
+    <p>{{ '三份 Canva 导出稿都含有透明效果。InkCap 将峰值墨量控制在 240% 以内，原稿 1,111 个词中有 1,068 个仍可提取。' if cn else 'All three Canva exports had transparent artwork. After InkCap capped total ink at 240%, we could still extract 1,068 of the original 1,111 words.' }}</p>
+  {% endif %}
+  <small class="study-scroll muted">{{ '可左右滑动查看表格各列' if cn else 'Swipe across the table to see all columns.' }}</small>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="study-title">
+    <table class="data-table study-table">
+      <thead>
+        {% if mode == 'comparison' %}
+        <tr><th rowspan="2" scope="col">{{ '样稿' if cn else 'File' }}</th><th rowspan="2" scope="col">{{ '页数' if cn else 'Pages' }}</th>
+          <th colspan="3" scope="colgroup">{{ '逐页匹配词数' if cn else 'Matched words' }}</th><th colspan="2" scope="colgroup">{{ '峰值总墨量' if cn else 'Peak ink' }}</th></tr>
+        <tr><th scope="col">{{ '原稿' if cn else 'Source' }}</th><th scope="col">InkCap</th><th scope="col">PrintPDFX</th><th scope="col">InkCap</th><th scope="col">PrintPDFX</th></tr>
+        {% else %}
+        <tr><th scope="col">{{ '样稿' if cn else 'File' }}</th><th scope="col">{{ '原稿墨量' if cn else 'Original ink' }}</th><th scope="col">{{ '转换后墨量' if cn else 'Final ink' }}</th><th scope="col">{{ '匹配词数 / 原词数' if cn else 'Matched / original words' }}</th></tr>
+        {% endif %}
+      </thead>
+      <tbody>
+      {% for title, pages, words, ic, pp, orig, itac, ptac in (files if mode == 'comparison' else files[:3]) %}
+        <tr><th scope="row">{{ title }}</th>
+        {% if mode == 'comparison' %}<td>{{ pages }}</td><td>{{ words }}</td><td>{{ ic }}</td><td>{{ pp }}</td><td>{{ itac }}%</td><td>{{ ptac }}%</td>
+        {% else %}<td>{{ orig }}%</td><td>{{ itac }}%</td><td>{{ ic }} / {{ words }}</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if mode == 'comparison' %}
+    <details class="study-method">
+      <summary>{{ '测试方法与限制 · 2026 年 12 月 12 日' if cn else 'How we tested · December 12, 2026' }}</summary>
+      <p>{{ 'InkCap 自测，使用三份 Canva 导出和四份自制样稿。InkCap 版本 7edb2e5 使用保留原尺寸的 CMYK 预设。' if cn else 'We tested three Canva exports and four files we made for this study. InkCap build 7edb2e5 used the keep-size CMYK preset.' }}
+        <a href="https://printpdfx.com/" rel="external">PrintPDFX</a>
+        {{ '使用浏览器默认 240% 设置，含透明效果的五份文件自动采用 300 DPI 拼合，其余两份采用矢量模式。' if cn else 'ran in the browser with its default 240% setting. It selected 300 DPI flattening on the five files with transparency and vector mode on the other two.' }}</p>
+      <p>{{ '使用 PyMuPDF 提取文字，按页对规范化后的相同词计数，重复词最多计入原稿中的次数。Ghostscript 按 100 DPI 渲染 CMYK 复测峰值总墨量。结果无法验证阅读顺序、纸面色准或印刷平台接收情况。' if cn else 'We extracted words with PyMuPDF and matched normalized words on the same page, counting repeats only up to their original frequency. We measured peak CMYK ink with Ghostscript at 100 DPI. This test cannot establish reading order, printed colour accuracy or printer approval.' }}</p>
+    </details>
+  {% endif %}
+  <p class="study-links">
+    <a href="{{ layers }}">{{ '下载原稿与转换稿，亲自试选' if cn else 'Try the before and after PDFs' }}</a>
+    {% if mode == 'home' %}<a href="{{ compare }}">{{ '对比 InkCap 与 PrintPDFX' if cn else 'Compare InkCap with PrintPDFX' }}</a>{% endif %}
+  </p>
+{% endif %}
+</section>

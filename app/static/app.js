@@ -348,7 +348,7 @@
   }
   let viewedSample = "";
   const example = cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
-    location.pathname.includes("icc-profile") ? "colour" : "cover";
+    /icc-profile|flatten-pdf-transparency|inkcap-vs-printpdfx/.test(location.pathname) ? "colour" : "cover";
   demoButton.addEventListener("click", () => showSample(example));
   document.querySelectorAll("[data-sample]").forEach(button => {
     button.addEventListener("click", () => showSample(button.dataset.sample));

@@ -5,8 +5,10 @@
   <h1>{{ seo.h1 }}</h1>
   <p class="lead">{{ seo.lead }}</p>
   <p class="seo-price">{{ '免费检查 · 可选修复每份 ' if lang == 'zh' else 'Free check · Optional fix ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per file' }}</p>
+  {% if seo.study %}<a class="study-cta" href="#preflight-tool">{{ '免费检查我的 PDF' if lang == 'zh' else 'Check my PDF for free' }}</a>{% endif %}
 </section>
 
+{% if seo.study %}{% include "_print_study.html" %}{% endif %}
 {% include "_tool_widget.html" %}
 
 {% if seo.guide_heading %}
@@ -61,7 +63,7 @@
 {% endif %}
 
 <section class="seo-explain">
-  <h2>{{ seo.guide_heading or t.seo_explain_heading }}</h2>
+  <h2>{{ seo.steps or seo.guide_heading or t.seo_explain_heading }}</h2>
   <ol class="explain-list">
     {% for item in seo.why_rejected %}
     <li>{{ item }}</li>
@@ -71,6 +73,12 @@
   <p class="muted">
     <a href="https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf">{{ 'IngramSpark 官方文件制作指南（英文 PDF）' if lang == 'zh' else 'IngramSpark File Creation Guide (PDF)' }}</a>
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
+  </p>
+  {% endif %}
+  {% if not seo.study %}
+  <p class="study-links">
+    <a href="/flatten-pdf-transparency-keep-text">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
+    <a href="/inkcap-vs-printpdfx">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">
