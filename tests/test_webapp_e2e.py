@@ -180,7 +180,9 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
         resp = client.post(
             "/api/inspect",
             files={"file": ("My Canva Cover.pdf", pdf_bytes, "application/pdf")},
-            data={"preset": "ingramspark_cover"},
+            data={"preset": "ingramspark_cover", "touch": json.dumps({
+                "source": "reddit", "medium": "social", "campaign": "ink240",
+                "landing": "/fix-ingramspark-240-ink-limit"})},
         )
         assert resp.status_code == 200
         job = resp.json()
@@ -249,6 +251,11 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
         assert m["events"]["fix_completed"] == 1
         assert m["events"]["download_completed"] == 1
         assert m["inspections_with_defects"] == 1
+        row = next(row for row in m["by_channel"] if row["source"] == "reddit")
+        assert row["campaign"] == "ink240"
+        assert row["eligible"] == row["eligible_checkouts"] == row["eligible_payments"] == 1
+        assert row["fixes"] == row["downloads"] == 1
+        assert m["unique_eligible_ips"] == m["unique_checkout_ips"] == 1
 
         # 8. 24h TTL cleanup wipes files from disk while retaining funnel metrics
         future = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=25)
@@ -790,6 +797,84 @@ def test_probe5_unembedded_custom_font_blocked_before_checkout(tmp_path):
         assert ck.status_code == 422
         assert "Montserrat-Bold" in ck.json()["detail"]
         assert len(checkout_calls) == 0
+        metrics = app.state.db.experiment_metrics()
+        assert metrics["totals"]["blocked"] == 1
+        assert metrics["unique_eligible_ips"] == 0
+
+
+def test_dashboard_window_and_channel_boundaries(tmp_path):
+    settings = _make_settings(tmp_path)
+    app = create_app(settings=settings, inspect_fn=_fake_inspect_fail)
+    headers = {"Authorization": f"Bearer {settings.admin_metrics_token}"}
+    db = app.state.db
+    with TestClient(app) as client:
+        shell = client.get("/admin/dashboard")
+        assert shell.status_code == 200 and settings.admin_metrics_token not in shell.text
+        assert shell.headers["cache-control"] == "no-store"
+        assert client.get("/api/admin/metrics?start=2099-12-01", headers=headers).status_code == 422
+        page = client.get("/?utm_campaign=private-name", headers={"referer": "https://old.reddit.com/r/a?private-name"})
+        assert '"source": "reddit"' in page.text and "private-name" not in page.text
+        with db.connect() as conn:
+            conn.executemany(
+                "INSERT INTO funnel_events(event_type,job_id,client_ip_hash,meta_json,created_at) VALUES (?,?,?,?,?)",
+                [(kind, job, "one-ip", json.dumps(meta), date + "+00:00") for kind, job, meta, date in [
+                    ("inspect_completed", "old", {"touch": {"source": "google"}}, "2024-01-31T15:59:59"),
+                    ("payment_completed", "old", {"source": "sync_fallback"}, "2024-01-31T16:00:00"),
+                    ("inspect_completed", "first", {"passed_strict": False, "can_auto_fix": True}, "2024-02-01T01:00:00"),
+                    ("inspect_completed", "second", {"passed_strict": False, "can_auto_fix": True}, "2024-02-01T02:00:00"),
+                    ("checkout_started", "first", {}, "2024-02-01T03:00:00"),
+                    ("checkout_started", "first", {}, "2024-02-01T04:00:00"),
+                    ("inspect_completed", "legacy", {"passed_strict": False}, "2024-02-14T15:59:59"),
+                    ("payment_completed", "first", {}, "2024-02-14T16:00:00"),
+                ]])
+        response = client.get("/api/admin/metrics?start=2024-02-01", headers=headers)
+        assert response.headers["cache-control"] == "no-store"
+        m = response.json()
+        assert m["window"]["end"] == "2024-02-14" and m["window"]["complete"]
+        assert len(m["daily"]) == 14 and m["daily"][-1]["unclassified"] == 1
+        assert m["events"]["checkout_started"] == 2 and m["totals"]["checkouts"] == 1
+        assert m["unique_eligible_ips"] == 1 and m["totals"]["eligible"] == 2
+        assert m["totals"]["payments"] == 1 and not m["totals"].get("eligible_payments")
+        assert m["by_channel"][0]["source"] == "google" and m["by_channel"][0]["payments"] == 1
+        assert "one-ip" not in response.text and "sync_fallback" not in response.text
+
+
+def test_stop_requires_distinct_eligible_ips_and_closed_window(tmp_path):
+    db = create_app(settings=_make_settings(tmp_path)).state.db
+    with db.connect() as conn:
+        conn.executemany(
+            "INSERT INTO funnel_events(event_type,job_id,client_ip_hash,meta_json,created_at) VALUES (?,?,?,?,?)",
+            [("inspect_completed", str(i), f"ip{i}", json.dumps({"passed_strict": False, "can_auto_fix": i < 50}),
+              "2024-02-01T00:00:00+00:00") for i in range(51)])
+    start = dt.date(2024, 2, 1)
+    assert db.experiment_metrics(start)["decision"] == "review_stop"
+    with db.connect() as conn:
+        conn.execute("UPDATE funnel_events SET client_ip_hash='ip0' WHERE job_id='1'")
+    assert db.experiment_metrics(start)["decision"] == "collecting"
+
+
+def test_current_window_intent_is_not_payment_and_legacy_fonts(tmp_path):
+    db = create_app(settings=_make_settings(tmp_path)).state.db
+    for i in range(50):
+        db.log_event("inspect_completed", job_id=str(i), client_ip_hash=f"ip{i}",
+                     meta={"passed_strict": False, "can_auto_fix": True})
+    assert db.experiment_metrics()["decision"] == "collecting"
+    for i in range(8):
+        db.log_event("checkout_started", job_id=str(i))
+    assert db.experiment_metrics()["decision"] == "intent"
+    for i in range(2):
+        db.log_event("payment_completed", job_id=str(i))
+        db.log_event("payment_completed", job_id=str(i))
+        db.create_job(job_id=f"old{i}", access_token="test", original_filename="old.pdf",
+                      file_size_bytes=1000, page_count=1, preset="ingramspark_cover",
+                      inspect_report={"unembedded_nonstandard_fonts": ["Custom"] if i else []},
+                      client_ip_hash="legacy", ttl_hours=24)
+        db.log_event("inspect_completed", job_id=f"old{i}", client_ip_hash="legacy",
+                     meta={"passed_strict": False})
+    m = db.experiment_metrics()
+    assert m["decision"] == "paid" and m["totals"]["payments"] == 2
+    assert m["totals"]["blocked"] == 1 and m["totals"]["eligible"] == 51
+    assert m["by_channel"][0]["source"] == "unknown"
 
 
 def test_probe1b_client_ip_header_prevents_cross_header_spoofing(tmp_path):

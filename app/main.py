@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import datetime as dt
 import hmac
 import json
 import logging
@@ -28,6 +29,7 @@ from app.creem import (
     verify_creem_signature,
 )
 from app.db import Database
+from app.analytics import page_touch, upload_touch
 from app.i18n import PRESET_COPY, SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
 from app.service import (
     PreflightService,
@@ -252,12 +254,14 @@ def create_app(
         lang = resolve_lang(request)
         ctx = _base_ctx(request, lang)
         t = ctx["t"]
-        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": "/", "lang": lang})
+        touch = page_touch(request, "/")
+        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": "/", "lang": lang, "touch": touch})
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="index.html",
             context={
                 **ctx,
+                "touch": touch,
                 "page_title": t["page_title_home"],
                 "meta_description": t["meta_desc_home"],
                 "canonical_path": "/",
@@ -276,12 +280,14 @@ def create_app(
         lang = resolve_lang(request)
         slug = request.url.path.lstrip("/")
         page = SEO_COPY.get(lang, SEO_COPY["en"])[slug]
-        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": f"/{slug}", "lang": lang})
+        touch = page_touch(request, f"/{slug}")
+        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": f"/{slug}", "lang": lang, "touch": touch})
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="seo_page.html",
             context={
                 **_base_ctx(request, lang, page_faqs=page.get("faqs")),
+                "touch": touch,
                 "seo": page,
                 "page_title": page["title"],
                 "meta_description": page["meta_description"],
@@ -398,6 +404,7 @@ def create_app(
         request: Request,
         file: UploadFile = File(...),
         preset: str = Form("ingramspark_cover"),
+        touch: str = Form(""),
     ):
         if preset not in PRESETS:
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {preset}")
@@ -417,7 +424,8 @@ def create_app(
                 detail=f"Rate limit exceeded (max {cfg.rate_limit_per_hour} inspections per hour). Please try again later.",
             )
         # Count every upload attempt (including invalid/corrupt/timed-out PDFs) against rate limit
-        db.log_event("inspect_attempt", client_ip_hash=ip_hash, meta={"preset": preset})
+        acquisition = upload_touch(touch)
+        db.log_event("inspect_attempt", client_ip_hash=ip_hash, meta={"preset": preset, "touch": acquisition})
 
         job_id = uuid.uuid4().hex
         access_token = secrets.token_urlsafe(24)
@@ -488,6 +496,8 @@ def create_app(
             client_ip_hash=ip_hash,
             meta={
                 "passed_strict": summary["passed_strict"],
+                "can_auto_fix": summary["can_auto_fix"],
+                "touch": acquisition,
                 "max_tac_pct": summary["max_tac_pct"],
                 "defect_count": summary["defect_count"],
                 "page_count": page_count,
@@ -713,14 +723,25 @@ def create_app(
             "token": job["access_token"],
         }
 
+    @app.get("/admin/dashboard", include_in_schema=False)
+    async def dashboard():
+        if not cfg.admin_metrics_token:
+            raise HTTPException(status_code=404)
+        return FileResponse(APP_DIR / "templates" / "dashboard.html",
+                            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
+
     @app.get("/api/admin/metrics")
-    async def admin_metrics(authorization: str | None = Header(default=None)):
+    def admin_metrics(authorization: str | None = Header(default=None), start: dt.date | None = None):
         if not cfg.admin_metrics_token:
             raise HTTPException(status_code=404, detail="Metrics endpoint disabled.")
         expected = f"Bearer {cfg.admin_metrics_token}"
         if not authorization or not hmac.compare_digest(authorization.strip(), expected):
             raise HTTPException(status_code=401, detail="Unauthorized.")
-        return db.experiment_metrics()
+        try:
+            metrics = db.experiment_metrics(start)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid start date.") from exc
+        return JSONResponse(metrics, headers={"Cache-Control": "no-store"})
 
     return app
 

@@ -530,7 +530,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                         "heading": "2. 技术日志与防滥用限流",
                         "paragraphs": [
                             "为防止恶意刷量与服务器过载，我们会使用服务端随机加盐后的单向 SHA-256 哈希处理来访 IP 地址用于小时频控与匿名漏斗统计，不存储明文 IP 地址。",
-                            "浏览器本地仅使用必要 Cookie（inkcap_lang 记住语言偏好）和 localStorage（在本机浏览器保留 24 小时内的最近任务恢复记录，你可随时在浏览器清除）。",
+                            "浏览器使用 inkcap_lang 记住语言偏好，localStorage 保留 24 小时内的任务恢复记录。sessionStorage 在当前标签页最多保留 24 小时的来源、媒介、活动及入口页标签，用于汇总访问和转化。你可随时清除这些记录。",
                         ],
                     },
                     {
@@ -769,7 +769,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "heading": "2. Technical Data, Rate Limiting & Cookies",
                     "paragraphs": [
                         "To prevent server abuse, we store a salted one-way SHA-256 hash of request IP addresses solely for hourly rate limiting and aggregate funnel counts; raw IP addresses are not stored in our database.",
-                        "We use only essential browser storage: an optional language preference cookie (inkcap_lang) and localStorage entries so you can reopen your own recent checks within 24 hours.",
+                        "We use an optional language cookie (inkcap_lang) and localStorage for 24-hour job recovery. For aggregate conversion statistics, sessionStorage remembers source, medium, campaign and landing page labels in this tab for up to 24 hours. You can clear these entries at any time.",
                     ],
                 },
                 {

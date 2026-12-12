@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkCap · 经营看板</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#142b40;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112a41;color:white}
+nav,main{width:min(1140px,92%);margin:auto}
+nav,form,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{padding:17px 0;justify-content:space-between}
+strong{font-size:21px;letter-spacing:-.5px}strong b{color:#60e3ce}
+input,button{border-radius:7px;padding:9px 13px;border:1px solid #486075;background:#213d56;color:white;font:inherit;line-height:20px}
+input{width:160px;color-scheme:dark}input::placeholder{color:#c1cfd9}
+button{cursor:pointer;background:#60e3ce;color:#102b40;font-weight:bold;border-color:transparent}
+button.secondary{color:white;background:none;border-color:#486075}
+h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}
+main{padding:24px 0 45px}.row{justify-content:space-between}
+p,small,th{color:#536c80;font-weight:400}small{font-size:12px}
+section,.tile{background:white;border:1px solid #dbe5ea;border-radius:12px;padding:18px 20px}
+section,.tiles{margin-top:16px}
+#status{color:#066759;background:#ddf6ef;border-radius:8px;padding:8px 14px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.tile{padding:14px}.tile b{display:block;font-size:29px;line-height:1.45}
+.tile:nth-child(5){color:#067e72;border-color:#8dcfc1}
+#bars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;margin-top:16px;text-align:center}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.track{width:100%;height:101px;background:#f5f8fa;display:flex;align-items:flex-end;justify-content:center;gap:2px;margin:4px 0 6px;border-bottom:1px solid #d0dfe6}
+.track i{width:28%;border-radius:3px 3px 0 0}
+.a{background:#527fa4}.b{background:#13ac97}.c{background:#e9993c}
+span i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 5px 0 12px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;margin:12px 0 6px;white-space:nowrap}
+th,td{text-align:right;padding:9px 12px;border-bottom:1px solid #edf1f4}
+th{background:#f5f8fa;font-size:13px}td:first-child,th:first-child{text-align:left}
+td:first-child{font-weight:600}tr:last-child td{border:0}
+footer{margin:20px 0;color:#526979;font-size:13px}
+#message{padding:15px 0}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(3,1fr)}nav,form{gap:8px}input{width:145px}}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,1fr)}#bars{grid-template-columns:repeat(7,1fr)}section{padding:14px}h1{font-size:21px}.day small{font-size:11px}}
+</style>
+<header><nav><strong>Ink<b>Cap</b> &nbsp; / &nbsp; 经营看板</strong>
+<form id="controls" autocomplete="off">
+<input type="password" id="key" placeholder="管理令牌" aria-label="管理令牌" required autocomplete="off">
+<label>起始日 <input type="date" id="start" min="2000-01-01"></label>
+<button>查看 14 天</button><button class="secondary" type="button" id="clearButton">清除</button>
+</form></nav></header>
+<main>
+<p id="message" role="status">输入管理令牌后查看数据。起始日留空时，默认显示含今天的近 14 天。令牌仅用于本次查询。</p>
+<div id="report" hidden>
+<div class="row"><div><h1 id="title"></h1><p id="period"></p></div><div id="status"></div></div>
+<div class="tiles" id="cards"></div>
+<section><div class="row"><h2>每日体检与转化</h2><span><i class="a"></i>体检<i class="b"></i>可结算缺陷<i class="c"></i>实付</span></div>
+<div id="bars"></div></section>
+<section><h2>来源渠道</h2><div class="scroll" id="channels"></div>
+<small>访问按当页来源计次。上传及后续操作沿用标签页首次来源，最长 24 小时。direct 含来源被隐藏的访问，unknown 表示没有记录。</small></section>
+<section><h2>入口页面</h2><div class="scroll" id="landings"></div>
+<small>访问为该页浏览次数。体检按首次入口页归类。缺陷结算率只计算本期可结算缺陷中，本期发起结算的任务占比。</small></section>
+<section><h2>实验判定</h2><p id="progress"></p><p id="criteria"></p></section>
+<footer>独立数按加盐后的 IP 去重，仅估算来源数量。同一任务同一阶段只计一次。实付按已确认付款任务统计，下载指发起下载请求。跨期订单计入发生日，实验转化仅计算本期体检的任务。可结算表示未被缺失自定义字体拦截，不保证修复成功。</footer>
+</div></main>
+<script>
+const el = id => document.getElementById(id);
+function add(parent,tag,value,cls) {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (cls) node.className = cls;
+  parent.append(node);
+  return node;
+}
+function table(id,rows,label,name) {
+  const root = el(id);
+  root.replaceChildren();
+  if (!rows.length) {add(root,"p","本期暂无数据"); return;}
+  const t = add(root,"table"), head = add(t,"tr");
+  for (const s of [label,"访问","上传尝试","体检","可结算缺陷","结算","实付","修复成功","下载","缺陷结算率"]) add(head,"th",s);
+  for (const r of rows.sort((a,b)=>(b.eligible||0)-(a.eligible||0)||(b.inspections||0)-(a.inspections||0))) {
+    const tr = add(t,"tr");
+    add(tr,"td",name(r));
+    for (const k of ["page_view","inspect_attempt","inspections","eligible","checkouts","payments","fixes","downloads"]) add(tr,"td",r[k]||0);
+    add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
+  }
+}
+function render(m) {
+  const w = m.window, v = m.totals, r = m.experiment_thresholds;
+  el("title").textContent = w.start+" 至 "+w.end;
+  el("period").textContent = "北京时间 · 查询于 "+w.as_of.slice(0,19).replace("T"," ")+(w.complete?" · 已结束":" · 观察期未结束");
+  el("status").textContent = {collecting:m.unique_inspect_ips<15?"样本不足，继续获客":"继续观察",paid:"实付达到目标",intent:"结算意向达标，待验证实付",review_stop:"达到止损条件，请复核"}[m.decision];
+  el("cards").replaceChildren();
+  for (const [title,n,note] of [
+    ["页面访问",v.page_view,"上传尝试 "+(v.inspect_attempt||0)],
+    ["完成体检",v.inspections,"独立 IP "+m.unique_inspect_ips],
+    ["可结算缺陷",v.eligible,"独立 IP "+m.unique_eligible_ips],
+    ["发起结算",v.checkouts,"本期缺陷结算 "+(v.eligible_checkouts||0)],
+    ["确认实付",v.payments,"本期缺陷实付 "+(v.eligible_payments||0)],
+    ["下载请求",v.downloads,"修复成功 "+(v.fixes||0)]]) {
+    const tile = add(el("cards"),"div",undefined,"tile");
+    add(tile,"p",title);add(tile,"b",n||0);add(tile,"small",note);
+  }
+  el("bars").replaceChildren();
+  const max = Math.max(1,...m.daily.flatMap(d=>[d.inspections||0,d.eligible||0,d.payments||0]));
+  for (const d of m.daily) {
+    const day = add(el("bars"),"div",undefined,"day");
+    const counts = [d.inspections||0,d.eligible||0,d.payments||0];
+    const future = d.date>w.as_of.slice(0,10);
+    day.title = d.date+(future?" 未到":" 体检 / 可结算 / 实付 "+counts.join(" / "));
+    add(day,"small",future?"—":counts[0]);
+    const track = add(day,"div",undefined,"track");
+    counts.forEach((n,i)=>add(track,"i",undefined,"abc"[i]).style.height = (n*100/max)+"%");
+    add(day,"small",d.date.slice(5).replace("-","/"));
+  }
+  table("channels",m.by_channel,"来源 / 媒介 / 活动",a=>[a.source,a.medium,a.campaign].join(" / "));
+  table("landings",m.by_landing,"入口路径",a=>a.landing);
+  el("progress").textContent = "缺陷任务 "+(v.defects||0)+"，其中字体拦截 "+(v.blocked||0)+"，历史资格未知 "+(v.unclassified||0)+"。可结算缺陷中，发起结算的独立 IP 有 "+m.unique_checkout_ips+" 个。";
+  el("criteria").textContent = "目标为 "+r.pass_min_inspections+" 个独立体检 IP，且本期可结算缺陷有 "+r.pass_min_payments+" 笔实付或 "+r.pass_alt_checkouts+" 个独立结算 IP。完整 14 天内可结算缺陷达到 "+r.stop_min_defect_inspections+" 个独立 IP、结算不超过 "+r.stop_max_checkouts+" 笔、零实付且资格已知时，提示复核止损。";
+}
+let pending;
+function clearReport() {
+  pending?.abort();
+  el("report").hidden = true;
+  for (const id of ["title","period","status","cards","bars","channels","landings","progress","criteria"]) el(id).replaceChildren();
+}
+el("clearButton").onclick = () => {
+  clearReport();el("controls").reset();el("message").textContent = "已清除查询结果。";
+};
+el("controls").onsubmit = async event => {
+  event.preventDefault();
+  clearReport();
+  const request = pending = new AbortController();
+  const key = el("key").value.trim();
+  el("key").value = "";
+  el("message").textContent = "正在查询…";
+  try {
+    const date = el("start").value;
+    const response = await fetch("/api/admin/metrics"+(date?"?start="+encodeURIComponent(date):""),{
+      headers:{Authorization:"Bearer "+key},cache:"no-store",signal:request.signal
+    });
+    if (!response.ok) {
+      el("message").textContent = response.status===401?"管理令牌无效。":response.status===422?"请检查起始日期。":"暂时无法查询。";
+      return;
+    }
+    const data = await response.json();
+    if (request.signal.aborted) return;
+    render(data);el("message").textContent = "";el("report").hidden = false;
+  } catch (e) { if (!request.signal.aborted) el("message").textContent = "查询失败，请重试。"; }
+};
+window.addEventListener("pagehide",()=>el("clearButton").click());
+</script>
+</html>

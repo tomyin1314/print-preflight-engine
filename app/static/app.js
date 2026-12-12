@@ -44,6 +44,19 @@
 
   if (!uploadPanel || !fileInput) return;
 
+  // First arrival in this tab. Never persist URLs, job tokens or referrer strings.
+  function firstTouch() {
+    const now = Date.now();
+    try {
+      const key = "inkcap_touch";
+      const saved = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (saved?.until > now) return saved.touch;
+      sessionStorage.setItem(key, JSON.stringify({ touch: cfg.touch, until: now + 86400000 }));
+    } catch { /* Storage is optional. Use the current page when unavailable. */ }
+    return cfg.touch;
+  }
+  firstTouch();
+
   let currentJob = null;
   let currentToken = null;
   let pollTimer = null;
@@ -451,6 +464,7 @@
     const form = new FormData();
     form.append("file", file);
     form.append("preset", selectedPreset());
+    form.append("touch", JSON.stringify(firstTouch()));
 
     try {
       const resp = await fetch("/api/inspect", { method: "POST", body: form });

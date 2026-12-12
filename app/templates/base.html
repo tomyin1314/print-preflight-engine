@@ -67,6 +67,7 @@
   <script>
     window.INKCAP_CONFIG = {
       lang: {{ lang | tojson }},
+      touch: {{ touch | default(none) | tojson }},
       i18n: {{ t.js | tojson }},
       priceDisplay: {{ price_display | tojson }},
       maxUploadMb: {{ max_upload_mb | tojson }},

@@ -68,7 +68,28 @@ docker compose logs -f inkcap
 ```bash
 curl -s -H "Authorization: Bearer $ADMIN_METRICS_TOKEN" https://yourdomain.com/api/admin/metrics
 ```
-Compare against locked thresholds (`experiment_card_print-preflight-web.md`):
-- **Pass**: `inspect_completed >= 30` AND (`payment_completed >= 2` OR `checkout_started >= 8`)
-- **Inconclusive (need more distribution)**: `inspect_completed < 15`
-- **Stop**: `inspections_with_defects >= 50` AND `checkout_started < 2` AND `payment_completed == 0`
+Open `/admin/dashboard` over HTTPS and enter the existing admin token for each query.
+The form never puts the token in a URL or browser storage. Both routes are disabled
+if the token is unset. The existing database is reused. Startup adds two event indexes.
+Back up the persistent data volume before deploying. Keep that volume when rolling back.
+
+The default window includes today and the previous 13 calendar days in Shanghai.
+For a completed experiment, use its original start date in the form or append
+`?start=YYYY-MM-DD` to the API. The end is exclusive at midnight on day 15.
+`events` contains raw counts, `totals` counts each job once per stage, and
+`jobs_by_status` is the current state of jobs created in the window. A download
+counts a request, not proof of delivery. Payments count jobs, not net revenue.
+
+- **Paid signal** requires 30 distinct inspection IP hashes and 2 paid jobs from
+  eligible inspections in the same window. **Intent** uses 8 distinct eligible
+  checkout IP hashes instead of payments. IP hashes only approximate people.
+- **Insufficient distribution** means fewer than 15 distinct inspection IP hashes.
+- **Review stopping** only after a full window with at least 50 distinct IP hashes
+  encountering eligible defects, fewer than 2 checkout jobs, no payments and no
+  unclassified defects. No automatic shutdown. Missing custom fonts block checkout.
+
+Example campaign URL: `/free-ingramspark-pdf-preflight-checker?utm_source=designer&utm_medium=partner&utm_campaign=preflight`.
+See `app/analytics.py` for accepted labels. Unrecognized labels map to `other`.
+Page views use the current page, while uploads retain the tab's first touch for
+up to 24 hours and later stages follow the job across windows. Older uploads
+without attribution stay unknown. Tags are self-reported and unsuitable for billing.

@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+from app.analytics import experiment
+
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
@@ -45,6 +47,8 @@ CREATE TABLE IF NOT EXISTS funnel_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_type_time ON funnel_events(event_type, created_at);
+CREATE INDEX IF NOT EXISTS idx_events_job_type ON funnel_events(job_id, event_type);
+CREATE INDEX IF NOT EXISTS idx_events_time ON funnel_events(created_at);
 """
 
 
@@ -280,43 +284,6 @@ class Database:
     def count_recent_ip_uploads(self, client_ip_hash: str, window_seconds: int = 3600) -> int:
         return self.count_recent_events("inspect_attempt", client_ip_hash, window_seconds)
 
-    def experiment_metrics(self) -> dict[str, Any]:
-        """Return exact 14-day experiment card counters (never fake or extrapolated)."""
+    def experiment_metrics(self, start: dt.date | None = None) -> dict[str, Any]:
         with self.connect() as conn:
-            counts = {
-                row["event_type"]: int(row["cnt"])
-                for row in conn.execute(
-                    "SELECT event_type, COUNT(*) AS cnt FROM funnel_events GROUP BY event_type"
-                ).fetchall()
-            }
-            unique_uploaders = int(
-                conn.execute(
-                    "SELECT COUNT(DISTINCT client_ip_hash) AS cnt FROM funnel_events WHERE event_type = 'inspect_completed'"
-                ).fetchone()["cnt"]
-            )
-            defect_inspections = int(
-                conn.execute(
-                    """
-                    SELECT COUNT(*) AS cnt FROM funnel_events
-                     WHERE event_type = 'inspect_completed'
-                       AND json_extract(meta_json, '$.passed_strict') = 0
-                    """
-                ).fetchone()["cnt"]
-            )
-            job_statuses = {
-                row["status"]: int(row["cnt"])
-                for row in conn.execute("SELECT status, COUNT(*) AS cnt FROM jobs GROUP BY status").fetchall()
-            }
-        return {
-            "events": counts,
-            "unique_inspect_ips": unique_uploaders,
-            "inspections_with_defects": defect_inspections,
-            "jobs_by_status": job_statuses,
-            "experiment_thresholds": {
-                "pass_min_inspections": 30,
-                "pass_min_payments": 2,
-                "pass_alt_checkouts": 8,
-                "stop_min_defect_inspections": 50,
-                "stop_max_checkouts": 1,
-            },
-        }
+            return experiment(conn, start)
