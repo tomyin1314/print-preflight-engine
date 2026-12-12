@@ -57,8 +57,8 @@ def _fake_inspect_fail(pdf_path: Path, **_kw):
         "transparency_samples": ["p1:/ExtGState ca=0.5"],
         "unembedded_fonts": ["Helvetica"],
         "total_fonts_seen": 2,
-        "low_dpi_images": [{"page": 2, "xref": 12, "width_px": 400, "height_px": 300,
-                            "width_in": 3.0, "height_in": 2.25, "effective_dpi": 133.3, "severity": "critical"}],
+        "low_dpi_images": [{"page": 2, "xref": 12, "width_px": 600, "height_px": 450,
+                            "width_in": 3.0, "height_in": 2.25, "effective_dpi": 200.0, "severity": "warning"}],
         "searchable_word_count": 120,
         "max_tac_pct": 326.7,
         "p999_tac_pct": 310.0,
@@ -69,7 +69,7 @@ def _fake_inspect_fail(pdf_path: Path, **_kw):
             "Missing PDF/X-1a:2001 OutputIntent.",
             "Found 4 object-level /ICCBased and 3 DeviceRGB color spaces.",
         ],
-        "warnings": ["Page 2 has a 133.3 DPI photo."],
+        "warnings": ["Page 2 has a 200 DPI photo."],
         "passed_strict_ingramspark": False,
     }
 
@@ -1144,6 +1144,34 @@ def test_anonymous_funnel_and_qa_separation(tmp_path):
         assert not m["totals"]["payments"]
         assert upload_touch('{"source":"partner000"}')["source"] == "other"
         assert upload_touch('{"source":"partner0012"}')["source"] == "partner12"
+
+
+def test_checkout_requires_separate_consent_for_critical_dpi_beyond_summary(tmp_path):
+    def inspect(path, **kwargs):
+        report = _fake_inspect_fail(path)
+        report["low_dpi_images"] *= 10
+        report["low_dpi_images"].append({"page": 1, "effective_dpi": 25, "severity": "critical"})
+        return report
+
+    calls = []
+
+    async def checkout(**kwargs):
+        calls.append(kwargs["preset"])
+        return CheckoutSession(checkout_id="fixture", checkout_url="https://example.test/fix")
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=inspect, checkout_fn=checkout)
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(2), "application/pdf")}).json()
+        assert job["pre_inspect"]["critical_dpi"] == {"page": 1, "dpi": 25, "count": 1}
+        url = f"/api/jobs/{job['job_id']}/checkout"
+        headers = {"X-Job-Token": job["token"]}
+        body = {"preset": "no_bleed_cmyk", "confirmed": True}
+        assert client.post(url, headers=headers, json=body).status_code == 422
+        assert calls == []
+        body["acknowledged_low_dpi"] = True
+        assert client.post(url, headers=headers, json=body).status_code == 200
+        assert client.post(url, headers=headers, json={"preset": body["preset"]}).status_code == 200
+        assert calls == ["no_bleed_cmyk"]
 
 
 def test_guidance_and_optional_conversion(tmp_path):

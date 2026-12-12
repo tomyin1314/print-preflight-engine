@@ -7,7 +7,7 @@ Capabilities:
    - DeviceRGB / CalRGB / Lab color space usage
    - Live PDF transparency (/SMask, /CA < 1, /ca < 1, non-Normal /BM, /Group /S /Transparency)
    - Unembedded font detection across all pages & Form XObjects
-   - Effective rendered DPI check for every placed raster image (<300 DPI warning, <150 DPI critical)
+   - Effective rendered DPI check for every placed raster image (<300 DPI warning, <180 DPI critical)
    - Poisoned metadata flags (/Creator containing Canva, missing PDF/X-1a:2001 OutputIntent)
    - Pixel-level Maximum Total Ink Coverage (TAC %) & % pixels > target TAC via Ghostscript `tiff32nc` (fallback `fitz` CMYK)
    - Searchable vector text word count preservation check
@@ -348,6 +348,7 @@ def _measure_tac_and_swatches(
     render_dpi: int = 100,
     trim_offset_x_pt: float = 0.0,
     trim_offset_y_pt: float = 0.0,
+    ink_masks: dict[int, Image.Image] | None = None,
 ) -> tuple[
     float,
     float,
@@ -431,7 +432,10 @@ def _measure_tac_and_swatches(
                         measurements.append({"page": pages_to_check[idx-1], "max_tac_pct": round(float(tac.max()), 1)})
                     max_tac = max(max_tac, float(tac.max()))
                     p999_vals.append(float(np.percentile(tac, 99.9)))
-                    over_240_pixels += int((tac > 240.001).sum())
+                    over_limit = tac > 240.001
+                    over_240_pixels += int(over_limit.sum())
+                    if ink_masks is not None and over_limit.any():
+                        ink_masks[pages_to_check[idx-1]] = Image.fromarray(over_limit)
                     total_pixels += int(tac.size)
 
                     # Sample reference patches on Page 1 (from generate_hell_pdf.py coordinates)

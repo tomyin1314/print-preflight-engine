@@ -153,6 +153,8 @@
   const byId = id => document.getElementById(id);
   const platform = byId("platform"), part = byId("print-part"), edge = byId("edge");
   const colour = byId("colour"), consent = byId("confirm-output"), optional = byId("opt-conversion");
+  const dpiConsent = byId("confirm-dpi");
+  const draftFields = [platform, part, colour, edge];
   const output = byId("output-options");
   const pagePlatform = cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
@@ -186,10 +188,13 @@
       return [];
     }
   }
-  function saveRecentJob(jobId, token, filename) {
+  function saveRecentJob(jobId, token, filename, draft) {
     try {
-      const list = loadRecentJobs().filter((x) => x.jobId !== jobId);
-      list.unshift({ jobId, token, confirming: awaitingPaymentConfirm, filename: filename || "manuscript.pdf", ts: Date.now() });
+      const jobs = loadRecentJobs();
+      const old = jobs.find(x => x.jobId === jobId && x.token === token);
+      const list = jobs.filter(x => x.jobId !== jobId);
+      list.unshift({ jobId, token, confirming: awaitingPaymentConfirm, filename: filename || old?.filename || "manuscript.pdf",
+        ts: old?.ts || Date.now(), draft: draft ?? old?.draft });
       localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3)));
       renderRecentJobs();
     } catch (_) {}
@@ -245,13 +250,52 @@
   }
   function showComparison(data, pre) {
     const ink = pre.tac_pages?.find(r=>r.page===data.page)?.max_tac_pct;
-    const view = (title,src,metric) => '<figure><img alt="'+title+'" src="'+esc(src)+'"><figcaption>'+title+
-      ' · '+ (metric == null ? '—' : metric.toFixed(1)+'% TAC') + '</figcaption></figure>';
-    comparison.innerHTML = '<h3>'+zh('Preview · Page ', '修复预览 · 页码 ')+data.page+'</h3><div class="proof-grid">'+
-      view(zh('Original','原始效果'),data.before,ink)+view(zh('Corrected','修复效果'),data.after,data.after_tac)+
-      '</div><p>'+zh("Output size", "输出尺寸")+' '+data.size.join(' × ')+' in · '+
-      zh("Single page only. Screen colours are approximate. Check the original artwork before printing.",
-         "仅展示所选样页，屏幕颜色仅供参考。送印前请核对原稿。")+'</p>';
+    const original = zh("Original", "原始效果"), corrected = zh("Converted", "转换效果");
+    const metric = value => value == null ? "" : " · " + value.toFixed(1) + "% TAC";
+    const sizes = data.original_size ? data.original_size.join(" × ") + " in → " : "";
+    const toggle = (id, text) => '<button type="button" aria-pressed="false" id="'+id+'">'+text+'</button>';
+    comparison.innerHTML = '<h3>'+zh('Preview · Page ', '修复预览 · 页码 ')+data.page+'</h3>'+
+      '<div class="proof-controls">'+toggle("split-proof", zh("Slide to compare","滑动对比"))+
+      (data.marked ? toggle("ink-proof", zh("Highlight ink over 240%","标出超过 240% 的墨量区域")) : "")+
+      (data.spine ? toggle("spine-proof", zh("Spine detail","书脊侧放大")) : "")+'</div>'+
+      '<div class="proof-grid"><figure><img alt="'+original+'"><figcaption>'+original+metric(ink)+
+      '</figcaption></figure><figure><img alt="'+corrected+'"><figcaption>'+corrected+metric(data.after_tac)+
+      '</figcaption></figure></div>'+
+      '<label class="proof-range hidden">'+original+'<input type="range" min="0" max="100" value="50" aria-label="'+
+      zh("Reveal original page","显示原始页面")+'">'+corrected+'</label>'+
+      '<p class="proof-note"></p><p>'+sizes+data.size.join(" × ")+' in · '+
+      zh("One page only. Screen colours are approximate.","仅展示所选样页，屏幕颜色仅供参考。")+'</p>';
+    const grid = comparison.querySelector(".proof-grid");
+    const [before, after] = grid.querySelectorAll("img");
+    const range = comparison.querySelector(".proof-range");
+    const slider = range.querySelector("input");
+    const split = byId("split-proof"), mark = byId("ink-proof"), spine = byId("spine-proof");
+    const active = button => button?.getAttribute("aria-pressed") === "true";
+    function updateProof() {
+      const detail = active(spine), highlighted = active(mark), sliding = active(split);
+      grid.classList.toggle("sliding", sliding);
+      range.classList.toggle("hidden", !sliding);
+      before.src = detail ? data.spine_before : highlighted ? data.marked : data.before;
+      after.src = detail ? data.spine_after : data.after;
+      const notes = [];
+      if (highlighted) notes.push(zh("Orange marks the original areas above 240% total ink at 100 DPI.",
+        "橙色标出原稿中按 100 DPI 测得总墨量超过 240% 的区域。"));
+      if (detail) notes.push(data.spine === "right" ? zh("Even page · right binding edge, centre crop.","偶数页 · 右侧装订边中部。") :
+        zh("Odd page · left binding edge, centre crop.","奇数页 · 左侧装订边中部。"));
+      if (sliding) notes.push(zh("Original on the left, converted on the right. Different page sizes may not align.",
+        "左侧原稿，右侧转换稿。页面尺寸不同时可能无法对齐。"));
+      comparison.querySelector(".proof-note").textContent = notes.join(" ");
+    }
+    slider.oninput = () => grid.style.setProperty("--cut", slider.value + "%");
+    for (const button of [split, mark, spine].filter(Boolean)) {
+      button.onclick = () => {
+        button.setAttribute("aria-pressed", String(!active(button)));
+        if (button === mark) spine?.setAttribute("aria-pressed", "false");
+        if (button === spine) mark?.setAttribute("aria-pressed", "false");
+        updateProof();
+      };
+    }
+    updateProof();
     if (!data.passed) previewStatus.textContent = zh('Preview failed checks. Contact support before paying.', '预览未通过检查，付款前请先联系支持。');
     show(comparison);
     if (currentJob?.status === "inspected") comparison.scrollIntoView({block:"nearest"});
@@ -281,7 +325,8 @@
     previewButton.disabled = true;
     previewFailed = true;
     previewStatus.dataset.busy = "yes";
-    consent.checked = false;
+    dpiConsent.checked = consent.checked = false;
+    dpiConsent.disabled = consent.disabled = true;
     btnCheckout.disabled = true;
     previewStatus.textContent = zh("Rendering one problem page…","正在生成单页预览…");
     try {
@@ -399,6 +444,12 @@
     previewButton.classList.toggle("hidden", !available);
     byId("optional-line").classList.toggle("hidden", !(available && level === "optional"));
     byId("confirm-line").classList.toggle("hidden", !available);
+    const risk = pre.critical_dpi;
+    byId("dpi-line").classList.toggle("hidden", !available || !risk);
+    byId("dpi-summary").textContent = risk ? zh(
+      "I understand that " + risk.count + " low-resolution image(s) may still print blurry. The lowest is " + risk.dpi + " DPI on page " + risk.page + ". This purchase won’t restore detail.",
+      "我了解有 " + risk.count + " 处严重低清图片，最低为第 " + risk.page + " 页的 " + risk.dpi + " DPI。付费转换无法恢复细节，印刷仍可能模糊。") : "";
+    dpiConsent.disabled = consent.disabled = previewStatus.dataset.busy === "yes";
     const needsChoice = edge.value === "unknown";
     if (editing) {
       explainPreset();
@@ -406,7 +457,7 @@
       previewButton.disabled = needsChoice || previewStatus.dataset.busy === "yes";
     }
     btnCheckout.disabled = Boolean(currentJob.paid_at) || !(pending || (available && consent.checked &&
-      !previewFailed && !needsChoice && (level!=="optional" || optional.checked)));
+      (!risk || dpiConsent.checked) && !previewFailed && !needsChoice && (level!=="optional" || optional.checked)));
   }
 
   function initGuidance(job) {
@@ -415,7 +466,14 @@
     part.value = job.preset==="ingramspark_cover" ? "cover" : "interior";
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
-    optional.checked = consent.checked = false;
+    const draft = job.status === "inspected" &&
+      loadRecentJobs().find(x => x.jobId === job.job_id && x.token === currentToken)?.draft;
+    if (draft && draftFields.every(el => Array.from(el.options).some(opt => opt.value === draft[el.id]))) {
+      draftFields.forEach(el => { el.value = draft[el.id]; });
+      previewStatus.textContent = zh("Saved settings restored. Review them before checkout.",
+        "已恢复本次任务保存的设置，请在结算前重新核对。");
+    }
+    optional.checked = dpiConsent.checked = consent.checked = false;
     guidance();
     if (job.status==="checkout_pending") {
       explainPreset();
@@ -428,14 +486,18 @@
       hide(existingOrder);
     }
   }
-  for (const el of [platform, part, colour, edge]) {
+  for (const el of draftFields) {
     el.addEventListener("change", () => {
       clearPreview();
-      optional.checked = consent.checked = false;
+      optional.checked = dpiConsent.checked = consent.checked = false;
       guidance();
+      if (currentJob.status === "inspected")
+        saveRecentJob(currentJob.job_id, currentToken, currentJob.filename,
+          Object.fromEntries(draftFields.map(field => [field.id, field.value])));
     });
   }
-  optional.addEventListener("change", () => { consent.checked = false; guidance(); });
+  optional.addEventListener("change", () => { dpiConsent.checked = consent.checked = false; guidance(); });
+  dpiConsent.addEventListener("change", guidance);
   consent.addEventListener("change", guidance);
 
   function resetToUpload() {
@@ -856,7 +918,7 @@
   if (btnCheckout) {
     btnCheckout.addEventListener("click", async () => {
       if (!currentJob || !currentToken || currentJob.paid_at || btnCheckout.disabled) return;
-      output.disabled = platform.disabled = optional.disabled = consent.disabled = true;
+      output.disabled = platform.disabled = optional.disabled = dpiConsent.disabled = consent.disabled = true;
       previewButton.disabled = btnNewFile.disabled = true;
       record("checkout_clicked", currentJob, currentToken);
       btnCheckout.disabled = true;
@@ -867,7 +929,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ preset: selectedPreset(), platform: platform.value,
-            confirmed: consent.checked, optional_conversion: optional.checked }),
+            confirmed: consent.checked, acknowledged_low_dpi: dpiConsent.checked, optional_conversion: optional.checked }),
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) throw new Error(data.detail || fmt(t.err_checkout_fallback || "Checkout error (HTTP {status})", { status: resp.status }));

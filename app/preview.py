@@ -33,12 +33,22 @@ def sample(path: Path, *, interior=False):
         pdf.save(path)
 
 
-def thumbnail(path, index):
+def thumbnail(path, index, *, mask=None, spine=None):
     with fitz.open(path) as doc:
         page = doc[index]
-        zoom = min(1, 480 / max(page.rect.width, page.rect.height))
-        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB, alpha=False)
+        clip = page.rect
+        if spine:
+            # Crop the middle quarter at the binding edge before rasterising.
+            width, height = clip.width / 4, clip.height / 4
+            left = 0 if spine == "left" else clip.width - width
+            top = (clip.height - height) / 2
+            clip = fitz.Rect(left, top, left + width, top + height)
+        zoom = min(4 if spine else 1, 480 / max(clip.width, clip.height))
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csRGB, alpha=False)
     image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    if mask is not None:
+        opacity = mask.convert("L").resize(image.size, Image.Resampling.BOX).point(lambda x: int(x * .7))
+        image.paste((255, 65, 30), (0, 0, *image.size), opacity)
     pen = ImageDraw.Draw(image, "RGBA")
     try:
         font = ImageFont.load_default(size=max(10, min(20, pix.width // 10)))
@@ -67,8 +77,19 @@ def compare(path, number, preset_name, gs, workdir):
                    condition_id=preset.condition_id, condition_desc=preset.condition_desc,
                    color_mode=preset.color_mode, bleed_mode=preset.bleed_mode, gs_exe=gs, workers=1)
         post = pe.inspect_pdf(out, gs_exe=gs)
+        masks = {}
+        pe._measure_tac_and_swatches(src, gs_exe=gs, ink_masks=masks)
+        mask = masks.get(index + 1)
+        spine = ("right" if index else "left") if preset.bleed_mode == "kdp_interior" else None
+        with fitz.open(src) as original:
+            original_size = [round(x/72, 3) for x in (original[index].rect.width, original[index].rect.height)]
         with fitz.open(out) as fixed:
             size = [round(x/72, 3) for x in (fixed[index].rect.width, fixed[index].rect.height)]
         return dict(page=number, before=thumbnail(src,index), after=thumbnail(out,index),
+                    original_size=original_size,
+                    marked=thumbnail(src, index, mask=mask) if mask is not None else None,
+                    spine=spine,
+                    spine_before=thumbnail(src, index, spine=spine) if spine else None,
+                    spine_after=thumbnail(out, index, spine=spine) if spine else None,
                     after_tac=post.tac_pages[index]["max_tac_pct"], size=size,
                     passed=post.passed_strict_ingramspark)

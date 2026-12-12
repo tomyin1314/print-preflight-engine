@@ -127,6 +127,9 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
     errors = list(report.get("errors") or [])
     warnings = list(report.get("warnings") or [])
     low_dpi = list(report.get("low_dpi_images") or [])
+    critical = [img for img in low_dpi if img.get("severity") == "critical" or
+                (not img.get("severity") and float(img.get("effective_dpi", 300)) < 180)]
+    worst = min(critical, key=lambda img: img["effective_dpi"], default=None)
     return {
         "guidance": print_guidance(report),
         "passed_strict": bool(report.get("passed_strict_ingramspark")),
@@ -152,6 +155,8 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "first_page_mediabox_in": report.get("first_page_mediabox_in"),
         "first_page_trimbox_in": report.get("first_page_trimbox_in"),
         "low_dpi_count": len(low_dpi),
+        "critical_dpi": {"count": len(critical), "page": worst["page"],
+                         "dpi": worst["effective_dpi"]} if worst else None,
         "low_dpi_images": low_dpi[:10],
         "errors": errors,
         "warnings": warnings,

@@ -18,7 +18,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException,
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from app.config import PRESETS, PROFILES_DIR, Settings, load_settings
 from app.creem import (
@@ -56,6 +56,7 @@ class CheckoutRequest(BaseModel):
     preset: str
     platform: Literal["kdp", "ingram", "other"] = "other"
     confirmed: bool = False
+    acknowledged_low_dpi: StrictBool = False
     optional_conversion: bool = False
 
 
@@ -655,13 +656,16 @@ def create_app(
             if job["preset"] != body.preset:
                 raise HTTPException(409, "Checkout already started. Upload again to change the preset.")
             return {"checkout_id": job["creem_checkout_id"], "checkout_url": job["creem_checkout_url"]}
-        advice = summarize_issues(job["inspect_json"])["guidance"][body.platform]
+        findings = summarize_issues(job["inspect_json"])
+        advice = findings["guidance"][body.platform]
         if advice in ("clear", "manual"):
             raise HTTPException(422, "No paid fix recommended. Check the free report.")
         if not body.confirmed:
             raise HTTPException(422, "Please confirm the output settings before checkout.")
         if advice == "optional" and not body.optional_conversion:
             raise HTTPException(422, "Conversion is optional. Choose it explicitly to continue.")
+        if findings["critical_dpi"] and not body.acknowledged_low_dpi:
+            raise HTTPException(422, "Please acknowledge that conversion cannot restore image detail.")
         if not db.reserve_checkout(job_id, body.preset):
             raise HTTPException(409, "Checkout already in progress. Refresh the job status.")
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
@@ -686,7 +690,8 @@ def create_app(
             "checkout_started",
             job_id=job_id,
             client_ip_hash=_req_ip_hash(request),
-            meta={"preset": body.preset, "checkout_id": session.checkout_id, "platform": body.platform, "guidance": advice},
+            meta={"preset": body.preset, "checkout_id": session.checkout_id, "platform": body.platform,
+                  "guidance": advice, "critical_dpi_acknowledged": bool(findings["critical_dpi"])},
         )
         return {
             "checkout_id": session.checkout_id,

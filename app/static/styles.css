@@ -276,3 +276,15 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .purchase-help a, .upload-trust a { color: #174d45; text-underline-offset: .18em; }
 .checkout-actions .btn-primary { min-height: 48px; }
 @media(max-width:720px) { .checkout-actions .btn-primary { width: 100%; } }
+
+#dpi-line {padding:12px;background:#fff4df;border-left:3px solid #aa540f;color:#67340b}
+.proof-controls, .proof-range {display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
+.proof-controls button {font:inherit;font-size:.88rem;padding:9px 12px;border-radius:8px;border:1px solid #17684a;color:#15543d;background:white;cursor:pointer}
+.proof-controls button[aria-pressed=true] {background:#17684a;color:white}
+.proof-range {font-size:.85rem;flex-wrap:nowrap}
+.proof-range input {flex:1;min-width:0;height:32px;accent-color:#17684a;cursor:ew-resize}
+.proof-grid.sliding {position:relative;display:block;overflow:hidden;--cut:50%}
+.proof-grid.sliding figure {padding:0;border:0}
+.proof-grid.sliding figure + figure {position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+.proof-grid.sliding::after {content:"";position:absolute;inset:0 auto 0 var(--cut);width:2px;background:white;box-shadow:0 0 4px #172821}
+.proof-grid.sliding figcaption, .proof-note:empty {display:none}
