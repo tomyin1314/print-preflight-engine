@@ -12,11 +12,17 @@ from app.config import PRESETS, PROFILES_DIR
 import preflight_engine as pe
 
 
-def sample(path: Path):
+def sample(path: Path, *, interior=False):
     with fitz.open() as pdf:
         for n, title in enumerate(["TIDELINES", "COLOUR STUDY"]):
-            page = pdf.new_page(width=432, height=648)
+            page = pdf.new_page(width=450 if interior else 432, height=666 if interior else 648)
+            if interior:
+                page.set_trimbox(fitz.Rect(9, 9, 441, 657))
+                page.set_bleedbox(page.rect)
             page.draw_rect(page.rect, color=None, fill=(1, 1, 1, 1) if not n else (0.16, 0.32, 0.44))
+            if interior:
+                page.draw_rect(fitz.Rect(441 if n else 0, 0, 450 if n else 9, 666),
+                               color=None, fill=(1, .65, .22))
             for i in range(13):
                 page.draw_circle((216, 302 + 12*i), 148 - 5*i,
                                  color=None, fill=(0.98 - i*.06, .6 + i*.018, .29 + i*.045))

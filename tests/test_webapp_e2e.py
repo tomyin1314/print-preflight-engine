@@ -205,7 +205,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
         # 3. Start $9 Creem checkout (switching preset to kdp_bw_interior)
         ck = client.post(
             f"/api/jobs/{job_id}/checkout?token={token}",
-            json={"preset": "kdp_bw_interior"},
+            json={"preset": "kdp_bw_interior", "confirmed": True},
         )
         assert ck.status_code == 200
         assert ck.json()["checkout_url"].startswith("https://checkout.creem.io/ch_")
@@ -395,7 +395,7 @@ def test_creem_http_client_and_sync_fallback_when_webhook_delayed(tmp_path):
     with TestClient(app) as client:
         r = client.post("/api/inspect", files={"file": ("doc.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
         jid, tok = r.json()["job_id"], r.json()["token"]
-        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"}).status_code == 200
+        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover", "confirmed": True}).status_code == 200
         # No webhook sent; client polls with sync=1 -> transitions to paid -> background runs fix_pdf -> ready
         s1 = client.get(f"/api/jobs/{jid}?token={tok}&sync=1")
         assert s1.status_code == 200
@@ -412,19 +412,19 @@ def test_bilingual_en_default_and_zh_switch_with_cookie(tmp_path):
         r_en = client.get("/")
         assert r_en.status_code == 200
         assert '<html lang="en">' in r_en.text
-        assert "Fix rejected Canva PDFs" in r_en.text
+        assert "Canva PDF rejected by IngramSpark or KDP?" in r_en.text
 
         # Switching to ?lang=zh renders full Chinese and persists cookie across SEO pages
         r_zh = client.get("/?lang=zh")
         assert r_zh.status_code == 200
         assert '<html lang="zh-CN">' in r_zh.text
-        assert "30 秒修好被 IngramSpark / KDP 拒稿的 Canva PDF" in r_zh.text
+        assert "Canva 书稿被 IngramSpark 或 KDP 退回了？" in r_zh.text
         assert r_zh.cookies.get("inkcap_lang") == "zh"
 
         r_seo_zh = client.get("/fix-ingramspark-240-ink-limit")
         assert r_seo_zh.status_code == 200
         assert '<html lang="zh-CN">' in r_seo_zh.text
-        assert "240% 总墨量" in r_seo_zh.text
+        assert "找出墨量超过 240% 的页面" in r_seo_zh.text
 
         # Switching back to ?lang=en works
         r_back = client.get("/?lang=en")
@@ -487,7 +487,7 @@ def test_order_recovery_returns_only_paid_orders_by_creem_order_id(tmp_path):
         # 1. Unpaid checkout MUST NOT be recoverable
         r1 = client.post("/api/inspect", files={"file": ("unpaid.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
         j1, t1 = r1.json()["job_id"], r1.json()["token"]
-        assert client.post(f"/api/jobs/{j1}/checkout?token={t1}", json={"preset": "ingramspark_cover"}).status_code == 200
+        assert client.post(f"/api/jobs/{j1}/checkout?token={t1}", json={"preset": "ingramspark_cover", "confirmed": True}).status_code == 200
         assert client.post("/api/recover", json={"order_ref": "ch_unpaid_secret_99"}).status_code == 404
 
         # 2. Paid order IS cleanly recoverable by Creem Order ID
@@ -570,7 +570,7 @@ def test_probe2_paid_failed_job_cannot_double_charge_and_stays_recoverable(tmp_p
     with TestClient(app) as client:
         r = client.post("/api/inspect", files={"file": ("hard.pdf", _make_valid_pdf_bytes(1), "application/pdf")})
         jid, tok = r.json()["job_id"], r.json()["token"]
-        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"}).status_code == 200
+        assert client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover", "confirmed": True}).status_code == 200
         assert len(checkout_calls) == 1
 
         payload = {
@@ -595,7 +595,7 @@ def test_probe2_paid_failed_job_cannot_double_charge_and_stays_recoverable(tmp_p
         assert st["order_id"] == "ord_paid_failed_42"
 
         # 1. Second checkout attempt on already-paid failed job MUST be rejected with 409 (no double charge!)
-        ck2 = client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover"})
+        ck2 = client.post(f"/api/jobs/{jid}/checkout?token={tok}", json={"preset": "ingramspark_cover", "confirmed": True})
         assert ck2.status_code == 409
         assert len(checkout_calls) == 1
         assert app.state.db.get_job(jid)["creem_checkout_id"] == "ch_1"
@@ -800,7 +800,7 @@ def test_probe5_unembedded_custom_font_blocked_before_checkout(tmp_path):
 
         ck = client.post(
             f"/api/jobs/{body['job_id']}/checkout?token={body['token']}",
-            json={"preset": "ingramspark_cover"},
+            json={"preset": "ingramspark_cover", "confirmed": True},
         )
         assert ck.status_code == 422
         assert "Montserrat-Bold" in ck.json()["detail"]
@@ -1054,14 +1054,14 @@ def test_checkout_lock_and_expiry_accounting(tmp_path):
             r = client.post("/api/inspect", files={"file": ("fixture.pdf", _make_valid_pdf_bytes(2), "application/pdf")}).json()
             return r["job_id"], f"/api/jobs/{r['job_id']}/checkout?token={r['token']}"
         job, url = new()
-        assert client.post(url, json={"preset":"kdp_bw_interior"}).status_code == 200
+        assert client.post(url, json={"preset":"kdp_bw_interior", "confirmed": True}).status_code == 200
         assert client.post(url, json={"preset":"ingramspark_cover"}).status_code == 409
-        assert client.post(url, json={"preset":"kdp_bw_interior"}).status_code == 200
+        assert client.post(url, json={"preset":"kdp_bw_interior", "confirmed": True}).status_code == 200
         assert calls == ["kdp_bw_interior"] and db.get_job(job)["preset"] == "kdp_bw_interior"
         late, url2 = new()
         with db.connect() as conn:
             conn.execute("UPDATE jobs SET expires_at=? WHERE id=?", ((dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=90)).isoformat(), late))
-        assert client.post(url2, json={"preset":"kdp_bw_interior"}).status_code == 410
+        assert client.post(url2, json={"preset":"kdp_bw_interior", "confirmed": True}).status_code == 410
         db.mark_paid_if_unpaid(job,"ord_active")
         db.claim_paid_for_processing(job)
         app.state.service.cleanup_expired_jobs(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=25))
@@ -1144,3 +1144,90 @@ def test_anonymous_funnel_and_qa_separation(tmp_path):
         assert not m["totals"]["payments"]
         assert upload_touch('{"source":"partner000"}')["source"] == "other"
         assert upload_touch('{"source":"partner0012"}')["source"] == "partner12"
+
+
+def test_guidance_and_optional_conversion(tmp_path):
+    def metadata_only(path, **kwargs):
+        return dict(_fake_inspect_pass(path), passed_strict_ingramspark=False, page_count=24,
+                    low_dpi_images=[], pdfx_checks_passed=False, pdfx_version=None,
+                    errors=["Missing PDF/X declarations."])
+
+    calls = []
+
+    async def checkout(**kwargs):
+        calls.append(kwargs["preset"])
+        return CheckoutSession(checkout_id="fixture", checkout_url="https://example.test/fix")
+
+    app = create_app(settings=_make_settings(tmp_path, max_pages=30), inspect_fn=metadata_only, checkout_fn=checkout)
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(24), "application/pdf")}).json()
+        assert job["preset"] == "no_bleed_cmyk"
+        pre = job["pre_inspect"]
+        assert pre["guidance"]["kdp"] == pre["guidance"]["ingram"] == "optional"
+        url = f"/api/jobs/{job['job_id']}/checkout"
+        h = {"X-Job-Token": job["token"]}
+        body = {"preset": "no_bleed_gray", "platform": "kdp"}
+        assert client.post(url, headers=h, json=body).status_code == 422
+        body["confirmed"] = True
+        assert client.post(url, headers=h, json=body).status_code == 422
+        assert calls == []
+        body["optional_conversion"] = True
+        assert client.post(url, headers=h, json=body).status_code == 200
+        assert calls == ["no_bleed_gray"]
+        assert app.state.db.experiment_metrics()["totals"]["optional_checkouts"] == 1
+
+
+def test_platform_guidance_and_no_sale_for_clean_or_dpi_only(tmp_path):
+    from app.service import summarize_issues
+    path = tmp_path / "clean.pdf"
+    path.write_bytes(_make_valid_pdf_bytes(1))
+    report = dict(_fake_inspect_pass(path), low_dpi_images=[], pdfx_checks_passed=True)
+    assert summarize_issues(report)["guidance"]["kdp"] == "clear"
+    ink = summarize_issues(dict(report, max_tac_pct=310, passed_strict_ingramspark=False))
+    assert ink["guidance"] == dict(kdp="optional", ingram="fixable", other="optional")
+    assert summarize_issues(dict(report, unembedded_nonstandard_fonts=["Missing"]))["guidance"]["kdp"] == "manual"
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=lambda p, **kw: report)
+    with TestClient(app) as client:
+        for photos in ([], [{"page": 1, "effective_dpi": 120}]):
+            report["low_dpi_images"] = photos
+            j = client.post("/api/inspect", files={"file": ("book.pdf", path.read_bytes(), "application/pdf")}).json()
+            assert j["pre_inspect"]["guidance"]["kdp"] == ("manual" if photos else "clear")
+            r = client.post(f"/api/jobs/{j['job_id']}/checkout", headers={"X-Job-Token": j["token"]},
+                            json={"preset": "no_bleed_cmyk", "confirmed": True, "optional_conversion": True})
+            assert r.status_code == 422
+
+
+def test_sample_scenarios_and_checkout_attribution(tmp_path):
+    async def checkout(**kwargs):
+        return CheckoutSession(checkout_id="example", checkout_url="https://example.test/order")
+
+    async def proof(path, page, preset):
+        return dict(page=page, preset=preset, passed=True)
+
+    app = create_app(settings=_make_settings(tmp_path, rate_limit_per_hour=30),
+                     inspect_fn=_fake_inspect_fail, checkout_fn=checkout)
+    app.state.service.preview = proof
+    with TestClient(app) as client:
+        for scenario, page, preset in (("cover", 1, "ingramspark_cover"),
+                                       ("interior", 2, "kdp_color_interior"),
+                                       ("colour", 2, "no_bleed_cmyk")):
+            sample = client.get("/api/sample", params={"scenario": scenario}).json()
+            assert sample["scenario"] == scenario
+            assert sample["preview"] == dict(page=page, preset=preset, passed=True)
+        assert not app.state.db.experiment_metrics()["totals"]
+        for campaign in ("preflight", "qa"):
+            touch = json.dumps(dict(source="partner06", campaign=campaign, medium="partner", landing="/"))
+            job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(), "application/pdf")},
+                              data={"after_sample": "interior", "touch": touch}).json()
+            url = f"/api/jobs/{job['job_id']}"
+            h = {"X-Job-Token": job["token"]}
+            body = dict(preset="no_bleed_gray", platform="kdp", confirmed=True)
+            assert client.post(url + "/preview", headers=h, json=body).status_code == 200
+            assert client.post(url + "/checkout", headers=h, json=body).status_code == 200
+            assert client.post(url + "/checkout", headers=h, json=body).status_code == 200
+        metrics = app.state.db.experiment_metrics()
+        for field in ("after_sample_inspections", "after_sample_checkouts", "after_preview_checkouts",
+                      "fixable_checkouts", "checkouts"):
+            assert metrics["totals"][field] == metrics["qa"][field] == 1
+            assert metrics["by_channel"][0][field] == 1
+        assert not metrics["totals"]["payments"]

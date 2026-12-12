@@ -4,11 +4,12 @@
   <p class="eyebrow">{{ seo.eyebrow }}</p>
   <h1>{{ seo.h1 }}</h1>
   <p class="lead">{{ seo.lead }}</p>
-  <blockquote class="error-quote">{{ seo.error_quote }}</blockquote>
+  <p class="seo-price">{{ '免费检查 · 可选修复每份 ' if lang == 'zh' else 'Free check · Optional fix ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per file' }}</p>
 </section>
 
 {% include "_tool_widget.html" %}
 
+<blockquote class="error-quote">{{ seo.error_quote }}</blockquote>
 {% if seo.table_rows %}
 <section class="benchmark-section">
   <h2>{{ seo.table_heading }}</h2>

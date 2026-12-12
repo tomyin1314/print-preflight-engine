@@ -124,14 +124,6 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .price-num { display: block; font-family: var(--mono); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
 .price-sub { font-size: 0.72rem; opacity: 0.82; }
 
-.preset-group { border: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.preset-group legend { font-size: 0.84rem; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
-.preset-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; background: var(--card); }
-.preset-card:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); background: #fdfcf9; }
-.preset-card input { margin-top: 4px; accent-color: var(--ink); }
-.preset-body strong { display: block; font-size: 0.92rem; margin-bottom: 2px; }
-.preset-body span { display: block; font-size: 0.8rem; color: var(--muted); }
-
 .btn-primary { display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: #fff; border: none; border-radius: 8px; padding: 14px 24px; font-size: 1rem; font-weight: 600; cursor: pointer; text-decoration: none; transition: opacity 0.15s; }
 .btn-primary:hover { opacity: 0.88; }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -193,7 +185,6 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   .checkout-head, .report-head { flex-direction: column; }
   .price-pill { display: inline-flex; align-items: baseline; gap: 10px; text-align: left; align-self: flex-start; }
   .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .preset-group { grid-template-columns: 1fr; }
   .tool-shell { padding: 18px; }
 }
 
@@ -211,3 +202,77 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .proof-grid figcaption {font:600 .83rem/1.6 var(--sans)}
 #preview-status {display:block;margin:6px 0}
 @media(max-width:550px){.recovery-area{flex-wrap:wrap}.sample-link{white-space:normal}.page-guide li{gap:6px}}
+
+/* Print intent and consent */
+.guidance, .output-options { margin: 18px 0; padding: 16px; border: 1px solid var(--line,#d6d4cf); border-radius: 8px; min-width: 0; }
+.guidance label, .output-options label, .output-options legend { font-size: .93rem; font-weight: 600; }
+.guidance select, .output-options select { font: inherit; font-weight: 400; color: inherit; border: 1px solid #a5a39d; border-radius: 5px; background: white; padding: 8px; min-height: 44px; max-width: 100%; }
+.guidance select { margin-left: .5rem; }
+.guidance p, .output-options p { margin: .65rem 0 0; }
+.output-options > div { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 12px; }
+.output-options select { display: block; width: 100%; margin-top: 6px; }
+.choice-line { display: flex; gap: 10px; margin: 16px 0; padding: 10px 0; cursor: pointer; align-items: start; }
+.choice-line input { flex: 0 0 19px; height: 19px; margin: 3px 0; accent-color: #17684a; }
+.verdict-review { color: #794006; background: #fff7df; border: 1px solid #deb569; }
+#source-warning { color: #804312; }
+@media(max-width:680px) {
+  .output-options > div { grid-template-columns: 1fr; }
+  .guidance select { display: block; width: 100%; margin: 6px 0 0; }
+}
+
+/* Keep the file and the sample visible before supporting documentation. */
+.hero { padding: 36px 0 12px; }
+.hero h1 { max-width: 28ch; text-wrap: balance; }
+.seo-price { margin: 8px 0 0; font-weight: 600; }
+.dropzone { padding: 28px 16px; }
+.dropzone-title .link-like { text-underline-offset: .2em; }
+.sample-link, #preview-button, #btn-new-file { min-height: 44px; font-size: .94rem; }
+.sample-link { font-weight: 600; border-color: var(--ink); }
+#report-panel { scroll-margin-top: 82px; }
+.report-head:focus { outline: none; }
+.report-head > div { min-width: 0; }
+.report-filename, #technical, #report-meta { overflow-wrap: anywhere; }
+#plain-issues { padding-left: 1.3rem; margin: .6rem 0 0; }
+#plain-issues:empty { display: none; }
+#plain-issues li { margin: .25rem 0; }
+#preview-button { background: #174d45; color: white; border-color: #174d45; font-weight: 600; }
+#preview-button:hover { background: #103b34; }
+#preview-button:disabled { opacity: .6; }
+#preview-setting, #preview-status { display: block; margin-top: .5rem; font-size: .88rem; }
+#comparison h3 { margin: .6rem 0; font-size: 1.12rem; }
+#demo-upload { width: 100%; }
+.technical { border-top: 1px solid var(--border); padding: 14px 0 0; margin-top: 14px; }
+.technical summary { cursor: pointer; font-weight: 600; }
+@media(max-width:720px) {
+  .topbar-inner { flex-wrap: nowrap; padding: 9px 16px; }
+  .topbar-right { width: auto; }
+  .topnav, .brand-tag { display: none; }
+  .lang-switch a { padding: 7px 10px; }
+  .container { padding-inline: 16px; }
+  .hero { padding: 22px 0 4px; }
+  .hero h1 { margin-bottom: 10px; font-size: clamp(1.55rem,7.1vw,2rem); }
+  .lead, .seo-price { font-size: 1rem; line-height: 1.45; }
+  .eyebrow { font-size: .68rem; margin-bottom: 8px; }
+  .tool-shell { padding: 14px; }
+  .dropzone { padding: 20px 10px; }
+  .dropzone-title { font-size: 1.05rem; }
+  .sample-link { padding: 9px 6px; font-size: .9rem; }
+  #report-panel { scroll-margin-top: 14px; }
+  .report-head { gap: 6px; padding-bottom: 10px; margin-bottom: 10px; }
+  #proof-area, .guidance, .page-guide, .output-options { padding: 12px; margin: 12px 0; }
+  .proof-grid { gap: 6px; }
+  .proof-grid figure { padding: 4px; }
+  #preview-button { width: 100%; }
+  .choice-line { font-size: .94rem; }
+  #btn-checkout, #demo-upload { white-space: normal; }
+}
+
+#technical, #loading-panel, #comparison { scroll-margin-top: 78px; }
+.more-details { background: none; border: 0; color: #174d45; padding: 0; cursor: pointer; font: inherit; text-decoration: underline; }
+
+.upload-trust { margin: 0; font-size: .87rem; color: #494843; text-align: center; }
+.purchase-help { font-size: .89rem; max-width: 70ch; line-height: 1.55; color: #494843; }
+.purchase-help p { margin: 6px 0; }
+.purchase-help a, .upload-trust a { color: #174d45; text-underline-offset: .18em; }
+.checkout-actions .btn-primary { min-height: 48px; }
+@media(max-width:720px) { .checkout-actions .btn-primary { width: 100%; } }

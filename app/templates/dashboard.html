@@ -105,6 +105,7 @@ function render(m) {
   for (const row of [
     ["体验与检查",["查看示例","sample_viewed"],["选择文件","file_selected"],["超限","file_too_large"],["检查失败","inspect_failed"],["查看报告","reports"]],
     ["预览与结算",["预览尝试","preview_attempts"],["预览成功","previews"],["预览失败","preview_failed"],["点击付款","checkout_clicks"],["结算失败","checkout_failed"]],
+    ["购买前行为",["看示例后检查","after_sample_inspections"],["示例后结算","after_sample_checkouts"],["预览后结算","after_preview_checkouts"],["可选转换结算","optional_checkouts"],["可修复结算","fixable_checkouts"]],
     ["付款后",["修复失败","fix_failed"],["其中复检失败","postcheck_failed"],["重复收款待查","duplicate_payment"],["需复核退款","refund_required"]],
     ["文件交付",["点击下载","download_clicks"],["请求下载","downloads"],["服务端完整发送","deliveries"]]
   ]) {
@@ -112,7 +113,7 @@ function render(m) {
     add(tr,"th",row[0]);
     for (const [title,key] of row.slice(1)) add(tr,"td",title+"  "+(v[key]||0));
   }
-  el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一可结算任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
+  el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。示例后检查指同一页面看示例后首次成功检查的任务，后续结算沿用该任务。预览后结算须在本窗口先有同一任务的预览记录。购买前行为可能重叠，不能相加或视为因果。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一可结算任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
   el("bars").replaceChildren();
   const max = Math.max(1,...m.daily.flatMap(d=>[d.inspections||0,d.eligible||0,d.payments||0]));
   for (const d of m.daily) {

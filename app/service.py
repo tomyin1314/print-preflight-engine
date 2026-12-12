@@ -41,7 +41,7 @@ def sanitize_filename(raw_name: str | None) -> str:
 
 def fixed_download_name(original_filename: str, preset_id: str) -> str:
     stem = Path(sanitize_filename(original_filename)).stem
-    suffix = "bw_pdfx1a" if preset_id == "kdp_bw_interior" else "ingramspark_pdfx1a"
+    suffix = "bw_pdfx1a" if preset_id in {"kdp_bw_interior", "no_bleed_gray"} else "ingramspark_pdfx1a"
     return f"{stem}_{suffix}.pdf"
 
 
@@ -99,12 +99,36 @@ def serialize_report(report: pe.PreflightReport | dict[str, Any]) -> dict[str, A
     return dataclasses.asdict(report)
 
 
+def print_guidance(report: dict[str, Any]) -> dict[str, str]:
+    """Purchase guidance is independent of the strict post-conversion quality gate."""
+    fonts = report.get("unembedded_fonts")
+    color = report.get("object_icc_count") or report.get("device_rgb_object_count")
+    ink = float(report.get("max_tac_pct") or 0) > 240
+    manual = bool(report.get("unembedded_nonstandard_fonts"))
+    pdfx = report.get("pdfx_checks_passed", report.get("passed_strict_ingramspark"))
+    advice = {}
+    for platform in ("kdp", "ingram", "other"):
+        if manual:
+            level = "manual"
+        elif fonts or report.get("transparency_issue_count") or (platform == "ingram" and (ink or color)):
+            level = "fixable"
+        elif ink or color or not pdfx or report.get("pages_missing_trimbox") or report.get("pages_missing_bleedbox"):
+            level = "optional"
+        elif report.get("low_dpi_images"):
+            level = "manual"
+        else:
+            level = "clear"
+        advice[platform] = level
+    return advice
+
+
 def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
     """Build a crisp, human-readable defect summary for the frontend UI."""
     errors = list(report.get("errors") or [])
     warnings = list(report.get("warnings") or [])
     low_dpi = list(report.get("low_dpi_images") or [])
     return {
+        "guidance": print_guidance(report),
         "passed_strict": bool(report.get("passed_strict_ingramspark")),
         "page_count": int(report.get("page_count") or 0),
         "file_size_kb": float(report.get("file_size_kb") or 0.0),

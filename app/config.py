@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -74,6 +74,12 @@ PRESETS: dict[str, PrintPreset] = {
         max_tac_pct=240.0,
     ),
 }
+
+
+PRESETS["no_bleed_gray"] = replace(
+    PRESETS["kdp_bw_interior"], id="no_bleed_gray", bleed_mode="none",
+    label="Black & white · Keep dimensions", subtitle="Preserve page size and convert to grayscale.",
+)
 
 
 ALLOWED_CLIENT_IP_HEADERS: frozenset[str] = frozenset(

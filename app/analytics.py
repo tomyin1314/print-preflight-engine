@@ -115,6 +115,7 @@ def experiment(conn, start=None):
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
         SELECT e.event_type, e.job_id, e.client_ip_hash, e.created_at,
+               CASE WHEN e.event_type='checkout_started' THEN json_extract(e.meta_json,'$.guidance') END AS guidance,
                CASE WHEN e.job_id IS NULL OR e.event_type='inspect_completed'
                     THEN e.meta_json ELSE i.meta_json END AS meta,
                CASE WHEN e.event_type='inspect_completed'
@@ -142,6 +143,17 @@ def experiment(conn, start=None):
         landing = touch.get("landing", meta.get("path", "unknown"))
         day = dt.datetime.fromisoformat(row["created_at"]).astimezone(SHANGHAI).date().isoformat()
         stages = [STAGES.get(kind, kind)]
+        # Behavioural signals only. Preserve the original experiment's eligibility and payment rules.
+        if meta.get("after_sample") in {"cover", "interior", "colour"}:
+            if kind == "inspect_completed":
+                stages.append("after_sample_inspections")
+            elif kind == "checkout_started":
+                stages.append("after_sample_checkouts")
+        if kind == "checkout_started":
+            if (job, "preview_completed") in seen:
+                stages.append("after_preview_checkouts")
+            if row["guidance"] in {"optional", "fixable"}:
+                stages.append(row["guidance"] + "_checkouts")
         if touch.get("campaign") == "qa":
             qa.update(stages)
             continue

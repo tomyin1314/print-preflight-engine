@@ -31,7 +31,7 @@ from app.creem import (
 )
 from app.db import Database
 from app.analytics import page_touch, upload_touch
-from app.i18n import PRESET_COPY, SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
+from app.i18n import SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
 from app.service import (
     PreflightService,
     fixed_download_name,
@@ -53,7 +53,10 @@ if not logger.handlers:
 
 
 class CheckoutRequest(BaseModel):
-    preset: str = "ingramspark_cover"
+    preset: str
+    platform: Literal["kdp", "ingram", "other"] = "other"
+    confirmed: bool = False
+    optional_conversion: bool = False
 
 
 class Interaction(BaseModel):
@@ -181,17 +184,6 @@ def create_app(
     app.state.service = service
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 
-    def _localized_presets(lang: str) -> list[dict[str, str]]:
-        pmap = PRESET_COPY.get(lang, PRESET_COPY["en"])
-        return [
-            {
-                "id": p.id,
-                "label": pmap.get(p.id, {}).get("label", p.label),
-                "subtitle": pmap.get(p.id, {}).get("subtitle", p.subtitle),
-            }
-            for p in PRESETS.values()
-        ]
-
     def _base_ctx(request: Request, lang: str, *, page_faqs: list[dict[str, str]] | None = None) -> dict[str, Any]:
         max_upload_mb = cfg.max_upload_bytes // (1024 * 1024)
         copy = get_copy(
@@ -256,7 +248,6 @@ def create_app(
             "ttl_hours": cfg.file_ttl_hours,
             "agpl_source_url": cfg.agpl_source_url,
             "support_email": cfg.support_email,
-            "presets": _localized_presets(lang),
             "public_base_url": cfg.public_base_url,
             "creem_ready": bool(cfg.creem_api_key and cfg.creem_product_id),
             "json_ld_json": json.dumps(json_ld, ensure_ascii=False).replace("</", "<\\/"),
@@ -349,7 +340,7 @@ def create_app(
             f"- 100% Free Online Preflight Checker (no signup): Ghostscript 10 tiff32nc pixel-level CMYK Total Ink Coverage (TAC %), "
             f"object-level /ICCBased & RGB count, live transparency count, Base-14 vs unembedded custom font classification, "
             f"TrimBox/BleedBox inspection, and exact effective <285 DPI photo warnings.\n"
-            f"- One-Time Fix ({cfg.price_usd_display} USD via Creem Merchant of Record, zero subscription, 3-business-day refund guarantee): "
+            f"- One-Time Fix ({cfg.price_usd_display} USD via Creem Merchant of Record, zero subscription, support response within 3 business days under the refund policy): "
             f"LittleCMS2 CGATS21 CRPC1 re-separation to <=240.0% TAC, strict ISO 15930-1 PDF/X-1a:2001 (PDF 1.3), "
             f"Z-order opaque vector text lifting preserving pure K=100% black text, native DeviceCMYK pure-vector bleed strips (0/0/0/100% K), "
             f"TrimBox-aware bleed preservation (zero double-bleed), and one-click conversion of 4-sided Canva bleed into KDP/IngramSpark "
@@ -431,19 +422,24 @@ def create_app(
         return Response(status_code=204)
 
     @app.get("/api/sample")
-    async def sample_report():
+    async def sample_report(scenario: Literal["cover", "interior", "colour"] = "cover"):
         from app.preview import sample
+        preset, page = {
+            "cover": ("ingramspark_cover", 1),
+            "interior": ("kdp_color_interior", 2),
+            "colour": ("no_bleed_cmyk", 2),
+        }[scenario]
         async with demo_lock:
-            if not demo:
+            if scenario not in demo:
                 with tempfile.TemporaryDirectory() as td:
                     path = Path(td) / "sample.pdf"
-                    sample(path)
+                    sample(path, interior=scenario == "interior")
                     report = summarize_issues(await service.run_inspect(path))
-                    comparison = await service.preview(path, 1, "ingramspark_cover")
-                    demo.update(status="demo", filename="TIDELINES • InkCap sample", page_count=2,
-                                file_size_bytes=path.stat().st_size, preset="ingramspark_cover",
-                                pre_inspect=report, preview=comparison)
-        return demo
+                    comparison = await service.preview(path, page, preset)
+                    demo[scenario] = dict(status="demo", scenario=scenario, page_count=2,
+                                          filename="TIDELINES · InkCap sample", file_size_bytes=path.stat().st_size,
+                                          preset=preset, pre_inspect=report, preview=comparison)
+        return demo[scenario]
 
     @app.post("/api/jobs/{job_id}/preview")
     async def preview(job_id: str, body: CheckoutRequest, x_job_token: str | None = Header(default=None)):
@@ -475,6 +471,7 @@ def create_app(
         file: UploadFile = File(...),
         preset: str = Form("ingramspark_cover"),
         touch: str = Form(""),
+        after_sample: Literal["cover", "interior", "colour"] | None = Form(None),
     ):
         request.state.acquisition = upload_touch(touch)
         if preset not in PRESETS:
@@ -548,6 +545,9 @@ def create_app(
         finally:
             await file.close()
 
+        # Avoid applying four-sided cover bleed to an entire book by default.
+        if page_count > 1 and preset == "ingramspark_cover":
+            preset = "no_bleed_cmyk"
         safe_name = sanitize_filename(file.filename)
         job = db.create_job(
             job_id=job_id,
@@ -569,6 +569,7 @@ def create_app(
                 "passed_strict": summary["passed_strict"],
                 "can_auto_fix": summary["can_auto_fix"],
                 "touch": acquisition,
+                "after_sample": after_sample,
                 "max_tac_pct": summary["max_tac_pct"],
                 "defect_count": summary["defect_count"],
                 "page_count": page_count,
@@ -654,6 +655,13 @@ def create_app(
             if job["preset"] != body.preset:
                 raise HTTPException(409, "Checkout already started. Upload again to change the preset.")
             return {"checkout_id": job["creem_checkout_id"], "checkout_url": job["creem_checkout_url"]}
+        advice = summarize_issues(job["inspect_json"])["guidance"][body.platform]
+        if advice in ("clear", "manual"):
+            raise HTTPException(422, "No paid fix recommended. Check the free report.")
+        if not body.confirmed:
+            raise HTTPException(422, "Please confirm the output settings before checkout.")
+        if advice == "optional" and not body.optional_conversion:
+            raise HTTPException(422, "Conversion is optional. Choose it explicitly to continue.")
         if not db.reserve_checkout(job_id, body.preset):
             raise HTTPException(409, "Checkout already in progress. Refresh the job status.")
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
@@ -678,7 +686,7 @@ def create_app(
             "checkout_started",
             job_id=job_id,
             client_ip_hash=_req_ip_hash(request),
-            meta={"preset": body.preset, "checkout_id": session.checkout_id},
+            meta={"preset": body.preset, "checkout_id": session.checkout_id, "platform": body.platform, "guidance": advice},
         )
         return {
             "checkout_id": session.checkout_id,

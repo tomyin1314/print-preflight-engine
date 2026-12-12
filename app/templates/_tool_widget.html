@@ -10,14 +10,15 @@
     <div class="dropzone-badge">{{ t.step1_badge }}</div>
     <p class="dropzone-title">{{ t.drop_title_pre }}<span class="link-like">{{ t.drop_title_link }}</span></p>
     <p class="dropzone-sub">
-      {{ t.drop_sub_1 }}
-      <br />{{ t.drop_sub_2 }}
+      {{ t.drop_sub_2 }}
     </p>
   </div>
 
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
-    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '体验两页示例 · 无需上传' if lang == 'zh' else 'Try a sample PDF · No upload required' }}</button>
+    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复示例 · 无需上传' if lang == 'zh' else 'See a sample fix · No upload needed' }}</button>
+    <p class="upload-trust">{{ '书稿不会用于 AI 训练。' if lang == 'zh' else 'Your manuscript is never used for AI training.' }}
+      <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if lang == 'zh' else 'Privacy' }}</a></p>
     <div id="recent-jobs-bar" class="recent-jobs hidden">
       <span class="recent-label">{{ t.recent_title }}</span>
       <div id="recent-jobs-list" class="recent-chips"></div>
@@ -50,7 +51,7 @@
 
   <!-- Step 2: Free Preflight Report -->
   <div id="report-panel" class="hidden">
-    <div class="report-head">
+    <div class="report-head" tabindex="-1">
       <div>
         <div id="verdict-badge" class="verdict-badge">{{ t.verdict_default }}</div>
         <h2 id="report-filename" class="report-filename">manuscript.pdf</h2>
@@ -59,18 +60,17 @@
       <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
     </div>
 
-    <div class="metrics-grid" id="metrics-grid"></div>
-
-    <details id="page-guide" class="page-guide hidden"></details>
-    <div id="defects-block" class="issue-block hidden">
-      <h3>{{ t.defects_heading }}</h3>
-      <ul id="defects-list" class="issue-list"></ul>
-    </div>
-
-    <div id="warnings-block" class="issue-block issue-warn hidden">
-      <h3>{{ t.warnings_heading }}</h3>
-      <ul id="warnings-list" class="issue-list"></ul>
-      <p class="honest-note">{{ t.low_dpi_honest }}</p>
+    {% set cn = lang == 'zh' %}
+    <div id="guidance" class="guidance">
+      <label for="platform">{{ '出版平台' if cn else 'Publishing platform' }}</label>
+      <select id="platform">
+        <option value="other">{{ '其他 / 尚未确定' if cn else 'Other / not sure yet' }}</option>
+        <option value="kdp">Amazon KDP</option>
+        <option value="ingram">IngramSpark</option>
+      </select>
+      <p id="decision" aria-live="polite"></p>
+      <ul id="plain-issues"></ul>
+      <p id="source-warning" class="hidden"></p>
     </div>
 
     <!-- Step 2b: Unfixable Before Payment (Missing Custom Font Data) -->
@@ -83,15 +83,42 @@
 
     <div id="proof-area" class="hidden">
       <button type="button" class="btn-ghost" id="preview-button">{{ '免费预览一页修复效果' if lang == 'zh' else 'Preview a corrected page for free' }}</button>
+      <span class="muted" id="preview-setting"></span>
       <span class="muted" role="status" id="preview-status"></span>
       <section id="comparison" class="hidden" aria-live="polite"></section>
+      <button id="demo-upload" type="button" class="btn-primary hidden">{{ "免费检查我的 PDF" if cn else "Check my PDF for free" }}</button>
     </div>
+    <fieldset id="output-options" class="output-options hidden">
+      <legend>{{ '确认印刷文件设置' if cn else 'Choose your print settings' }}</legend>
+      <div>
+        <label>{{ '文件类型' if cn else 'File type' }}
+          <select id="print-part">
+            <option value="interior">{{ '书籍内页' if cn else 'Book interior' }}</option>
+            <option value="cover">{{ '完整封面展开图' if cn else 'Full cover spread' }}</option>
+          </select>
+        </label>
+        <label>{{ '颜色' if cn else 'Print colour' }}
+          <select id="colour"><option value="cmyk">{{ '彩色 CMYK' if cn else 'Colour (CMYK)' }}</option>
+          <option value="gray">{{ '黑白' if cn else 'Black & white' }}</option></select>
+        </label>
+        <label>{{ '出血与尺寸' if cn else 'Bleed & size' }}
+          <select id="edge">
+            <option value="keep">{{ '保持当前尺寸' if cn else 'Keep current size' }}</option>
+            <option value="add">{{ '图案到边，需要出血' if cn else 'Add bleed for edge artwork' }}</option>
+            <option value="unknown">{{ '暂不确定' if cn else 'I’m not sure' }}</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted" id="preset-hint"></p>
+    </fieldset>
+    <label class="choice-line hidden" id="optional-line"><input id="opt-conversion" type="checkbox">
+      {{ '我仍想购买可选的 PDF/X-1a 转换' if cn else 'I want the optional PDF/X-1a conversion' }}
+      · {{ price_display }} {{ '每份' if cn else 'per file' }}
+    </label>
     <!-- Step 3: One-Time Fix Checkout -->
     <div id="checkout-panel" class="checkout-box">
-      <div id="already-passed-note" class="pass-notice hidden">
-        {{ t.already_passed_note }}
-      </div>
-      <div class="checkout-head">
+      <div id="existing-order" class="pass-notice hidden"></div>
+      <div id="offer" class="checkout-head">
         <div>
           <span class="dropzone-badge">{{ t.step2_badge }}</span>
           <h3>{{ t.checkout_title }}</h3>
@@ -103,25 +130,20 @@
         </div>
       </div>
 
-      <fieldset class="preset-group">
-        <legend>{{ t.preset_legend }}</legend>
-        {% for p in presets %}
-        <label class="preset-card">
-          <input type="radio" name="preset" value="{{ p.id }}" {% if p.id == default_preset %}checked{% endif %} />
-          <span class="preset-body">
-            <strong>{{ p.label }}</strong>
-            <span>{{ p.subtitle }}</span>
-          </span>
-        </label>
-        {% endfor %}
-      </fieldset>
-
-      <p class="muted" id="preset-hint"></p>
+      <label class="choice-line" id="confirm-line"><input id="confirm-output" type="checkbox">
+        <span id="confirm-summary"></span>
+      </label>
       <div class="checkout-actions">
         <button type="button" id="btn-checkout" class="btn-primary">
           {{ t.btn_checkout }}
         </button>
         <p class="checkout-footnote">{{ t.checkout_footnote }}</p>
+        <div class="purchase-help">
+          <p>{{ '含一份修复文件和逐页复检。原稿不会被覆盖，文件从上传起 ' if cn else 'One corrected PDF, checked page by page. Your original stays unchanged. Files expire ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else 'h after upload.' }}</p>
+          <p>{{ '转换失败或出现条款涵盖的拒稿问题时，请凭订单号联系支持。我们会在 3 个工作日内回复，按条款提供免费人工修复或全额退款。' if cn else 'If conversion fails or your printer rejects the file for a covered issue, contact us with your order ID. We reply within 3 business days and offer a free manual fix or a full refund under our policy.' }}</p>
+          <a href="/terms" target="_blank" rel="noopener">{{ '退款条件' if cn else 'Refund terms' }}</a>
+          {% if support_email %} · <a href="mailto:{{ support_email }}">{{ '联系支持' if cn else 'Contact support' }}</a>{% endif %}
+        </div>
       </div>
     </div>
 
@@ -148,5 +170,22 @@
       <p class="muted">{{ t.paid_failed_help }}</p>
       <p id="paid-failed-refs" class="paid-refs"></p>
     </div>
+    <details id="page-guide" class="page-guide hidden"></details>
+    <details id="technical" class="technical">
+      <summary>{{ '查看技术明细' if cn else 'View technical details' }}</summary>
+    <div class="metrics-grid" id="metrics-grid"></div>
+
+    <div id="defects-block" class="issue-block hidden">
+      <h3>{{ t.defects_heading }}</h3>
+      <ul id="defects-list" class="issue-list"></ul>
+    </div>
+
+    <div id="warnings-block" class="issue-block issue-warn hidden">
+      <h3>{{ t.warnings_heading }}</h3>
+      <ul id="warnings-list" class="issue-list"></ul>
+      <p class="honest-note">{{ t.low_dpi_honest }}</p>
+    </div>
+
+    </details>
   </div>
 </section>

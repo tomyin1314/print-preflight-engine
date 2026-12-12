@@ -696,9 +696,9 @@ def inspect_pdf(
     warnings: list[str] = []
 
     if icc_hits:
-        errors.append(f"Found {len(icc_hits)} object-level /ICCBased color space(s) (IngramSpark rejects these).")
+        errors.append(f"Found {len(icc_hits)} object-level /ICCBased color space(s) (outside the InkCap CMYK target).")
     if rgb_hits:
-        errors.append(f"Found {len(rgb_hits)} RGB/CalRGB/Lab color usage(s) (must be pure DeviceCMYK or DeviceGray).")
+        errors.append(f"Found {len(rgb_hits)} RGB/CalRGB/Lab color usage(s) (InkCap targets DeviceCMYK or DeviceGray).")
     if trans_hits:
         errors.append(f"Found {len(trans_hits)} live transparency construct(s) (forbidden in PDF/X-1a:2001).")
     if unembedded_nonstd:

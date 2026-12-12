@@ -29,7 +29,7 @@
   const checkoutPanel = document.getElementById("checkout-panel");
   const unfixablePanel = document.getElementById("unfixable-panel");
   const unfixableFonts = document.getElementById("unfixable-fonts");
-  const alreadyPassedNote = document.getElementById("already-passed-note");
+  const existingOrder = document.getElementById("existing-order");
   const btnCheckout = document.getElementById("btn-checkout");
   const originalCheckoutText = btnCheckout?.textContent.trim();
   const readyPanel = document.getElementById("ready-panel");
@@ -85,10 +85,10 @@
     const s = String(msg);
     let m;
     if ((m = s.match(/^Found (\d+) object-level \/ICCBased color space\(s\)/))) {
-      return `检测到 ${m[1]} 处对象级 /ICCBased 色彩配置文件（IngramSpark 会直接拒稿）。`;
+      return `检测到 ${m[1]} 处对象级 /ICCBased 色彩配置文件（不符合 InkCap 的 CMYK 输出目标）。`;
     }
     if ((m = s.match(/^Found (\d+) RGB\/CalRGB\/Lab color usage\(s\)/))) {
-      return `检测到 ${m[1]} 处 RGB / CalRGB / Lab 色彩对象（印刷版必须为纯 DeviceCMYK 或 DeviceGray）。`;
+      return `检测到 ${m[1]} 处 RGB / CalRGB / Lab 色彩对象（InkCap 输出目标为 DeviceCMYK 或 DeviceGray）。`;
     }
     if ((m = s.match(/^Found (\d+) live transparency construct\(s\)/))) {
       return `检测到 ${m[1]} 处未拼合的活透明层（PDF/X-1a:2001 严禁活透明层）。`;
@@ -150,9 +150,18 @@
     return s;
   }
 
+  const byId = id => document.getElementById(id);
+  const platform = byId("platform"), part = byId("print-part"), edge = byId("edge");
+  const colour = byId("colour"), consent = byId("confirm-output"), optional = byId("opt-conversion");
+  const output = byId("output-options");
+  const pagePlatform = cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
+    (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
+  let previewFailed = false;
   function selectedPreset() {
-    const checked = document.querySelector('input[name="preset"]:checked');
-    return checked ? checked.value : (cfg.defaultPreset || "ingramspark_cover");
+    if (currentJob?.status !== "inspected") return currentJob?.preset || cfg.defaultPreset;
+    if (edge.value === "keep") return "no_bleed_" + colour.value;
+    if (part.value === "cover") return "ingramspark_cover";
+    return colour.value === "gray" ? "kdp_bw_interior" : "kdp_color_interior";
   }
 
   function showError(msg) {
@@ -207,6 +216,8 @@
   let previewSequence = 0;
   function clearPreview() {
     previewSequence++;
+    previewFailed = false;
+    previewStatus.dataset.busy = "";
     comparison.replaceChildren();
     hide(comparison);
     previewStatus.textContent = "";
@@ -229,7 +240,7 @@
       zh(problem.length===1?' flagged page':' flagged pages', ' 页有提示') + '</summary>' +
       '<p>' + zh("Page findings and peak ink. Shared resources and document-wide issues may only appear in the summary.",
       "逐页列出问题与峰值墨量。共享资源和文档级问题请同时查看汇总。") + '</p><ul>' + rows + '</ul>';
-    pageList.open = problem.length > 0 && problem.length <= 4;
+    pageList.open = false;
     show(pageList);
   }
   function showComparison(data, pre) {
@@ -243,15 +254,20 @@
          "仅展示所选样页，屏幕颜色仅供参考。送印前请核对原稿。")+'</p>';
     if (!data.passed) previewStatus.textContent = zh('Preview failed checks. Contact support before paying.', '预览未通过检查，付款前请先联系支持。');
     show(comparison);
+    if (currentJob?.status === "inspected") comparison.scrollIntoView({block:"nearest"});
   }
+  let viewedSample = "";
+  const example = cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
+    location.pathname.includes("icc-profile") ? "colour" : "cover";
   demoButton.addEventListener("click",async () => {
     hide(errorPanel); hide(uploadPanel); hide(recoveryArea); show(loadingPanel);
     loadingTitle.textContent = zh("Checking the two-page sample…","正在检查两页示例…");
     loadingSub.textContent = zh("No upload or payment required.","无需上传或付款。");
     try {
-      const resp=await fetch("/api/sample");
+      const resp=await fetch("/api/sample?scenario="+example);
       if (!resp.ok) throw new Error();
       renderJob(await resp.json(), null);
+      viewedSample = example;
       record("sample_viewed");
     } catch (_) {
       show(uploadPanel); show(recoveryArea);
@@ -263,6 +279,10 @@
     clearPreview();
     const seq = previewSequence;
     previewButton.disabled = true;
+    previewFailed = true;
+    previewStatus.dataset.busy = "yes";
+    consent.checked = false;
+    btnCheckout.disabled = true;
     previewStatus.textContent = zh("Rendering one problem page…","正在生成单页预览…");
     try {
       const res = await fetch("/api/jobs/"+currentJob.job_id+"/preview",{
@@ -273,26 +293,150 @@
       if (seq !== previewSequence) return;
       previewStatus.textContent = "";
       showComparison(data,currentJob.pre_inspect);
+      previewFailed = !data.passed;
+      guidance();
     } catch (_) {
-      if (seq === previewSequence) previewStatus.textContent = zh("Preview unavailable. Try later or ask support.","预览暂不可用，请稍后重试或联系支持。");
-    } finally { if(seq===previewSequence) previewButton.disabled=false; }
+      if (seq === previewSequence) previewStatus.textContent = zh("Preview unavailable. Retry or contact support before paying.","预览暂不可用，请重试或先联系支持。");
+    } finally { if(seq===previewSequence) { previewStatus.dataset.busy = ""; guidance(); } }
   });
   function explainPreset() {
-    const el = document.getElementById('preset-hint');
-    const pre = currentJob?.pre_inspect;
-    const selected = selectedPreset();
-    const trim = pre?.first_page_trimbox_in;
-    const media = pre?.first_page_mediabox_in;
-    const kdp = selected.startsWith("kdp_");
-    const size = selected==="no_bleed_cmyk" ? media : (trim || media);
-    if (!size) { el.textContent=""; return; }
-    const dims = selected==="no_bleed_cmyk" ? size :
-      [+(size[0]+(kdp ? 0.125 : 0.25)).toFixed(3), +(size[1]+.25).toFixed(3)];
-    el.textContent = (selected==="ingramspark_cover" ? zh("Four-sided cover bleed. ","封面四边出血。") :
-      kdp ? zh("Interior · alternating outside bleed, no spine bleed. ","内页交替外侧出血，书脊侧不留出血。") :
-      zh("Keep existing dimensions. ","保持原有尺寸。")) + zh("Page 1 target ≈ ","第 1 页目标尺寸约 ")+dims.join(" × ")+" in";
+    const pre = currentJob.pre_inspect;
+    const keep = edge.value === "keep", cover = part.value === "cover";
+    colour.disabled = cover;
+    if (cover) colour.value = "cmyk";
+    const size = keep ? pre.first_page_mediabox_in : (pre.first_page_trimbox_in || pre.first_page_mediabox_in);
+    const dims = size && (keep ? size : [+(size[0]+(cover ? .25 : .125)).toFixed(3), +(size[1]+.25).toFixed(3)]);
+    const summary = [part.selectedOptions[0].text, colour.selectedOptions[0].text,
+      keep ? zh("Keep size","保持尺寸") : cover ? zh("Four-sided bleed","四边出血") : zh("Outside, top & bottom bleed","外侧及上下出血"),
+      dims ? zh("Page 1 ≈ ","第 1 页约 ")+dims.join(" × ")+" in" : zh("Check size in preview","请在预览核对尺寸")].join(" · ");
+    const note = cover ? zh("Supply a complete spread with the correct spine width.","请提供书脊宽度正确的完整封面。") :
+      zh("Keep size if there is no edge artwork or bleed is already correct.","画面不到边或出血已经正确时，请保持尺寸。");
+    byId("preset-hint").textContent = edge.value === "unknown"
+      ? zh("Check your printer’s template first. Use bleed for artwork reaching the cut edge.","请先核对印刷模板。画面延伸至裁切边时需要出血。")
+      : summary+" · "+note;
+    byId("preview-setting").textContent = edge.value === "unknown" ? zh("Choose bleed below to preview.","请先选择出血方式。") : summary;
+    byId("confirm-summary").textContent = zh("I confirm these settings. ","我确认以下设置。")+summary;
   }
-  document.querySelectorAll('input[name="preset"]').forEach(el=>el.addEventListener('change',()=>{clearPreview();explainPreset();}));
+
+  function renderFindings(pre) {
+    const list = byId("plain-issues");
+    list.replaceChildren();
+    const add = text => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      list.append(li);
+    };
+    if (pre.max_tac_pct > 240)
+      add(zh("Dark areas reach "+pre.max_tac_pct+"% ink. Our target is 240% or less.",
+             "深色区域墨量达到 "+pre.max_tac_pct+"%，修复目标为不超过 240%。"));
+    if (pre.device_rgb_object_count || pre.object_icc_count)
+      add(zh("Some colours may shift in print. Check the converted page.","部分颜色印刷时可能变化，请核对转换后的样页。"));
+    if (pre.unembedded_fonts.length && !pre.unembedded_nonstandard_fonts.length)
+      add(zh("Some fonts are missing from the PDF. Check the lettering in the preview.","部分字体未嵌入，请核对预览中的文字。"));
+    if (pre.transparency_issue_count)
+      add(zh("Transparent layers need flattening for PDF/X-1a.","导出 PDF/X-1a 需要拼合透明图层。"));
+    if (pre.pages_missing_trimbox || pre.pages_missing_bleedbox)
+      add(zh("Some page boundaries are missing. Check the finished size below.","部分页面未标记裁切或出血范围，请核对成品尺寸。"));
+    if (list.children.length > 3) {
+      const extra = list.children.length - 3;
+      while (list.children.length > 3) list.lastElementChild.remove();
+      const link = document.createElement("button");
+      link.className = "more-details";
+      link.textContent = zh("View details · "+extra+" more", "另有 "+extra+" 项，查看技术明细");
+      link.onclick = () => {
+        byId("technical").open = true;
+        byId("technical").scrollIntoView({block:"start"});
+      };
+      list.appendChild(document.createElement("li")).appendChild(link);
+    }
+    if (!pre.pdfx_checks_passed && !list.children.length)
+      add(zh("This file does not meet InkCap’s PDF/X-1a declaration checks.","此文件不符合 InkCap 的 PDF/X-1a 声明要求。"));
+  }
+
+  function guidance() {
+    const pre = currentJob.pre_inspect;
+    const level = pre.guidance[platform.value];
+    const labels = {
+      clear: zh("No critical issues detected","未发现关键问题"),
+      optional: zh("Optional improvements","可选改进"),
+      fixable: zh("Fixable issues found","发现可修复的问题"),
+      manual: zh("Check your source file","请检查源文件")
+    };
+    verdictBadge.textContent = labels[level];
+    verdictBadge.className = "verdict-badge " + (level==="clear" ? "verdict-pass" :
+      level==="manual" ? "verdict-fail" : "verdict-review");
+    const details = {
+      clear: zh("No purchase needed. Check layout and margins in your printer’s preview.","无需购买。请使用平台预览核对排版和页边距。"),
+      manual: zh("Edit the original and export again. No payment needed.","请修改源文件后重新导出，无需付款。"),
+      optional: zh("Conversion is optional. These findings alone do not predict rejection.","转换可选。仅凭这些检查结果不能判断平台会拒稿。"),
+      fixable: zh("Review the affected pages and try a free preview before deciding.","请核对问题页，免费预览后再决定是否修复。")
+    };
+    const context = {
+      kdp: zh("KDP prefers PDF/X-1a. Other PDFs may also be accepted.","KDP 优先推荐 PDF/X-1a，也可能接受其他 PDF。"),
+      ingram: zh("IngramSpark lists PDF/X-1a:2001 and PDF/X-3:2002. InkCap checks the first format only.","IngramSpark 列出 PDF/X-1a:2001 和 PDF/X-3:2002，InkCap 只检查前者。"),
+      other: zh("These are InkCap checks. Confirm your printer’s requirements.","这些是 InkCap 的检查结果，请核对印刷方要求。")
+    };
+    byId("decision").textContent = details[level]+" "+context[platform.value];
+    byId("source-warning").classList.toggle("hidden", !pre.low_dpi_count);
+    byId("source-warning").textContent = zh("Low-resolution images need sharper originals. Conversion cannot restore detail.","低清图片需要替换原图，格式转换无法恢复细节。");
+    const editing = currentJob.status === "inspected";
+    const pending = currentJob.status === "checkout_pending";
+    const available = editing && ["fixable","optional"].includes(level);
+    const demo = currentJob.status === "demo";
+    platform.disabled = !editing;
+    byId("guidance").classList.toggle("hidden", !editing);
+    byId("demo-upload").classList.toggle("hidden", !demo);
+    byId("preview-setting").classList.toggle("hidden", demo);
+    if (!editing && !demo) {
+      verdictBadge.textContent = ({
+        paid: zh("Payment received","已付款"), processing: zh("Processing","修复中"),
+        ready: zh("Ready to download","可下载"), expired: zh("Expired","已过期"),
+        failed: zh("Conversion stopped","转换已停止"), checkout_pending: zh("Checkout pending","结算待确认")
+      })[currentJob.status] || zh("Checking status","正在确认状态");
+    }
+    output.classList.toggle("hidden", !available);
+    byId("proof-area").classList.toggle("hidden", !demo && !available);
+    previewButton.classList.toggle("hidden", !available);
+    byId("optional-line").classList.toggle("hidden", !(available && level === "optional"));
+    byId("confirm-line").classList.toggle("hidden", !available);
+    const needsChoice = edge.value === "unknown";
+    if (editing) {
+      explainPreset();
+      checkoutPanel.classList.toggle("hidden", !available || (level==="optional" && !optional.checked));
+      previewButton.disabled = needsChoice || previewStatus.dataset.busy === "yes";
+    }
+    btnCheckout.disabled = Boolean(currentJob.paid_at) || !(pending || (available && consent.checked &&
+      !previewFailed && !needsChoice && (level!=="optional" || optional.checked)));
+  }
+
+  function initGuidance(job) {
+    output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
+    platform.value = pagePlatform;
+    part.value = job.preset==="ingramspark_cover" ? "cover" : "interior";
+    colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
+    edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
+    optional.checked = consent.checked = false;
+    guidance();
+    if (job.status==="checkout_pending") {
+      explainPreset();
+      byId("offer").classList.add("hidden");
+      existingOrder.textContent = zh("Existing checkout · ","原结算 · ")+
+        (edge.value === "keep" ? colour.selectedOptions[0].text + zh(" · Keep current size"," · 保持原有尺寸") : byId("preset-hint").textContent);
+      show(existingOrder);
+    } else {
+      show(byId("offer"));
+      hide(existingOrder);
+    }
+  }
+  for (const el of [platform, part, colour, edge]) {
+    el.addEventListener("change", () => {
+      clearPreview();
+      optional.checked = consent.checked = false;
+      guidance();
+    });
+  }
+  optional.addEventListener("change", () => { consent.checked = false; guidance(); });
+  consent.addEventListener("change", guidance);
 
   function resetToUpload() {
     clearPreview();
@@ -308,10 +452,11 @@
     hide(readyPanel);
     hide(paidFailedPanel);
     hide(unfixablePanel);
-    hide(alreadyPassedNote);
+    hide(existingOrder);
     show(uploadPanel);
     show(recoveryArea);
     renderRecentJobs();
+    uploadPanel.scrollIntoView({block:"center"});
     if (window.location.search) {
       const keepLang = new URLSearchParams(window.location.search).get("lang");
       const nextUrl = keepLang ? `${window.location.pathname}?lang=${encodeURIComponent(keepLang)}` : window.location.pathname;
@@ -370,25 +515,12 @@
       box,
     });
 
-    if (pre.passed_strict) {
-      verdictBadge.textContent = t.verdict_pass || "PASSES STRICT PDF/X-1a CHECKS";
-      verdictBadge.className = "verdict-badge verdict-pass";
-      show(alreadyPassedNote);
-    } else {
-      verdictBadge.textContent = fmt(t.verdict_fail || "LIKELY REJECTED · {n} DEFECT(S) FOUND", {
-        n: pre.defect_count,
-      });
-      verdictBadge.className = "verdict-badge verdict-fail";
-      hide(alreadyPassedNote);
-    }
-
+    renderFindings(pre);
     renderMetrics(pre);
     renderGuide(pre);
     clearPreview();
     const demo = job.status === "demo";
-    const available = job.status === "inspected" && pre.can_auto_fix;
-    document.getElementById("proof-area").classList.toggle("hidden", !demo && !available);
-    previewButton.classList.toggle("hidden", !available);
+    initGuidance(job);
 
     if (pre.errors && pre.errors.length) {
       defectsList.innerHTML = pre.errors.map((e) => `<li>${esc(translateIssue(e))}</li>`).join("");
@@ -417,23 +549,36 @@
       hide(warningsBlock);
     }
 
-    const presetValue = demo ? selectedPreset() : job.preset;
-    for (const input of document.querySelectorAll('input[name="preset"]')) {
-      input.disabled = job.status !== "inspected";
-    }
-    btnCheckout.disabled = Boolean(job.paid_at) || !["inspected", "checkout_pending"].includes(job.status);
-    const radio = document.querySelector(`input[name="preset"][value="${presetValue}"]`);
-    if (radio) radio.checked = true;
     btnCheckout.textContent = job.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;
     explainPreset();
 
     show(reportPanel);
+    if (newReport || demo) {
+      byId("technical").open = false;
+      const head = reportPanel.querySelector(".report-head");
+      head.focus({preventScroll:true});
+      requestAnimationFrame(() => {
+        if (currentJob === job) {
+          const target = loadingPanel.classList.contains("hidden") ? reportPanel : loadingPanel;
+          target.scrollIntoView({block:"start"});
+        }
+      });
+    }
     if (newReport) record("report_viewed", job, token);
 
     if (demo) {
+      verdictBadge.textContent = zh("Sample · Before and after","修复前后示例");
+      verdictBadge.className = "verdict-badge verdict-pass";
       [loadingPanel,checkoutPanel,readyPanel,unfixablePanel,paidFailedPanel].forEach(hide);
       showComparison(job.preview,pre);
-      previewStatus.textContent = zh("Sample only · Cover preset. Choose New file to check your PDF.","这是封面预设示例。请选择新文件检查自己的 PDF。");
+      const descriptions = {
+        cover: zh("Cover · Compare ink levels on page 1.","封面示例 · 对比第 1 页修复前后的墨量。"),
+        interior: zh("Book interior · Page 2 starts at 6.25 × 9.25 in. The right edge faces the spine. Check that edge and the new width.",
+                     "内页示例 · 第 2 页原尺寸为 6.25 × 9.25 英寸。右侧靠书脊，请留意右边缘和修复后的宽度。"),
+        colour: zh("Colour conversion · Page 2 contains RGB artwork. Compare the CMYK preview at the original size.",
+                   "色彩示例 · 第 2 页含 RGB 图案，按原始尺寸预览 CMYK 转换。")
+      };
+      if (job.preview.passed) previewStatus.textContent = descriptions[job.scenario];
     } else if (job.status === "expired") {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       [checkoutPanel,readyPanel,paidFailedPanel,unfixablePanel].forEach(hide);
@@ -508,7 +653,8 @@
       hide(readyPanel);
       hide(paidFailedPanel);
       hide(unfixablePanel);
-      show(checkoutPanel);
+      if (job.status === "checkout_pending") show(checkoutPanel);
+      else if (job.status !== "inspected") hide(checkoutPanel);
     }
   }
 
@@ -605,8 +751,9 @@
 
     const form = new FormData();
     form.append("file", file);
-    form.append("preset", selectedPreset());
+    form.append("preset", cfg.defaultPreset || "ingramspark_cover");
     form.append("touch", JSON.stringify(firstTouch()));
+    if (viewedSample) form.append("after_sample", viewedSample);
 
     try {
       const resp = await fetch("/api/inspect", { method: "POST", body: form });
@@ -614,6 +761,7 @@
       if (!resp.ok) {
         throw new Error(data.detail || fmt(t.err_inspect_fallback || "Inspection failed (HTTP {status})", { status: resp.status }));
       }
+      viewedSample = "";
       // Recent files are saved by renderJob when local storage is available.
       renderJob(data, data.token);
     } catch (err) {
@@ -636,6 +784,11 @@
     if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
+  byId("demo-upload").addEventListener("click", () => {
+    resetToUpload();
+    uploadPanel.focus();
+    fileInput.click();
+  });
   if (btnNewFile) btnNewFile.addEventListener("click", resetToUpload);
   if (btnRetryUpload) btnRetryUpload.addEventListener("click", resetToUpload);
 
@@ -703,6 +856,8 @@
   if (btnCheckout) {
     btnCheckout.addEventListener("click", async () => {
       if (!currentJob || !currentToken || currentJob.paid_at || btnCheckout.disabled) return;
+      output.disabled = platform.disabled = optional.disabled = consent.disabled = true;
+      previewButton.disabled = btnNewFile.disabled = true;
       record("checkout_clicked", currentJob, currentToken);
       btnCheckout.disabled = true;
       btnCheckout.textContent = t.btn_creating_checkout || "Creating secure Creem checkout…";
@@ -711,7 +866,8 @@
         const resp = await fetch(`/api/jobs/${encodeURIComponent(currentJob.job_id)}/checkout?token=${encodeURIComponent(currentToken)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ preset: selectedPreset() }),
+          body: JSON.stringify({ preset: selectedPreset(), platform: platform.value,
+            confirmed: consent.checked, optional_conversion: optional.checked }),
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) throw new Error(data.detail || fmt(t.err_checkout_fallback || "Checkout error (HTTP {status})", { status: resp.status }));
@@ -721,7 +877,8 @@
         }
         window.location.href = data.checkout_url;
       } catch (err) {
-        btnCheckout.disabled = false;
+        output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
+        guidance();
         btnCheckout.textContent = currentJob?.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;
         showError(err.message);
       }
