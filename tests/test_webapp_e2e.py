@@ -1146,6 +1146,32 @@ def test_anonymous_funnel_and_qa_separation(tmp_path):
         assert upload_touch('{"source":"partner0012"}')["source"] == "partner12"
 
 
+def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
+    import html
+    import re
+
+    paths = ["fix-ingramspark-240-ink-limit", "canva-to-pdf-x-1a-2001",
+             "fix-ingramspark-icc-profile-rejected", "free-ingramspark-pdf-preflight-checker"]
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        for lang in ("en", "zh"):
+            for slug in paths:
+                response = client.get(f"/{slug}?lang={lang}")
+                assert response.status_code == 200
+                page = response.text
+                assert "file-creation-guide.pdf" in page and "error-quote" not in page
+                guides = page.split('<nav class="seo-explain" ')[1].split("</nav>")[0]
+                for target in paths:
+                    assert (f'href="/{target}"' in guides) == (target != slug)
+                data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])
+                faq = next(node for node in data["@graph"] if node["@type"] == "FAQPage")
+                visible = html.unescape(page.split("</head>")[1])
+                assert len(faq["mainEntity"]) >= 2
+                for item in faq["mainEntity"]:
+                    assert item["name"] in visible and item["acceptedAnswer"]["text"] in visible
+                if "icc-profile" in slug:
+                    assert "pdf contains icc color profiles" in visible.lower()
+
+
 def test_checkout_requires_separate_consent_for_critical_dpi_beyond_summary(tmp_path):
     def inspect(path, **kwargs):
         report = _fake_inspect_fail(path)

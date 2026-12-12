@@ -9,7 +9,23 @@
 
 {% include "_tool_widget.html" %}
 
+{% if seo.guide_heading %}
+<nav class="seo-explain" aria-label="{{ '相关印前检查' if lang == 'zh' else 'Related print checks' }}">
+  <h2>{{ '按问题查找解决方法' if lang == 'zh' else 'Find the check that matches your file' }}</h2>
+  <ul class="explain-list">
+    {% for slug, en, zh in [
+      ('fix-ingramspark-icc-profile-rejected', 'PDF contains ICC color profiles, even after CMYK export', '导出 CMYK 后仍提示 PDF 包含 ICC 配置'),
+      ('fix-ingramspark-240-ink-limit', 'Total ink coverage exceeds 240%', '总墨量超过 240%'),
+      ('canva-to-pdf-x-1a-2001', 'Canva PDF needs PDF/X-1a:2001 or flattened transparency', 'Canva PDF 需要转换为 PDF/X-1a:2001 或拼合透明层'),
+      ('free-ingramspark-pdf-preflight-checker', 'Check a PDF for missing fonts, low resolution and bleed', '检查缺失字体、低清图片和出血')
+    ] if slug != seo.slug %}
+    <li><a href="/{{ slug }}">{{ zh if lang == 'zh' else en }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% elif seo.error_quote %}
 <blockquote class="error-quote">{{ seo.error_quote }}</blockquote>
+{% endif %}
 {% if seo.table_rows %}
 <section class="benchmark-section">
   <h2>{{ seo.table_heading }}</h2>
@@ -37,12 +53,18 @@
 {% endif %}
 
 <section class="seo-explain">
-  <h2>{{ t.seo_explain_heading }}</h2>
+  <h2>{{ seo.guide_heading or t.seo_explain_heading }}</h2>
   <ol class="explain-list">
     {% for item in seo.why_rejected %}
     <li>{{ item }}</li>
     {% endfor %}
   </ol>
+  {% if seo.guide_heading %}
+  <p class="muted">
+    <a href="https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf">{{ 'IngramSpark 官方文件制作指南（英文 PDF）' if lang == 'zh' else 'IngramSpark File Creation Guide (PDF)' }}</a>
+    · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
+  </p>
+  {% endif %}
   <div class="seo-cta-bar">
     <span>{{ t.seo_cta_summary }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ t.seo_cta_btn }}</a>

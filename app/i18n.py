@@ -36,48 +36,78 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
-            "title": "Fix IngramSpark 240% Ink Limit Error from Canva — InkCap",
-            "meta_description": "Canva PDF rejected for >240% Total Ink Coverage on IngramSpark? Measure exact TAC % free, then re-separate cleanly to PDF/X-1a:2001 for $9 one-time.",
-            "eyebrow": "INGRAMSPARK REJECTION FIX · TAC ≤ 240%",
-            "h1": "Too much ink in your IngramSpark PDF?",
-            "lead": "Find pages over 240% ink and preview how the darkest areas change.",
+            "title": "Fix IngramSpark 240% Ink Coverage Warnings | InkCap",
+            "meta_description": "Check every PDF page for total ink coverage above 240%. Find dark areas in a sample page and compare the CMYK conversion before you pay.",
+            "eyebrow": "INGRAMSPARK · TOTAL INK COVERAGE",
+            "h1": "Does your PDF exceed 240% ink coverage?",
+            "lead": "Find the pages with too much ink. Preview one page and highlight the areas over 240%.",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "How to read a total ink coverage warning",
             "why_rejected": [
-                "Canva’s “PDF Print (CMYK)” uses a heavy ~300%+ ink separation profile that exceeds IngramSpark’s strict 240% TAC ceiling on dark backgrounds and shadows.",
-                "Standard free online PDF converters convert RGB to generic SWOP v2 (~300% TAC) — which still gets kicked back by IngramSpark.",
-                "InkCap re-separates >240% areas via LittleCMS2 (GRACoL → CGATS21 CRPC1 240% max) while keeping your black text crisp K=100% vector.",
+                "Add the cyan, magenta, yellow and black percentages at one point. A dark patch with 80% cyan, 70% magenta, 60% yellow and 90% black adds up to 300%.",
+                "Check the highest reading on each page. InkCap samples every page at 100 DPI. In the preview, turn on the orange highlight to locate heavy ink on the original.",
+                "If you have the source artwork, adjust the dark fills or photos and export again. Otherwise, compare the converted shadows and fine details before choosing a paid fix."
             ],
-            "error_quote": "“Total Ink Coverage exceeds 240% maximum allowed for digital/offset printing.”",
+            "faqs": [
+                {
+                    "q": "Will IngramSpark reject every file over 240%?",
+                    "a": "No. IngramSpark recommends keeping combined ink at or below 240%. Files above that level may still process, but a print issue can require a new file."
+                },
+                {
+                    "q": "Can a CMYK PDF still have too much ink?",
+                    "a": "Yes. CMYK describes the four inks. The amount of each ink used together determines coverage. Check the final PDF after exporting from Canva or your design app."
+                }
+            ]
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Convert Canva PDF to Strict PDF/X-1a:2001 — InkCap",
-            "meta_description": "Convert Canva PDF Print exports to strict ISO 15930-1 PDF/X-1a:2001 with embedded fonts, flattened transparency, 0.125\" mirror bleed & ≤240% CMYK ink.",
-            "eyebrow": "ISO 15930-1 PREPRESS · NO ACROBAT PRO REQUIRED",
+            "title": "Canva PDF to PDF/X-1a:2001 for Print | InkCap",
+            "meta_description": "Check a Canva PDF Print export for RGB, live transparency and missing fonts. Preview a PDF/X-1a:2001 conversion and compare page sizes for free.",
+            "eyebrow": "CANVA PDF PRINT · PDF/X-1a:2001",
             "h1": "Convert a Canva PDF to PDF/X-1a:2001",
-            "lead": "Check fonts, colour and transparency before converting your file.",
+            "lead": "Check the PDF you plan to submit. See which fonts, colours or transparent layers need attention before converting.",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "What to check before converting a Canva PDF",
             "why_rejected": [
-                "PDF/X-1a:2001 requires PDF 1.3 compatibility, zero live transparency, zero RGB or object-level ICCBased profiles, and 100% embedded fonts.",
-                "Simple rasterizing tools turn your sharp book typography into blurry images. InkCap lifts unoccluded opaque text back into crisp vector layers on top of flattened 300 DPI CMYK backgrounds.",
-                "Choose all-4-sides cover bleed, KDP alternating interior bleed (0\" spine gutter), or pure K=100% DeviceGray B&W interior.",
+                "Export your design as PDF Print and check the final file. A PDF Print filename alone cannot tell you which PDF/X settings are inside.",
+                "Review missing fonts first. If a custom font is missing, embed or replace it in the source design. Check transparent shadows and small type in the converted preview.",
+                "Keep the existing page size if it already matches your printer’s template. Add bleed only when the artwork and the template call for it. Check the dimensions under the preview."
             ],
-            "error_quote": "“File is not compliant with PDF/X-1a:2001 or contains live transparency / RGB objects.”",
+            "faqs": [
+                {
+                    "q": "Do I need to convert a PDF/X-3:2002 file?",
+                    "a": "IngramSpark also lists PDF/X-3:2002. InkCap checks PDF/X-1a:2001. A missing PDF/X-1a declaration alone does not mean your file will be rejected."
+                },
+                {
+                    "q": "Will converting to PDF/X-1a fix blurry pictures or margins?",
+                    "a": "No. Replace low-resolution pictures and move text inside the safe area in the original design. Check a proof for layout and colour before printing."
+                }
+            ]
         },
         "fix-ingramspark-icc-profile-rejected": {
             "slug": "fix-ingramspark-icc-profile-rejected",
-            "title": "Fix IngramSpark Embedded ICC & RGB Rejection — InkCap",
-            "meta_description": "IngramSpark rejected your Canva PDF for embedded ICC profiles or RGB? Strip object-level ICCBased profiles and convert cleanly to CMYK PDF/X-1a:2001.",
-            "eyebrow": "COLOR SPACE CLEANUP · ZERO OBJECT ICC / RGB",
-            "h1": "Fix an IngramSpark colour profile error",
-            "lead": "Find RGB colours and embedded profiles. Preview the CMYK result before you decide.",
+            "title": "IngramSpark “PDF Contains ICC Color Profiles” Fix | InkCap",
+            "meta_description": "Still seeing an ICC profile warning after exporting CMYK? Check the final PDF for tagged objects and RGB artwork, then preview the colour conversion free.",
+            "eyebrow": "INGRAMSPARK · CMYK AND RGB",
+            "h1": "PDF contains ICC color profiles",
+            "lead": "Already exported in CMYK? An image can still carry its own colour profile. Check the exact PDF you uploaded.",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "How to check an ICC warning after a CMYK export",
             "why_rejected": [
-                "IngramSpark expects device CMYK (or DeviceGray for B&W) with a single compliant file-level GTS_PDFX OutputIntent — not per-object sRGB ICC profiles.",
-                "InkCap inspects every page and resource stream, strips all object-level /ICCBased and DeviceRGB color spaces, embeds a single compliant OutputIntent, and caps ink at ≤240%.",
-                "Also strips Canva Producer/XMP metadata and warns you honestly if any placed photo is below 285 DPI before you print.",
+                "Check the cover and interior separately. The report identifies pages with RGB or ICC-tagged objects, including artwork placed inside a CMYK design.",
+                "For a colour cover, review the CMYK preview. For a black and white interior, choose grayscale. Compare skin tones, shadows and black text before deciding.",
+                "If you can edit the source, convert the placed artwork to the required colour space and export a fresh PDF. Recheck that file before resubmitting."
             ],
-            "error_quote": "“Embedded ICC color profiles detected / RGB color space not supported for print.”",
+            "faqs": [
+                {
+                    "q": "Why do I still get an ICC warning with a CMYK file?",
+                    "a": "A placed image can carry a colour profile even when the document is CMYK. Review the object-level ICC findings on the final exported PDF."
+                },
+                {
+                    "q": "Should I remove the PDF/X output intent?",
+                    "a": "An output intent describes the intended printing conditions for the document. InkCap checks it separately from profiles attached to images and other objects. Keep the required output intent when preparing PDF/X."
+                }
+            ]
         },
         "inkcap-vs-adobe-acrobat-preflight": {
             "slug": "inkcap-vs-adobe-acrobat-preflight",
@@ -167,11 +197,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "h1": "Free PDF check for IngramSpark & KDP",
             "lead": "Find heavy ink, missing fonts, low-resolution images and bleed issues before you submit.",
             "default_preset": "ingramspark_cover",
-            "error_quote": "“Check Total Ink Coverage (TAC %), embedded ICC profiles, live transparency, unembedded fonts, TrimBox/BleedBox, and <285 DPI images before paying IngramSpark.”",
+            "guide_heading": "What to do with your preflight report",
             "table_heading": "All 7 prepress checks included 100% free",
-            "table_headers": ["Preflight Check", "IngramSpark / KDP Requirement", "How InkCap Measures It (Free)"],
+            "table_headers": ["Preflight Check", "InkCap check or target", "How InkCap Measures It (Free)"],
             "table_rows": [
-                ["Total Ink Coverage (TAC %)", "≤ 240% maximum CMYK ink (IngramSpark)", "Ghostscript 10 tiff32nc pixel-level CMYK scan (every page, 100 DPI)"],
+                ["Total Ink Coverage (TAC %)", "IngramSpark target of 240% or less", "Ghostscript 10 tiff32nc pixel-level CMYK scan (every page, 100 DPI)"],
                 ["PDF/X-1a:2001 & OutputIntent", "PDF 1.3 + GTS_PDFX OutputIntent", "Inspects header version, DocInfo GTS_PDFX keys, and root /OutputIntents"],
                 ["Object-level /ICCBased & RGB", "0 object ICC profiles, 0 DeviceRGB/CalRGB/Lab", "Recursive resource & XObject scan across every page stream"],
                 ["Live transparency constructs", "0 alpha / SMask / blend modes / transparency groups", "Scans /ExtGState ca/CA/BM, /SMask, and /Group /S /Transparency"],
@@ -180,9 +210,9 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 ["Low-DPI source photos", "≥ 300 DPI recommended (flags <285 DPI)", "Computes exact effective placement DPI (width_px / placed_in) per image"],
             ],
             "why_rejected": [
-                "True pixel-level TAC measurement in the browser: instead of guessing from PDF metadata, InkCap renders your pages through Ghostscript tiff32nc to measure exact max TAC %, 99.9th percentile ink, and % of pixels over 240%.",
-                "Honest pass/fail reporting before you spend a cent: if your PDF already passes strict PDF/X-1a:2001 checks, InkCap tells you immediately so you don't pay unnecessarily; if custom fonts are unembedded, InkCap blocks checkout so you aren't charged for a guaranteed failure.",
-                "Optional $9 one-time fix right below your report: if defects are found, click once to convert to strict PDF/X-1a:2001 and verify the before-vs-after numbers before downloading.",
+                "Upload your cover and interior separately. InkCap renders every page on the server at 100 DPI to measure total ink coverage.",
+                "Choose your publishing platform and review flagged pages. Missing custom fonts and blurry images need attention in the source file.",
+                "Compare a single converted page for free. Check the final page size against your printer’s template before ordering a conversion."
             ],
             "faqs": [
                 {
@@ -203,48 +233,78 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "zh": {
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
-            "title": "修复 Canva PDF 超出 IngramSpark 240% 总墨量报错 — InkCap",
-            "meta_description": "Canva 导出的 PDF 因总墨量（TAC）超过 240% 被 IngramSpark 拒稿？免费逐页检测总墨量，一键转为严格 ≤240% 的 PDF/X-1a:2001 印刷文件。",
-            "eyebrow": "INGRAMSPARK 拒稿修复 · 总墨量 TAC ≤ 240%",
-            "h1": "IngramSpark 提示书稿墨量过高？",
-            "lead": "找出墨量超过 240% 的页面，预览深色区域的变化。",
+            "title": "IngramSpark 240% 总墨量检查与修复 | InkCap",
+            "meta_description": "逐页检测 PDF 的 CMYK 总墨量，在样页中标出超过 240% 的区域，对比转换前后的暗部细节。",
+            "eyebrow": "INGRAMSPARK · CMYK 总墨量",
+            "h1": "PDF 总墨量超过 240% 了吗？",
+            "lead": "找出墨量超过 240% 的页面，在单页预览中标出超限区域。",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "如何判断总墨量是否超限",
             "why_rejected": [
-                "Canva 的“PDF 打印（CMYK）”使用高墨量分色配置（约 300%+），深色背景、阴影与黑底极易触发 IngramSpark 的 240% 上限红线。",
-                "市面上大多数免费在线转 CMYK 工具默认套用普通 SWOP v2（约 300% 墨量），上传 IngramSpark 依然会被打回。",
-                "InkCap 使用 LittleCMS2（GRACoL → CGATS21 CRPC1 240% 上限）精准重分色，同时保留正文黑字为清晰纯 K=100% 矢量文字。",
+                "把同一点的青、品红、黄、黑四色墨量相加。例如 80%、70%、60% 和 90% 合计为 300%。",
+                "报告按 100 DPI 渲染每一页并列出墨量峰值。打开样页预览中的橙色标记，可以查看原稿超限位置。",
+                "有源文件时，先调整深色填充或照片并重新导出。只有 PDF 时，可以先比较转换前后的阴影和细节，再决定是否购买。"
             ],
-            "error_quote": "“Total Ink Coverage exceeds 240% maximum allowed for digital/offset printing.”（总墨量超过 240% 印刷上限）",
+            "faqs": [
+                {
+                    "q": "超过 240% 一定会被退回吗？",
+                    "a": "不一定。IngramSpark 建议总墨量不超过 240%。超限文件可能通过处理，但印刷出现问题时仍可能需要重新提交。"
+                },
+                {
+                    "q": "已经导出 CMYK，为什么还会超限？",
+                    "a": "CMYK 说明使用哪四种油墨。总墨量取决于同一点上四种油墨的用量之和，应以最终导出的 PDF 为准。"
+                }
+            ]
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Canva PDF 一键转严格 PDF/X-1a:2001（无需 Adobe Acrobat）— InkCap",
-            "meta_description": "无需购买 Acrobat Pro，将 Canva 导出的 PDF 一键转为符合 ISO 15930-1 标准的 PDF/X-1a:2001：嵌入全部字体、拼合透明层、补齐 0.125 英寸镜像出血并压墨 ≤240%。",
-            "eyebrow": "ISO 15930-1 印前标准 · 无需 ACROBAT PRO",
-            "h1": "把 Canva 书稿转为 PDF/X-1a:2001",
-            "lead": "转换前先检查字体、颜色和透明效果。",
+            "title": "Canva 印刷 PDF 转 PDF/X-1a:2001 | InkCap",
+            "meta_description": "免费检查 Canva 印刷 PDF 中的 RGB、透明效果和未嵌入字体。预览 PDF/X-1a:2001 转换效果并核对页面尺寸。",
+            "eyebrow": "CANVA 印刷 PDF · PDF/X-1a:2001",
+            "h1": "将 Canva PDF 转为 PDF/X-1a:2001",
+            "lead": "上传准备提交的文件，先检查字体、颜色和透明效果，再决定是否转换。",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "转换 Canva 文件前要检查什么",
             "why_rejected": [
-                "PDF/X-1a:2001 硬性要求 PDF 1.3 版本兼容、零活透明层、零 RGB/对象级 ICCBased 色彩配置，且 100% 嵌入字体。",
-                "普通粗暴光栅化工具会把清晰排版文字糊成位图。InkCap 将未被遮挡的不透明正文拆分为纯矢量层叠回 300 DPI CMYK 拼合背景之上，文字依旧锐利可搜索。",
-                "按需选择四边封面出血、KDP 奇偶页外侧出血（书脊 0 出血），或黑白内页纯 K=100% DeviceGray 模式。",
+                "在 Canva 中选择印刷 PDF 并导出。仅凭文件名无法判断 PDF/X 设置，应检查导出的最终文件。",
+                "先核对未嵌入字体。如果缺少自定义字体，请在源文件中嵌入或替换。预览时留意阴影、透明效果和小字。",
+                "文件尺寸与印刷模板一致时，选择保持尺寸。仅在画面和模板需要时添加出血，再核对预览下方的尺寸。"
             ],
-            "error_quote": "“File is not compliant with PDF/X-1a:2001 or contains live transparency / RGB objects.”（不符合 PDF/X-1a:2001 或含活透明层/RGB）",
+            "faqs": [
+                {
+                    "q": "已经是 PDF/X-3:2002，还需要转换吗？",
+                    "a": "IngramSpark 也列出了 PDF/X-3:2002。InkCap 检查的是 PDF/X-1a:2001，缺少这一声明不代表文件一定会被拒收。"
+                },
+                {
+                    "q": "能自动修复模糊图片和页边距吗？",
+                    "a": "不能。请在源文件中更换低清图片、把文字移入安全区，并在印刷前核对样书的排版和颜色。"
+                }
+            ]
         },
         "fix-ingramspark-icc-profile-rejected": {
             "slug": "fix-ingramspark-icc-profile-rejected",
-            "title": "修复 IngramSpark 嵌入式 ICC 色彩配置文件与 RGB 拒稿 — InkCap",
-            "meta_description": "Canva PDF 因内嵌 ICC 色彩配置文件或 RGB 对象被 IngramSpark 拒稿？免费秒查全书 ICC/RGB 数量，一键剥离并转为合规 CMYK PDF/X-1a:2001。",
-            "eyebrow": "色彩空间清理 · 零对象 ICC / 零 RGB",
-            "h1": "修复 IngramSpark 色彩配置问题",
-            "lead": "找出 RGB 颜色和嵌入配置，先预览 CMYK 效果。",
+            "title": "IngramSpark 报错 PDF Contains ICC Color Profiles | InkCap",
+            "meta_description": "已经导出 CMYK 仍收到 ICC 提示？免费检查 PDF 的对象级 ICC 配置和 RGB 图像，预览颜色转换效果。",
+            "eyebrow": "INGRAMSPARK · CMYK 与 RGB",
+            "h1": "PDF 包含 ICC 色彩配置文件",
+            "lead": "已导出 CMYK 仍提示 PDF CONTAINS ICC COLOR PROFILES？图片可能还带有独立的色彩配置，请检查提交的那份文件。",
             "default_preset": "ingramspark_cover",
+            "guide_heading": "如何排查 CMYK 文件中的 ICC 提示",
             "why_rejected": [
-                "IngramSpark 要求纯 DeviceCMYK（或黑白 DeviceGray）搭配唯一的文件级 GTS_PDFX OutputIntent，不允许每个对象自带 sRGB ICC 配置文件。",
-                "InkCap 逐页扫描全部资源流，彻底清除对象级 /ICCBased 与 DeviceRGB，写入唯一合规 OutputIntent，并将总墨量压至 ≤240%。",
-                "同时清理 Canva 导出元数据；如某张配图本身低于 285 DPI，也会在印刷前如实提醒你回 Canva 换高清原图。",
+                "分开检查封面和内页。即使文档采用 CMYK，置入的图片也可能保留 RGB 或独立的 ICC 配置。",
+                "彩色封面请查看 CMYK 预览，黑白内页可选择灰度。重点对比肤色、暗部和黑色文字。",
+                "有源文件时，先把置入图片转换到印刷方指定的色彩空间，再重新导出 PDF 并复检。"
             ],
-            "error_quote": "“Embedded ICC color profiles detected / RGB color space not supported for print.”（检测到内嵌 ICC 配置文件 / 不支持 RGB 色彩）",
+            "faqs": [
+                {
+                    "q": "已经是 CMYK，为何还有 ICC 提示？",
+                    "a": "页面中的图像仍可能带有色彩配置。请核对最终文件报告中的对象级 ICC 检测结果。"
+                },
+                {
+                    "q": "需要删除 PDF/X 输出意图吗？",
+                    "a": "输出意图描述整个文档的目标印刷条件。InkCap 将它与图片等对象附带的配置分开检查，制作 PDF/X 时应保留所需的输出意图。"
+                }
+            ]
         },
         "inkcap-vs-adobe-acrobat-preflight": {
             "slug": "inkcap-vs-adobe-acrobat-preflight",
@@ -318,11 +378,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "h1": "免费检查 IngramSpark 和 KDP 书稿",
             "lead": "提交前先检查墨量、字体、低分辨率图片和出血。",
             "default_preset": "ingramspark_cover",
-            "error_quote": "“在上传 IngramSpark 之前，先免费查清总墨量 TAC %、嵌入式 ICC、活透明层、未嵌入字体、出血框与低分辨率图片。”",
-            "table_heading": "免费预检覆盖全部 7 项印刷硬指标",
-            "table_headers": ["检测项", "IngramSpark / KDP 要求", "InkCap 免费检测方式"],
+            "guide_heading": "如何使用预检报告",
+            "table_heading": "免费预检包含 7 项检查",
+            "table_headers": ["检测项", "InkCap 检查项或目标", "InkCap 免费检测方式"],
             "table_rows": [
-                ["总墨量（TAC %）", "≤ 240% CMYK 上限（IngramSpark）", "Ghostscript 10 tiff32nc 像素级实测（逐页检测，100 DPI）"],
+                ["总墨量（TAC %）", "IngramSpark 建议不超过 240%", "Ghostscript 10 tiff32nc 像素级实测（逐页检测，100 DPI）"],
                 ["PDF/X-1a:2001 与 OutputIntent", "PDF 1.3 + GTS_PDFX 输出意图", "校验版本头、DocInfo 与 Root /OutputIntents"],
                 ["对象级 /ICCBased 与 RGB", "0 个对象 ICC，0 个 RGB/Lab", "递归扫描全部页面与 XObject 色彩空间"],
                 ["活透明层", "0 透明度 / SMask / 混合模式", "全量扫描 /ExtGState ca/CA/BM、/SMask 与透明组"],
@@ -331,14 +391,22 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 ["低分辨率图片预警", "建议 ≥300 DPI（<285 DPI 告警）", "按原图像素 ÷ 实际印刷英寸计算每张图真实有效 DPI"],
             ],
             "why_rejected": [
-                "真正的像素级 CMYK 测墨：不是看表面元数据猜数值，而是由 Ghostscript 10 渲染实测峰值总墨量与超 240% 像素占比。",
-                "完全透明、先查后定：已完全合规的文件会直接提示无需付费；缺失自定义字体的文件会在付费前自动拦截不扣费。",
-                "检出问题可一键 $9 一次性修复，修复后再自动复检验证通过才会开放下载。",
+                "封面和内页请分别上传。InkCap 在服务器上按 100 DPI 渲染每一页并测量总墨量。",
+                "选择出版平台，逐页核对标记。缺少自定义字体或图片模糊时，请先修改源文件。",
+                "免费预览一页转换效果。购买前请对照印刷模板确认页面尺寸。"
             ],
             "faqs": [
                 {
                     "q": "这个在线 IngramSpark 预检工具真的完全免费吗？",
-                    "a": "是的。上传检测总墨量 TAC %、ICC/RGB、透明层、字体嵌入、出血框和低 DPI 图片 100% 免费且无需注册；只有确认需要一键修复并下载 PDF/X-1a 成品时才按次收 $9。",
+                    "a": "免费检查无需注册。只有选择转换为 PDF/X-1a 并下载成品时，才按每份 9 美元收费。",
+                },
+                {
+                    "q": "免费检测会检查多少页的总墨量？",
+                    "a": "InkCap 按 100 DPI 渲染并检测每一页。结果只反映这一分辨率下的墨量，无法保证印刷平台接收文件。",
+                },
+                {
+                    "q": "预检时文件会上传吗？",
+                    "a": "文件会上传至服务器进行检测，最长保留 24 小时。请妥善保管任务链接。",
                 },
             ],
         },
