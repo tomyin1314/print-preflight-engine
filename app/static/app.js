@@ -43,18 +43,33 @@
   const btnNewFile = document.getElementById("btn-new-file");
   const btnRetryUpload = document.getElementById("btn-retry-upload");
 
+  // Keep internal test navigation labelled without changing ordinary visitors' links.
+  if (new URLSearchParams(location.search).get("utm_campaign")?.toLowerCase() === "qa") {
+    for (const a of document.querySelectorAll('a[href^="/"]')) {
+      const target = new URL(a.href);
+      if (target.origin !== location.origin || target.pathname.startsWith("/api/")) continue;
+      target.searchParams.set("utm_campaign","qa");
+      a.href = target.href;
+    }
+  }
+
   if (!uploadPanel || !fileInput) return;
 
-  // First arrival in this tab. Never persist URLs, job tokens or referrer strings.
+  // Link activity to this render only. Keep the original campaign separate.
+  const {view, ...arrival} = cfg.touch || {};
   function firstTouch() {
     const now = Date.now();
+    let labels = arrival;
     try {
       const key = "inkcap_touch";
       const saved = JSON.parse(sessionStorage.getItem(key) || "null");
-      if (saved?.until > now && (saved.touch?.campaign === "qa") === (cfg.touch?.campaign === "qa")) return saved.touch;
-      sessionStorage.setItem(key, JSON.stringify({ touch: cfg.touch, until: now + 86400000 }));
-    } catch { /* Storage is optional. Use the current page when unavailable. */ }
-    return cfg.touch;
+      if (saved?.until > now && (saved.touch?.campaign === "qa") === (arrival.campaign === "qa")) {
+        labels = saved.touch;
+      } else {
+        sessionStorage.setItem(key, JSON.stringify({touch:arrival, until:now + 86400000}));
+      }
+    } catch { /* Use the current page when storage is unavailable. */ }
+    return {...labels, view};
   }
   firstTouch();
 
@@ -63,6 +78,25 @@
     if (token) headers["X-Job-Token"] = token;
     const payload = job ? {event, job_id:job.job_id} : {event, touch:JSON.stringify(firstTouch())};
     fetch("/api/events", {method:"POST", headers, keepalive:true, body:JSON.stringify(payload)}).catch(()=>{});
+  }
+
+  if (view) {
+    let sent = false, timer;
+    function engaged(event) {
+      if (sent || document.visibilityState !== "visible" || (event && !event.isTrusted)) return;
+      sent = true;
+      clearTimeout(timer);
+      record("view_engaged");
+      document.removeEventListener("visibilitychange", watch);
+      for (const type of ["pointerdown","keydown"]) document.removeEventListener(type, engaged);
+    }
+    function watch() {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") timer = setTimeout(engaged, 10000);
+    }
+    document.addEventListener("visibilitychange", watch);
+    for (const type of ["pointerdown","keydown"]) document.addEventListener(type, engaged);
+    watch();
   }
 
   let currentJob = null;

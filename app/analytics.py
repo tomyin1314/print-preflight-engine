@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from urllib.parse import urlsplit
 
 from app.i18n import SEO_COPY
@@ -55,6 +55,80 @@ def source_label(value, fallback="unknown"):
     return label(value, SOURCES, fallback)
 
 
+def suspected_agent(user_agent: str) -> bool:
+    """Coarse client declaration only, never proof that a crawler is genuine."""
+    return bool(re.search(r"bot\b|crawler|spider|slurp|facebookexternalhit|headlesschrome|"
+                          r"google-inspectiontool|googleother|bingpreview|lighthouse|"
+                          r"python-requests|python-httpx|curl/|wget/", user_agent, re.I))
+
+
+def rapid_views(pages):
+    """Union of same-network windows with four distinct paths within ten seconds."""
+    windows = {}
+    hits = set()
+    for index, (stamp, ip, path, *_) in enumerate(pages):
+        if not ip:
+            continue
+        window, counts, marked = windows.setdefault(ip, (deque(), Counter(), -1))
+        while window and stamp - window[0][0] > dt.timedelta(seconds=10):
+            _, _, old = window.popleft()
+            counts[old] -= 1
+            if not counts[old]:
+                del counts[old]
+        window.append((stamp, index, path))
+        counts[path] += 1
+        if len(counts) >= 4:
+            for _, i, _ in reversed(window):
+                if i <= marked:
+                    break
+                hits.add(i)
+            windows[ip] = window, counts, index
+    return hits
+
+
+def view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days):
+    """One observation per page render. Only count a purchase on its originating job."""
+    quality, funnel = Counter(), Counter()
+    rapid = rapid_views(pages)
+    for index, (stamp, ip, path, view, bot, channel, day) in enumerate(pages):
+        events = actions.get(view, set())
+        if ip and ip in qa_ips:
+            quality["qa_network_overlap"] += 1
+        if bot:
+            bucket = "declared_bot"
+        elif index in rapid and not events:
+            bucket = "rapid"
+        elif not view:
+            bucket = "legacy"
+        elif events:
+            bucket = "effective"
+        else:
+            bucket = "unconfirmed"
+        quality[bucket] += 1
+        for target in (totals, channels[channel], landings[path], days[day]):
+            target[bucket] += 1
+            if bucket in {"declared_bot", "rapid"}:
+                target["suspected"] += 1
+        if bucket != "effective":
+            continue
+        funnel["effective"] += 1
+        if "file_selected" not in events:
+            continue
+        funnel["selected"] += 1
+        if "inspect_attempt" not in events:
+            continue
+        funnel["attempted"] += 1
+        jobs = tasks.get(view, set())
+        for stage in ("inspect_completed", "checkout_started", "payment_completed",
+                      "fix_completed", "download_completed", "delivery_sent"):
+            jobs = {job for job in jobs if (job, stage) in seen}
+            if not jobs:
+                break
+            funnel[stage] += 1
+    quality["suspected"] = quality["declared_bot"] + quality["rapid"]
+    return quality, funnel
+
+
 def page_touch(request, path):
     try:
         host = urlsplit(request.headers.get("referer", "")).hostname
@@ -79,13 +153,16 @@ def upload_touch(raw):
         data = {}
     if not isinstance(data, dict):
         data = {}
-    return {"source": source_label(data.get("source")),
+    clean = {"source": source_label(data.get("source")),
             "medium": label(data.get("medium"), MEDIA),
             "campaign": label(data.get("campaign"), CAMPAIGNS | {"none"}),
             "landing": label(data.get("landing"), LANDINGS)}
+    if isinstance(data.get("view"), str) and re.fullmatch("[a-f0-9]{24}", data["view"]):
+        clean["view"] = data["view"]
+    return clean
 
 
-VISIT_EVENTS = {"page_view", "sample_viewed", "file_selected", "file_too_large", "inspect_attempt", "inspect_failed"}
+VISIT_EVENTS = {"page_view", "view_engaged", "sample_viewed", "file_selected", "file_too_large", "inspect_attempt", "inspect_failed"}
 STAGES = {
     "inspect_completed": "inspections", "report_viewed": "reports",
     "preview_attempt": "preview_attempts", "preview_completed": "previews", "preview_failed": "preview_failed",
@@ -111,6 +188,8 @@ def experiment(conn, start=None):
     counts, totals, qa = Counter(), Counter(), Counter()
     ips, eligible_ips, intent_ips = set(), set(), set()
     eligible, seen = {}, set()
+    pages, qa_ips = [], set()
+    actions, tasks = defaultdict(set), defaultdict(set)
     # Attribute later events to the original inspection, even across midnight
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
@@ -156,7 +235,18 @@ def experiment(conn, start=None):
                 stages.append(row["guidance"] + "_checkouts")
         if touch.get("campaign") == "qa":
             qa.update(stages)
+            if ip:
+                qa_ips.add(ip)
             continue
+        view = touch.get("view")
+        if kind == "page_view":
+            pages.append((dt.datetime.fromisoformat(row["created_at"]), ip, landing,
+                          view, meta.get("suspected_agent"), channel, day))
+        elif view and kind in VISIT_EVENTS:
+            actions[view].add(kind)
+        elif view and kind == "inspect_completed":
+            tasks[view].add(job)
+            actions[view].add(kind)
         if kind == "inspect_completed":
             if ip:
                 ips.add(ip)
@@ -178,6 +268,7 @@ def experiment(conn, start=None):
                 intent_ips.add(eligible[job])
         for bucket in (totals, channels[channel], landings[landing], days[day]):
             bucket.update(stages)
+    traffic, funnel = view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days)
     # Count only same-window tasks with all three server milestones.
     # Neither refund review nor the customer's receipt can be inferred from a download request.
     delivered = sum(
@@ -201,6 +292,7 @@ def experiment(conn, start=None):
     return {
         "window": {"start": start.isoformat(), "end": (end-dt.timedelta(days=1)).isoformat(),
                    "as_of": now.isoformat(timespec="seconds"), "complete": complete, "timezone": "Asia/Shanghai"},
+        "traffic": traffic, "view_funnel": funnel,
         "events": counts, "qa": qa, "totals": totals, "jobs_by_status": status,
         "paid_and_sent_jobs": delivered, "unique_inspect_ips": len(ips), "unique_eligible_ips": len(eligible_ips),
         "unique_checkout_ips": len(intent_ips), "inspections_with_defects": totals["defects"],

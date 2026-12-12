@@ -30,7 +30,7 @@ from app.creem import (
     verify_creem_signature,
 )
 from app.db import Database
-from app.analytics import page_touch, upload_touch
+from app.analytics import page_touch, suspected_agent, upload_touch
 from app.i18n import SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
 from app.service import (
     PreflightService,
@@ -61,7 +61,7 @@ class CheckoutRequest(BaseModel):
 
 
 class Interaction(BaseModel):
-    event: Literal["sample_viewed", "file_selected", "file_too_large", "report_viewed",
+    event: Literal["view_engaged", "sample_viewed", "file_selected", "file_too_large", "report_viewed",
                    "checkout_clicked", "download_clicked"]
     job_id: str | None = None
     touch: str = ""
@@ -257,13 +257,20 @@ def create_app(
     def _req_ip_hash(request: Request) -> str:
         return hash_ip(_client_ip(request, client_ip_header=cfg.client_ip_header), cfg.ip_hash_salt)
 
+    def log_view(request: Request, lang: str):
+        path = request.url.path
+        touch = {**page_touch(request, path), "view": secrets.token_hex(12)}
+        db.log_event("page_view", client_ip_hash=_req_ip_hash(request),
+                     meta={"path": path, "lang": lang, "touch": touch,
+                           "suspected_agent": suspected_agent(request.headers.get("user-agent", ""))})
+        return touch
+
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
         lang = resolve_lang(request)
         ctx = _base_ctx(request, lang)
         t = ctx["t"]
-        touch = page_touch(request, "/")
-        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": "/", "lang": lang, "touch": touch})
+        touch = log_view(request, lang)
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="index.html",
@@ -288,8 +295,7 @@ def create_app(
         lang = resolve_lang(request)
         slug = request.url.path.lstrip("/")
         page = SEO_COPY.get(lang, SEO_COPY["en"])[slug]
-        touch = page_touch(request, f"/{slug}")
-        db.log_event("page_view", client_ip_hash=_req_ip_hash(request), meta={"path": f"/{slug}", "lang": lang, "touch": touch})
+        touch = log_view(request, lang)
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="seo_page.html",
@@ -415,7 +421,7 @@ def create_app(
         ip = _req_ip_hash(request)
         if db.count_recent_events(body.event, ip, 3600) >= max(60, cfg.rate_limit_per_hour * 5):
             raise HTTPException(429, "Event limit reached.")
-        if body.event in {"sample_viewed", "file_selected", "file_too_large"}:
+        if body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large"}:
             db.log_event(body.event, client_ip_hash=ip, meta={"touch": upload_touch(body.touch)})
         else:
             job = _require_job_token(db.get_job(body.job_id or ""), x_job_token)

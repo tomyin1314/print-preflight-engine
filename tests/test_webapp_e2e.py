@@ -1285,3 +1285,74 @@ def test_sample_scenarios_and_checkout_attribution(tmp_path):
             assert metrics["totals"][field] == metrics["qa"][field] == 1
             assert metrics["by_channel"][0][field] == 1
         assert not metrics["totals"]["payments"]
+
+
+def test_view_quality_and_job_funnel(tmp_path):
+    import re
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail)
+    db = app.state.db
+    with TestClient(app) as client:
+        def visit(url="/", agent="Mozilla/5.0"):
+            page = client.get(url, headers={"User-Agent": agent})
+            touch = json.loads(re.search(r"touch: (\{.*?\}),", page.text)[1])
+            return touch
+
+        def event(touch, name):
+            r = client.post("/api/events", json={"event": name, "touch": json.dumps(touch)})
+            assert r.status_code == 204
+
+        normal = visit()
+        idle = visit()
+        assert normal["view"] != idle["view"]
+        assert "view" not in upload_touch('{"view":"invalid"}')
+        for _ in range(2):
+            event(normal, "view_engaged")
+        event(visit(agent="Googlebot/2.1 private-marker"), "view_engaged")
+        for touch in [normal, visit("/?utm_campaign=qa")]:
+            event(touch, "file_selected")
+            job = client.post("/api/inspect", data={"touch": json.dumps(touch)},
+                              files={"file": ("book.pdf", _make_valid_pdf_bytes(2), "application/pdf")}).json()
+            for stage in ("checkout_started", "payment_completed", "fix_completed",
+                          "download_completed", "delivery_sent", "delivery_sent"):
+                db.log_event(stage, job_id=job["job_id"])
+        m = db.experiment_metrics()
+        assert m["totals"]["page_view"] == 3
+        assert m["traffic"]["effective"] == m["traffic"]["unconfirmed"] == 1
+        assert m["traffic"]["declared_bot"] == m["traffic"]["suspected"] == 1
+        assert m["traffic"]["qa_network_overlap"] == 3
+        assert m["by_channel"][0]["suspected"] == m["by_landing"][0]["effective"] == 1
+        assert m["qa"]["page_view"] == m["qa"]["payments"] == m["qa"]["deliveries"] == 1
+        assert len(m["view_funnel"]) == 9 and set(m["view_funnel"].values()) == {1}
+        assert normal["view"] not in json.dumps(m)
+        with db.connect() as conn:
+            assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%'").fetchone()
+
+
+def test_rapid_views_and_legacy_boundaries(tmp_path):
+    db = create_app(settings=_make_settings(tmp_path)).state.db
+    for i in range(5):
+        db.log_event("page_view", client_ip_hash="fast", meta={"path": f"/{i}"})
+    db.log_event("page_view", client_ip_hash="other", meta={"path": "/"})
+    db.log_event("page_view", client_ip_hash="fast", meta={"path": "/a", "touch": {"campaign": "qa"}})
+    m = db.experiment_metrics()
+    assert m["traffic"]["rapid"] == 5 and m["traffic"]["legacy"] == 1
+    assert m["qa"]["page_view"] == 1 and m["totals"]["page_view"] == 6
+    assert not m["view_funnel"]
+
+
+def test_no_cross_job_or_cross_view_funnel(tmp_path):
+    db = create_app(settings=_make_settings(tmp_path)).state.db
+    for view in ("a"*24, "b"*24):
+        meta = {"touch": {"view": view}}
+        for kind in ("page_view", "file_selected", "inspect_attempt"):
+            db.log_event(kind, meta=meta)
+        db.log_event("inspect_completed", job_id=view[0], meta=meta)
+    db.log_event("inspect_completed", job_id="c", meta=meta)
+    db.log_event("checkout_started", job_id="a")
+    db.log_event("checkout_started", job_id="b")
+    db.log_event("payment_completed", job_id="c")
+    result = db.experiment_metrics()
+    assert result["view_funnel"]["checkout_started"] == 2
+    assert not result["view_funnel"].get("payment_completed")
+    assert result["totals"]["payments"] == 1

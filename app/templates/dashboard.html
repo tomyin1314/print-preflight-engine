@@ -36,6 +36,15 @@ th{background:#f5f8fa;font-size:13px}td:first-child,th:first-child{text-align:le
 td:first-child{font-weight:600}tr:last-child td{border:0}
 footer{margin:20px 0;color:#526979;font-size:13px}
 #message{padding:15px 0}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
+.split section{min-width:0}
+.breakdown{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:15px 0 9px}
+.stat{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #edf1f4;padding:7px 0}
+.stat span:before{display:inline-block;border-radius:50%;width:9px;height:9px;background:var(--dot);margin-right:8px;content:""}
+.detail{font-size:13px;margin-top:10px}
+#funnel td,#funnel th{padding:6px 7px}
+#funnel td:first-child{background:linear-gradient(to right,#ddf6ef var(--share),transparent var(--share))}
+@media(max-width:800px){.split{display:block}}
 @media(max-width:900px){.tiles{grid-template-columns:repeat(3,1fr)}nav,form{gap:8px}input{width:145px}}
 @media(max-width:600px){.tiles{grid-template-columns:repeat(2,1fr)}#bars{grid-template-columns:repeat(7,1fr)}section{padding:14px}h1{font-size:21px}.day small{font-size:11px}}
 </style>
@@ -50,6 +59,13 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 <div id="report" hidden>
 <div class="row"><div><h1 id="title"></h1><p id="period"></p></div><div id="status"></div></div>
 <div class="tiles" id="cards"></div>
+<div class="split">
+<section><h2>浏览质量</h2><div id="traffic"></div>
+<p class="detail" id="qa"></p>
+<small>有效浏览指页面连续可见 10 秒，或发生点击、按键、查看示例、选文件或上传。历史未采集的交互不补算。疑似自动访问包括浏览器自报的自动工具，以及同一网络 10 秒内访问至少 4 个不同页面且没有交互信号的浏览。规则可能误判，浏览量不等于人数。</small></section>
+<section><h2>从有效浏览到文件交付</h2><div class="scroll" id="funnel"></div>
+<small>按本期发起的页面去重，各步须满足上一步。体检后只串联同一任务，预览可跳过。跨期任务、未上报选文件或无法关联页面的订单仍计入下方业务统计。</small></section>
+</div>
 <section><div class="row"><h2>每日体检与转化</h2><span><i class="a"></i>体检<i class="b"></i>可结算缺陷<i class="c"></i>实付</span></div>
 <div id="bars"></div></section>
 <section><h2>转化与异常</h2><div class="scroll" id="journey"></div>
@@ -75,11 +91,11 @@ function table(id,rows,label,name) {
   root.replaceChildren();
   if (!rows.length) {add(root,"p","本期暂无数据"); return;}
   const t = add(root,"table"), head = add(t,"tr");
-  for (const s of [label,"访问","示例","选文件","上传尝试","体检","查看报告","可结算缺陷","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率"]) add(head,"th",s);
+  for (const s of [label,"访问","有效浏览","疑似自动","示例","选文件","上传尝试","体检","查看报告","可结算缺陷","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率"]) add(head,"th",s);
   for (const r of rows.sort((a,b)=>(b.eligible||0)-(a.eligible||0)||(b.inspections||0)-(a.inspections||0))) {
     const tr = add(t,"tr");
     add(tr,"td",name(r));
-    for (const k of ["page_view","sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
+    for (const k of ["page_view","effective","suspected","sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
     add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
   }
 }
@@ -90,7 +106,7 @@ function render(m) {
   el("status").textContent = {collecting:m.unique_inspect_ips<15?"样本不足，继续获客":"继续观察",paid:"实付达到目标",intent:"结算意向达标，待验证实付",review_stop:"达到止损条件，请复核"}[m.decision];
   el("cards").replaceChildren();
   for (const [title,n,note] of [
-    ["页面访问",v.page_view,"上传尝试 "+(v.inspect_attempt||0)],
+    ["有效浏览",m.traffic.effective,"非 QA 浏览 "+(v.page_view||0)],
     ["完成体检",v.inspections,"独立 IP "+m.unique_inspect_ips],
     ["可结算缺陷",v.eligible,"独立 IP "+m.unique_eligible_ips],
     ["发起结算",v.checkouts,"本期缺陷结算 "+(v.eligible_checkouts||0)],
@@ -99,6 +115,37 @@ function render(m) {
     const tile = add(el("cards"),"div",undefined,"tile");
     add(tile,"p",title);add(tile,"b",n||0);add(tile,"small",note);
   }
+  const traffic = el("traffic"), q = m.traffic, total = v.page_view || 0;
+  traffic.replaceChildren();
+  const share = (n,d) => d ? (100*n/d).toFixed(1)+"%" : "—";
+  const strip = add(traffic,"div",undefined,"breakdown");
+  for (const [name,key,color] of [
+    ["有效浏览","effective","#087c69"],["未确认互动","unconfirmed","#6e99be"],
+    ["疑似自动工具","declared_bot","#bd6832"],["短时多页访问","rapid","#dfa648"],["历史无互动记录","legacy","#a9b8c6"]]) {
+    const n=q[key]||0;
+    const segment=add(strip,"i");
+    segment.style.background=color;
+    segment.style.width=(total ? 100*n/total : 0)+"%";
+    const line=add(traffic,"div",undefined,"stat");
+    line.style.setProperty("--dot",color);
+    add(line,"span",name);add(line,"b",n+" · "+share(n,total));
+  }
+  add(traffic,"p","疑似自动访问合计 "+q.suspected+" 次，占非 QA 浏览 "+share(q.suspected,total),"detail");
+  el("qa").textContent="另列 QA 浏览 "+(m.qa.page_view||0)+"，体检 "+(m.qa.inspections||0)+"，结算 "+(m.qa.checkouts||0)+"，实付 "+(m.qa.payments||0)+"。非 QA 中有 "+(q.qa_network_overlap||0)+" 次与 QA 共用网络标识，保留在原分类。";
+  const root=el("funnel");
+  root.replaceChildren();
+  const flow=add(root,"table"), head=add(flow,"tr");
+  for (const col of ["阶段","页面数","上步转化","上步未继续"]) add(head,"th",col);
+  let previous;
+  for (const [name,key] of [["有效浏览","effective"],["选择文件","selected"],["尝试上传","attempted"],
+       ["体检完成","inspect_completed"],["创建结算","checkout_started"],["确认付款","payment_completed"],
+       ["修复成功","fix_completed"],["请求下载","download_completed"],["完整发送","delivery_sent"]]) {
+    const n=m.view_funnel[key]||0, row=add(flow,"tr");
+    add(row,"td",name).style.setProperty("--share",q.effective ? share(n,q.effective) : "0%");
+    add(row,"td",n);add(row,"td",share(n,previous));add(row,"td",previous ? previous-n : "—");
+    previous=n;
+  }
+  if (!q.effective) add(root,"p","本期暂无可关联的有效浏览，无法判断转化率。","detail");
   const journey = el("journey");
   journey.replaceChildren();
   const stages = add(journey,"table");
@@ -135,7 +182,7 @@ let pending;
 function clearReport() {
   pending?.abort();
   el("report").hidden = true;
-  for (const id of ["title","period","status","cards","bars","channels","landings","progress","criteria","journey","quality"]) el(id).replaceChildren();
+  for (const id of ["title","period","status","cards","traffic","qa","funnel","bars","channels","landings","progress","criteria","journey","quality"]) el(id).replaceChildren();
 }
 el("clearButton").onclick = () => {
   clearReport();el("controls").reset();el("message").textContent = "已清除查询结果。";
