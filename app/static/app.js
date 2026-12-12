@@ -31,6 +31,7 @@
   const unfixableFonts = document.getElementById("unfixable-fonts");
   const alreadyPassedNote = document.getElementById("already-passed-note");
   const btnCheckout = document.getElementById("btn-checkout");
+  const originalCheckoutText = btnCheckout?.textContent.trim();
   const readyPanel = document.getElementById("ready-panel");
   const compareGrid = document.getElementById("compare-grid");
   const readyLowDpiNote = document.getElementById("ready-low-dpi-note");
@@ -50,12 +51,19 @@
     try {
       const key = "inkcap_touch";
       const saved = JSON.parse(sessionStorage.getItem(key) || "null");
-      if (saved?.until > now) return saved.touch;
+      if (saved?.until > now && (saved.touch?.campaign === "qa") === (cfg.touch?.campaign === "qa")) return saved.touch;
       sessionStorage.setItem(key, JSON.stringify({ touch: cfg.touch, until: now + 86400000 }));
     } catch { /* Storage is optional. Use the current page when unavailable. */ }
     return cfg.touch;
   }
   firstTouch();
+
+  function record(event, job, token) {
+    const headers = {"Content-Type":"application/json"};
+    if (token) headers["X-Job-Token"] = token;
+    const payload = job ? {event, job_id:job.job_id} : {event, touch:JSON.stringify(firstTouch())};
+    fetch("/api/events", {method:"POST", headers, keepalive:true, body:JSON.stringify(payload)}).catch(()=>{});
+  }
 
   let currentJob = null;
   let currentToken = null;
@@ -156,6 +164,8 @@
     } catch (_) {}
   }
 
+  const waitBack = document.getElementById("wait-back");
+  waitBack.addEventListener("click", resetToUpload);
   const RECENT_KEY = "inkcap_recent_jobs";
   function loadRecentJobs() {
     try {
@@ -170,7 +180,7 @@
   function saveRecentJob(jobId, token, filename) {
     try {
       const list = loadRecentJobs().filter((x) => x.jobId !== jobId);
-      list.unshift({ jobId, token, filename: filename || "manuscript.pdf", ts: Date.now() });
+      list.unshift({ jobId, token, confirming: awaitingPaymentConfirm, filename: filename || "manuscript.pdf", ts: Date.now() });
       localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3)));
       renderRecentJobs();
     } catch (_) {}
@@ -188,7 +198,105 @@
     show(recentJobsBar);
   }
 
+  const demoButton = document.getElementById("try-sample");
+  const previewButton = document.getElementById("preview-button");
+  const comparison = document.getElementById("comparison");
+  const previewStatus = document.getElementById("preview-status");
+  const pageList = document.getElementById("page-guide");
+  const zh = (en, cn) => isZh ? cn : en;
+  let previewSequence = 0;
+  function clearPreview() {
+    previewSequence++;
+    comparison.replaceChildren();
+    hide(comparison);
+    previewStatus.textContent = "";
+    previewButton.disabled = false;
+  }
+  function renderGuide(pre) {
+    const pages = pre.tac_pages || [];
+    const names = {
+      TrimBox: zh("Missing trim box", "缺少裁切框"), BleedBox: zh("Missing bleed box", "缺少出血框"),
+      ink: zh("Ink over 240%", "墨量超过 240%"), DPI: zh("Low resolution · check original", "分辨率不足，请检查原图"),
+      RGB: "RGB", ICC: "ICC", transparency: zh("Transparency", "透明效果")
+    };
+    if (!pages.length) { hide(pageList); return; }
+    const problem = pages.filter(row => row.flags?.length);
+    const rows = problem.map(row => '<li><b>' + zh('Page ', '页码 ') + row.page +
+      '</b><span>' + row.flags.map(k=>esc(names[k] || k)).join(' · ') + '</span><strong>' +
+      row.max_tac_pct.toFixed(1) + '%</strong></li>').join('');
+    pageList.innerHTML = '<summary>' + zh('Ink scan · ', '墨量检测 · ') + pages.length + '/' + pre.page_count +
+      zh(' pages at 100 DPI · ', ' 页，100 DPI · ') + problem.length +
+      zh(problem.length===1?' flagged page':' flagged pages', ' 页有提示') + '</summary>' +
+      '<p>' + zh("Page findings and peak ink. Shared resources and document-wide issues may only appear in the summary.",
+      "逐页列出问题与峰值墨量。共享资源和文档级问题请同时查看汇总。") + '</p><ul>' + rows + '</ul>';
+    pageList.open = problem.length > 0 && problem.length <= 4;
+    show(pageList);
+  }
+  function showComparison(data, pre) {
+    const ink = pre.tac_pages?.find(r=>r.page===data.page)?.max_tac_pct;
+    const view = (title,src,metric) => '<figure><img alt="'+title+'" src="'+esc(src)+'"><figcaption>'+title+
+      ' · '+ (metric == null ? '—' : metric.toFixed(1)+'% TAC') + '</figcaption></figure>';
+    comparison.innerHTML = '<h3>'+zh('Preview · Page ', '修复预览 · 页码 ')+data.page+'</h3><div class="proof-grid">'+
+      view(zh('Original','原始效果'),data.before,ink)+view(zh('Corrected','修复效果'),data.after,data.after_tac)+
+      '</div><p>'+zh("Output size", "输出尺寸")+' '+data.size.join(' × ')+' in · '+
+      zh("Single page only. Screen colours are approximate. Check the original artwork before printing.",
+         "仅展示所选样页，屏幕颜色仅供参考。送印前请核对原稿。")+'</p>';
+    if (!data.passed) previewStatus.textContent = zh('Preview failed checks. Contact support before paying.', '预览未通过检查，付款前请先联系支持。');
+    show(comparison);
+  }
+  demoButton.addEventListener("click",async () => {
+    hide(errorPanel); hide(uploadPanel); hide(recoveryArea); show(loadingPanel);
+    loadingTitle.textContent = zh("Checking the two-page sample…","正在检查两页示例…");
+    loadingSub.textContent = zh("No upload or payment required.","无需上传或付款。");
+    try {
+      const resp=await fetch("/api/sample");
+      if (!resp.ok) throw new Error();
+      renderJob(await resp.json(), null);
+      record("sample_viewed");
+    } catch (_) {
+      show(uploadPanel); show(recoveryArea);
+      showError(zh("Sample unavailable. Please try later.", "示例暂时不可用，请稍后重试。"));
+    }
+  });
+  previewButton.addEventListener("click", async () => {
+    if (currentJob?.status !== "inspected" || previewButton.disabled) return;
+    clearPreview();
+    const seq = previewSequence;
+    previewButton.disabled = true;
+    previewStatus.textContent = zh("Rendering one problem page…","正在生成单页预览…");
+    try {
+      const res = await fetch("/api/jobs/"+currentJob.job_id+"/preview",{
+        method:"POST", headers:{"Content-Type":"application/json","X-Job-Token":currentToken},
+        body:JSON.stringify({preset:selectedPreset()})});
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (seq !== previewSequence) return;
+      previewStatus.textContent = "";
+      showComparison(data,currentJob.pre_inspect);
+    } catch (_) {
+      if (seq === previewSequence) previewStatus.textContent = zh("Preview unavailable. Try later or ask support.","预览暂不可用，请稍后重试或联系支持。");
+    } finally { if(seq===previewSequence) previewButton.disabled=false; }
+  });
+  function explainPreset() {
+    const el = document.getElementById('preset-hint');
+    const pre = currentJob?.pre_inspect;
+    const selected = selectedPreset();
+    const trim = pre?.first_page_trimbox_in;
+    const media = pre?.first_page_mediabox_in;
+    const kdp = selected.startsWith("kdp_");
+    const size = selected==="no_bleed_cmyk" ? media : (trim || media);
+    if (!size) { el.textContent=""; return; }
+    const dims = selected==="no_bleed_cmyk" ? size :
+      [+(size[0]+(kdp ? 0.125 : 0.25)).toFixed(3), +(size[1]+.25).toFixed(3)];
+    el.textContent = (selected==="ingramspark_cover" ? zh("Four-sided cover bleed. ","封面四边出血。") :
+      kdp ? zh("Interior · alternating outside bleed, no spine bleed. ","内页交替外侧出血，书脊侧不留出血。") :
+      zh("Keep existing dimensions. ","保持原有尺寸。")) + zh("Page 1 target ≈ ","第 1 页目标尺寸约 ")+dims.join(" × ")+" in";
+  }
+  document.querySelectorAll('input[name="preset"]').forEach(el=>el.addEventListener('change',()=>{clearPreview();explainPreset();}));
+
   function resetToUpload() {
+    clearPreview();
+    hide(waitBack);
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     currentJob = null;
     currentToken = null;
@@ -213,7 +321,7 @@
 
   function renderMetrics(pre) {
     const tacBad = pre.max_tac_pct > 240.0;
-    const pdfxBad = !pre.pdfx_version || !pre.has_pdfx_output_intent;
+    const pdfxBad = !pre.pdfx_checks_passed;
     const colorBad = (pre.object_icc_count + pre.device_rgb_object_count) > 0;
     const transBad = pre.transparency_issue_count > 0;
     const fontBad = (pre.unembedded_fonts || []).length > 0;
@@ -236,12 +344,19 @@
   }
 
   function renderJob(job, token) {
+    const newReport = job.job_id && job.job_id !== currentJob?.job_id;
     currentJob = job;
     currentToken = token;
     hide(uploadPanel);
     hide(recoveryArea);
     hide(errorPanel);
-    saveRecentJob(job.job_id, token, job.filename);
+    if (job.status !== "demo") {
+      awaitingPaymentConfirm = job.status === "checkout_pending" && (awaitingPaymentConfirm ||
+        loadRecentJobs().some(item => item.jobId === job.job_id && item.confirming));
+      saveRecentJob(job.job_id, token, job.filename);
+    }
+    waitBack.classList.toggle("hidden", !(awaitingPaymentConfirm || ["processing", "paid"].includes(job.status))
+      || !loadRecentJobs().some(item => item.jobId === job.job_id));
 
     const pre = job.pre_inspect;
     if (!pre) return;
@@ -268,6 +383,12 @@
     }
 
     renderMetrics(pre);
+    renderGuide(pre);
+    clearPreview();
+    const demo = job.status === "demo";
+    const available = job.status === "inspected" && pre.can_auto_fix;
+    document.getElementById("proof-area").classList.toggle("hidden", !demo && !available);
+    previewButton.classList.toggle("hidden", !available);
 
     if (pre.errors && pre.errors.length) {
       defectsList.innerHTML = pre.errors.map((e) => `<li>${esc(translateIssue(e))}</li>`).join("");
@@ -296,13 +417,30 @@
       hide(warningsBlock);
     }
 
-    const presetValue = (pre.has_existing_bleed && job.status === "inspected") ? "no_bleed_cmyk" : job.preset;
+    const presetValue = demo ? selectedPreset() : job.preset;
+    for (const input of document.querySelectorAll('input[name="preset"]')) {
+      input.disabled = job.status !== "inspected";
+    }
+    btnCheckout.disabled = Boolean(job.paid_at) || !["inspected", "checkout_pending"].includes(job.status);
     const radio = document.querySelector(`input[name="preset"][value="${presetValue}"]`);
     if (radio) radio.checked = true;
+    btnCheckout.textContent = job.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;
+    explainPreset();
 
     show(reportPanel);
+    if (newReport) record("report_viewed", job, token);
 
-    if (job.status === "ready" && job.download_url) {
+    if (demo) {
+      [loadingPanel,checkoutPanel,readyPanel,unfixablePanel,paidFailedPanel].forEach(hide);
+      showComparison(job.preview,pre);
+      previewStatus.textContent = zh("Sample only · Cover preset. Choose New file to check your PDF.","这是封面预设示例。请选择新文件检查自己的 PDF。");
+    } else if (job.status === "expired") {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      [checkoutPanel,readyPanel,paidFailedPanel,unfixablePanel].forEach(hide);
+      showError(job.paid_at
+        ? (isZh ? "订单文件已过期，请联系支持核实交付或退款。请勿再次付款。" : "Paid file expired. Contact support for delivery or refund help. Do not pay again.")
+        : (isZh ? "文件已过期，请重新上传。" : "File expired. Upload your PDF again."));
+    } else if (job.status === "ready" && job.download_url) {
       awaitingPaymentConfirm = false;
       hide(loadingPanel);
       hide(checkoutPanel);
@@ -350,6 +488,7 @@
       loadingTitle.textContent = t.loading_verify_title || "Verifying payment & preparing your fixed PDF…";
       loadingSub.textContent = t.loading_verify_sub || "Waiting for Creem confirmation (usually 2–5 seconds).";
       show(loadingPanel);
+      startPolling(job.job_id, token, true);
     } else if ((pre.unembedded_nonstandard_fonts || []).length > 0) {
       // Deterministic pre-payment block: missing custom font data cannot be auto-embedded without substitution
       awaitingPaymentConfirm = false;
@@ -418,35 +557,38 @@
 
   function startPolling(jobId, token, syncWhenPending = false) {
     if (pollTimer) return;
-    let ticks = 0;
-    pollTimer = setInterval(async () => {
+    let ticks = 0, busy = false, elapsed = 0;
+    const timer = setInterval(async () => {
+      if (busy || timer !== pollTimer) return;
+      if (++elapsed > 45 && elapsed % 5 !== 0) return;
+      busy = true;
       ticks += 1;
       try {
-        const doSync = syncWhenPending && ticks >= 2 && ticks % 2 === 0;
-        const updated = await fetchJobStatus(jobId, token, doSync);
+        const updated = await fetchJobStatus(jobId, token, syncWhenPending && ticks % 2 === 0);
+        if (timer !== pollTimer) return;
         renderJob(updated, token);
-        if (updated.status === "ready" || updated.status === "failed") {
-          clearInterval(pollTimer);
-          pollTimer = null;
-        } else if (ticks >= 45) {
-          clearInterval(pollTimer);
-          pollTimer = null;
-          awaitingPaymentConfirm = false;
-          hide(loadingPanel);
-          show(checkoutPanel);
-          showError(fmt(t.err_timeout_tpl || "Still waiting on payment or conversion confirmation. Job ID: {jobId}", { jobId }));
+        if (timer !== pollTimer) return;
+        if (elapsed >= 45) {
+          hide(checkoutPanel);
+          loadingSub.textContent = awaitingPaymentConfirm
+            ? zh("Confirming payment. Do not pay again. If the delay continues, contact support with your order ID.","仍在核实支付结果，请勿重复付款。如长时间未确认，请凭订单号联系支持。")
+            : isZh ? "仍在处理，请勿重复付款。稍后可从最近任务查看进度。" :
+            "Still working. Do not pay again. You can return using Recent files.";
         }
       } catch (err) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-        showError(err.message);
-      }
+        if (timer !== pollTimer) return;
+        hide(checkoutPanel);
+        loadingSub.textContent = isZh ? "暂时无法刷新状态，正在重试。" : "Could not refresh status. Retrying…";
+      } finally { busy = false; }
     }, 2000);
+    pollTimer = timer;
   }
 
   async function handleFile(file) {
     if (!file) return;
+    record("file_selected");
     if (cfg.maxUploadMb && file.size > cfg.maxUploadMb * 1024 * 1024) {
+      record("file_too_large");
       showError(fmt(t.err_size_tpl || "File is {mb} MB, over the {max} MB limit.", {
         mb: (file.size / (1024 * 1024)).toFixed(1),
         max: cfg.maxUploadMb,
@@ -472,7 +614,7 @@
       if (!resp.ok) {
         throw new Error(data.detail || fmt(t.err_inspect_fallback || "Inspection failed (HTTP {status})", { status: resp.status }));
       }
-      sessionStorage.setItem("inkcap_job", JSON.stringify({ jobId: data.job_id, token: data.token }));
+      // Recent files are saved by renderJob when local storage is available.
       renderJob(data, data.token);
     } catch (err) {
       show(uploadPanel);
@@ -556,9 +698,12 @@
 
   renderRecentJobs();
 
+  btnDownload?.addEventListener("click", () => record("download_clicked", currentJob, currentToken));
+
   if (btnCheckout) {
     btnCheckout.addEventListener("click", async () => {
-      if (!currentJob || !currentToken) return;
+      if (!currentJob || !currentToken || currentJob.paid_at || btnCheckout.disabled) return;
+      record("checkout_clicked", currentJob, currentToken);
       btnCheckout.disabled = true;
       btnCheckout.textContent = t.btn_creating_checkout || "Creating secure Creem checkout…";
       hide(errorPanel);
@@ -577,7 +722,7 @@
         window.location.href = data.checkout_url;
       } catch (err) {
         btnCheckout.disabled = false;
-        btnCheckout.textContent = t.btn_checkout_default || `Fix & Download PDF/X-1a — ${cfg.priceDisplay || "$9"} One-Time`;
+        btnCheckout.textContent = currentJob?.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;
         showError(err.message);
       }
     });
@@ -599,15 +744,13 @@
     show(loadingPanel);
     try {
       if (paidFlag) awaitingPaymentConfirm = true;
+      if (paidFlag) saveRecentJob(jobId, token);
       const job = await fetchJobStatus(jobId, token);
       renderJob(job, token);
       // Scrub private access token from browser URL bar / history once loaded
       const keepLang = params.get("lang");
       const cleanUrl = keepLang ? `${window.location.pathname}?lang=${encodeURIComponent(keepLang)}` : window.location.pathname;
       window.history.replaceState({}, "", cleanUrl);
-      if (paidFlag && job.status === "checkout_pending") {
-        startPolling(jobId, token, true);
-      }
     } catch (err) {
       awaitingPaymentConfirm = false;
       show(uploadPanel);

@@ -196,3 +196,18 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   .preset-group { grid-template-columns: 1fr; }
   .tool-shell { padding: 18px; }
 }
+
+.sample-link {margin: .5rem 0; color: var(--ink)}
+.page-guide, #proof-area {margin: 1rem 0; padding: 1rem; border:1px solid var(--border); border-radius:12px;background:var(--paper)}
+.page-guide summary {font-weight:650;cursor:pointer}
+.page-guide p, #comparison p, #preset-hint {font-size:.88rem;color:var(--muted);line-height:1.6}
+.page-guide ul {padding:0;margin:0;max-height:15rem;overflow:auto}
+.page-guide li {display:flex;gap:1rem;align-items:baseline;border-top:1px solid var(--border);padding:.55rem 0;font-size:.85rem}
+.page-guide li span {flex:1;overflow-wrap:anywhere}
+.page-guide strong {font-family:var(--mono)}
+.proof-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.proof-grid figure {margin:0; padding:8px; background:white; border:1px solid var(--border);text-align:center}
+.proof-grid img {width:100%;height:clamp(130px,34vw,340px);object-fit:contain}
+.proof-grid figcaption {font:600 .83rem/1.6 var(--sans)}
+#preview-status {display:block;margin:6px 0}
+@media(max-width:550px){.recovery-area{flex-wrap:wrap}.sample-link{white-space:normal}.page-guide li{gap:6px}}

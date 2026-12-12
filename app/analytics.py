@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from collections import Counter, defaultdict
 from urllib.parse import urlsplit
 
@@ -10,7 +11,7 @@ from app.i18n import SEO_COPY
 
 SHANGHAI = dt.timezone(dt.timedelta(hours=8))
 MEDIA = {"organic", "referral", "social", "email", "partner", "cpc", "direct", "other"}
-CAMPAIGNS = {"icc", "ink240", "bleed", "pdfx", "launch", "preflight", "fonts", "canva", "other"}
+CAMPAIGNS = {"icc", "ink240", "bleed", "pdfx", "launch", "qa", "preflight", "fonts", "canva", "other"}
 LANDINGS = {"/", *("/" + slug for slug in SEO_COPY["en"])}
 REFERRERS = {
     "google.com": "google", "bing.com": "bing", "reddit.com": "reddit",
@@ -35,7 +36,6 @@ REFERRERS = {
 # Keep partner identities out of the public repository and event data.
 SOURCES = {
     *REFERRERS.values(), "newsletter", "designer", "indiehackers", "direct", "other",
-    "partner01", "partner02", "partner03", "partner04", "partner05",
 }
 
 
@@ -44,6 +44,15 @@ def label(value, allowed, fallback="unknown"):
         return fallback
     value = value.strip().lower()
     return value if value in allowed else "other"
+
+
+def source_label(value, fallback="unknown"):
+    # Anonymous numeric slots can be assigned without shipping a new allowlist.
+    if isinstance(value, str):
+        slot = re.fullmatch(r"(partner|directory|creator)([0-9]{1,5})", value.strip().lower())
+        if slot and int(slot[2]):
+            return f"{slot[1]}{int(slot[2]):02d}"
+    return label(value, SOURCES, fallback)
 
 
 def page_touch(request, path):
@@ -57,7 +66,7 @@ def page_touch(request, path):
             channel = name
             break
     query = request.query_params
-    source = label(query.get("utm_source"), SOURCES, channel)
+    source = source_label(query.get("utm_source"), channel)
     medium = "organic" if source in {"google", "bing"} else "direct" if source == "direct" else "referral"
     return {"source": source, "medium": label(query.get("utm_medium"), MEDIA, medium),
             "campaign": label(query.get("utm_campaign"), CAMPAIGNS, "none"), "landing": path}
@@ -70,14 +79,22 @@ def upload_touch(raw):
         data = {}
     if not isinstance(data, dict):
         data = {}
-    return {"source": label(data.get("source"), SOURCES),
+    return {"source": source_label(data.get("source")),
             "medium": label(data.get("medium"), MEDIA),
             "campaign": label(data.get("campaign"), CAMPAIGNS | {"none"}),
             "landing": label(data.get("landing"), LANDINGS)}
 
 
-STAGES = {"inspect_completed": "inspections", "checkout_started": "checkouts",
-          "payment_completed": "payments", "fix_completed": "fixes", "download_completed": "downloads"}
+VISIT_EVENTS = {"page_view", "sample_viewed", "file_selected", "file_too_large", "inspect_attempt", "inspect_failed"}
+STAGES = {
+    "inspect_completed": "inspections", "report_viewed": "reports",
+    "preview_attempt": "preview_attempts", "preview_completed": "previews", "preview_failed": "preview_failed",
+    "checkout_clicked": "checkout_clicks", "checkout_failed": "checkout_failed",
+    "checkout_started": "checkouts", "payment_completed": "payments",
+    "fix_completed": "fixes", "fix_failed": "fix_failed", "fix_failed_postcheck": "postcheck_failed",
+    "duplicate_payment": "duplicate_payment", "refund_required": "refund_required",
+    "download_clicked": "download_clicks", "download_completed": "downloads", "delivery_sent": "deliveries",
+}
 
 
 def experiment(conn, start=None):
@@ -91,14 +108,14 @@ def experiment(conn, start=None):
     bounds = (midnight(start), min(midnight(end), now.astimezone(dt.timezone.utc).isoformat()))
     days = {(start + dt.timedelta(days=i)).isoformat(): Counter() for i in range(14)}
     channels, landings = defaultdict(Counter), defaultdict(Counter)
-    counts, totals = Counter(), Counter()
+    counts, totals, qa = Counter(), Counter(), Counter()
     ips, eligible_ips, intent_ips = set(), set(), set()
     eligible, seen = {}, set()
     # Attribute later events to the original inspection, even across midnight
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
         SELECT e.event_type, e.job_id, e.client_ip_hash, e.created_at,
-               CASE WHEN e.event_type IN ('page_view','inspect_attempt','inspect_completed')
+               CASE WHEN e.job_id IS NULL OR e.event_type='inspect_completed'
                     THEN e.meta_json ELSE i.meta_json END AS meta,
                CASE WHEN e.event_type='inspect_completed'
                      AND json_type(j.inspect_json,'$.unembedded_nonstandard_fonts')='array'
@@ -113,7 +130,7 @@ def experiment(conn, start=None):
     for row in rows:
         kind, job, ip = row["event_type"], row["job_id"], row["client_ip_hash"]
         counts[kind] += 1
-        if kind not in STAGES and kind not in {"page_view", "inspect_attempt"}:
+        if kind not in STAGES and kind not in VISIT_EVENTS:
             continue
         if kind in STAGES:
             if not job or (job, kind) in seen:
@@ -125,6 +142,9 @@ def experiment(conn, start=None):
         landing = touch.get("landing", meta.get("path", "unknown"))
         day = dt.datetime.fromisoformat(row["created_at"]).astimezone(SHANGHAI).date().isoformat()
         stages = [STAGES.get(kind, kind)]
+        if touch.get("campaign") == "qa":
+            qa.update(stages)
+            continue
         if kind == "inspect_completed":
             if ip:
                 ips.add(ip)
@@ -146,6 +166,13 @@ def experiment(conn, start=None):
                 intent_ips.add(eligible[job])
         for bucket in (totals, channels[channel], landings[landing], days[day]):
             bucket.update(stages)
+    # Count only same-window tasks with all three server milestones.
+    # Neither refund review nor the customer's receipt can be inferred from a download request.
+    delivered = sum(
+        all((job, stage) in seen for stage in ("payment_completed", "fix_completed", "delivery_sent"))
+        and not any((job, stage) in seen for stage in ("refund_required", "duplicate_payment"))
+        for job in eligible
+    )
     status = dict(conn.execute("SELECT status, COUNT(*) FROM jobs WHERE created_at>=? AND created_at<? GROUP BY status", bounds))
     complete = end <= now.date()
     rules = {"pass_min_inspections": 30, "pass_min_payments": 2, "pass_alt_checkouts": 8,
@@ -162,8 +189,8 @@ def experiment(conn, start=None):
     return {
         "window": {"start": start.isoformat(), "end": (end-dt.timedelta(days=1)).isoformat(),
                    "as_of": now.isoformat(timespec="seconds"), "complete": complete, "timezone": "Asia/Shanghai"},
-        "events": counts, "totals": totals, "jobs_by_status": status,
-        "unique_inspect_ips": len(ips), "unique_eligible_ips": len(eligible_ips),
+        "events": counts, "qa": qa, "totals": totals, "jobs_by_status": status,
+        "paid_and_sent_jobs": delivered, "unique_inspect_ips": len(ips), "unique_eligible_ips": len(eligible_ips),
         "unique_checkout_ips": len(intent_ips), "inspections_with_defects": totals["defects"],
         "experiment_thresholds": rules, "decision": decision,
         "by_channel": [{"source": s, "medium": m, "campaign": c, **v} for (s, m, c), v in channels.items()],

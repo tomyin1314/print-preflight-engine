@@ -26,8 +26,14 @@ def main() -> None:
     req = json.loads(sys.stdin.read())
     mode = req.get("mode", "fix")
     result_path = Path(req["result_json_path"])
-    sample_pages = int(req.get("tac_sample_pages", 20))
+    sample_pages = int(req.get("tac_sample_pages", 0))
     tac_dpi = int(req.get("tac_dpi", 100))
+
+    if mode == "preview":
+        from app.preview import compare
+        result = compare(Path(req["input_pdf"]), req["page"], req["preset"], req["gs_exe"], result_path.parent)
+        result_path.write_text(json.dumps(result), encoding="utf-8")
+        return
 
     if mode == "inspect":
         raw = pe.inspect_pdf(

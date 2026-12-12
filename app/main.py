@@ -10,8 +10,9 @@ import logging
 import secrets
 import shutil
 import uuid
+import tempfile
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -55,6 +56,13 @@ class CheckoutRequest(BaseModel):
     preset: str = "ingramspark_cover"
 
 
+class Interaction(BaseModel):
+    event: Literal["sample_viewed", "file_selected", "file_too_large", "report_viewed",
+                   "checkout_clicked", "download_clicked"]
+    job_id: str | None = None
+    touch: str = ""
+
+
 class RecoverRequest(BaseModel):
     order_ref: str
 
@@ -84,6 +92,8 @@ def _require_job_token(job: dict[str, Any] | None, token: str | None) -> dict[st
 
 
 def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
+    if dt.datetime.fromisoformat(job["expires_at"]) <= dt.datetime.now(dt.timezone.utc):
+        job = dict(job, status="expired")
     pre_summary = summarize_issues(job["inspect_json"]) if job.get("inspect_json") else None
     post_summary = summarize_issues(job["post_inspect_json"]) if job.get("post_inspect_json") else None
     fix_meta = job.get("fix_meta_json") or {}
@@ -138,7 +148,7 @@ def create_app(
 
         async def _cleanup_loop() -> None:
             while True:
-                await asyncio.sleep(1800)
+                await asyncio.sleep(30)
                 service.cleanup_expired_jobs()
 
         task = asyncio.create_task(_cleanup_loop())
@@ -156,6 +166,12 @@ def create_app(
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
         response = await call_next(request)
+        if response.status_code >= 400 and request.method == "POST":
+            if request.url.path == "/api/inspect":
+                db.log_event("inspect_failed", meta={"code": response.status_code,
+                             "touch": getattr(request.state, "acquisition", {})})
+            elif getattr(request.state, "checkout_job", None):
+                db.log_event("checkout_failed", job_id=request.state.checkout_job, meta={"code": response.status_code})
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
@@ -399,6 +415,60 @@ def create_app(
             "creem_configured": bool(cfg.creem_api_key and cfg.creem_product_id and cfg.creem_webhook_secret),
         }
 
+    demo_lock = asyncio.Lock()
+    demo = {}
+
+    @app.post("/api/events", status_code=204)
+    async def interaction(body: Interaction, request: Request, x_job_token: str | None = Header(default=None)):
+        ip = _req_ip_hash(request)
+        if db.count_recent_events(body.event, ip, 3600) >= max(60, cfg.rate_limit_per_hour * 5):
+            raise HTTPException(429, "Event limit reached.")
+        if body.event in {"sample_viewed", "file_selected", "file_too_large"}:
+            db.log_event(body.event, client_ip_hash=ip, meta={"touch": upload_touch(body.touch)})
+        else:
+            job = _require_job_token(db.get_job(body.job_id or ""), x_job_token)
+            db.log_event(body.event, job_id=job["id"], client_ip_hash=ip)
+        return Response(status_code=204)
+
+    @app.get("/api/sample")
+    async def sample_report():
+        from app.preview import sample
+        async with demo_lock:
+            if not demo:
+                with tempfile.TemporaryDirectory() as td:
+                    path = Path(td) / "sample.pdf"
+                    sample(path)
+                    report = summarize_issues(await service.run_inspect(path))
+                    comparison = await service.preview(path, 1, "ingramspark_cover")
+                    demo.update(status="demo", filename="TIDELINES • InkCap sample", page_count=2,
+                                file_size_bytes=path.stat().st_size, preset="ingramspark_cover",
+                                pre_inspect=report, preview=comparison)
+        return demo
+
+    @app.post("/api/jobs/{job_id}/preview")
+    async def preview(job_id: str, body: CheckoutRequest, x_job_token: str | None = Header(default=None)):
+        job = _require_job_token(db.get_job(job_id), x_job_token)
+        if (job["status"] != "inspected" or job.get("paid_at")
+                or dt.datetime.fromisoformat(job["expires_at"]) <= dt.datetime.now(dt.timezone.utc)):
+            raise HTTPException(409, "Preview unavailable for this job.")
+        report = job["inspect_json"]
+        if body.preset not in PRESETS or report.get("unembedded_nonstandard_fonts"):
+            raise HTTPException(422, "Preview not available for this file or preset.")
+        rows = report.get("tac_pages") or [{"page":1, "max_tac_pct":0}]
+        page = max(rows, key=lambda row: (row["max_tac_pct"] > 240,
+                                        row["max_tac_pct"] if row["max_tac_pct"] > 240 else 0,
+                                        len(row.get("flags", [])), row["max_tac_pct"]))["page"]
+        if db.count_recent_events("preview_attempt", job["client_ip_hash"], 3600) >= cfg.rate_limit_per_hour:
+            raise HTTPException(429, "Preview limit reached. Please try later.")
+        db.log_event("preview_attempt", job_id=job_id, client_ip_hash=job["client_ip_hash"])
+        try:
+            result = await service.preview(service.input_pdf_path(job_id), page, body.preset)
+        except (OSError, RuntimeError, asyncio.TimeoutError) as exc:
+            db.log_event("preview_failed", job_id=job_id)
+            raise HTTPException(503, "Could not render this preview.") from exc
+        db.log_event("preview_completed", job_id=job_id, meta={"page":page, "preset":body.preset})
+        return JSONResponse(result, headers={"Cache-Control":"no-store"})
+
     @app.post("/api/inspect")
     async def inspect_upload(
         request: Request,
@@ -406,6 +476,7 @@ def create_app(
         preset: str = Form("ingramspark_cover"),
         touch: str = Form(""),
     ):
+        request.state.acquisition = upload_touch(touch)
         if preset not in PRESETS:
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {preset}")
 
@@ -424,7 +495,7 @@ def create_app(
                 detail=f"Rate limit exceeded (max {cfg.rate_limit_per_hour} inspections per hour). Please try again later.",
             )
         # Count every upload attempt (including invalid/corrupt/timed-out PDFs) against rate limit
-        acquisition = upload_touch(touch)
+        acquisition = request.state.acquisition
         db.log_event("inspect_attempt", client_ip_hash=ip_hash, meta={"preset": preset, "touch": acquisition})
 
         job_id = uuid.uuid4().hex
@@ -548,6 +619,7 @@ def create_app(
     ):
         tok = token or x_job_token
         job = _require_job_token(db.get_job(job_id), tok)
+        request.state.checkout_job = job_id
         if job["status"] == "expired":
             raise HTTPException(status_code=410, detail="This file has expired. Please upload your PDF again.")
         if body.preset not in PRESETS:
@@ -574,7 +646,16 @@ def create_app(
                 ),
             )
 
-        db.update_job(job_id, preset=body.preset)
+        # Allow time for payment, queueing and the longest supported conversion.
+        remaining = dt.datetime.fromisoformat(job["expires_at"]) - dt.datetime.now(dt.timezone.utc)
+        if remaining <= dt.timedelta(minutes=20):
+            raise HTTPException(410, "File expires soon. Upload again before checkout.")
+        if job["status"] == "checkout_pending" and job.get("creem_checkout_url"):
+            if job["preset"] != body.preset:
+                raise HTTPException(409, "Checkout already started. Upload again to change the preset.")
+            return {"checkout_id": job["creem_checkout_id"], "checkout_url": job["creem_checkout_url"]}
+        if not db.reserve_checkout(job_id, body.preset):
+            raise HTTPException(409, "Checkout already in progress. Refresh the job status.")
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
         try:
             session: CheckoutSession = await checkout_creator(
@@ -585,16 +666,14 @@ def create_app(
                 preset=body.preset,
                 success_url=success_url,
             )
-        except CreemError as exc:
+        except (Exception, asyncio.CancelledError) as exc:
+            db.finish_checkout(job_id, previous=job["preset"])
+            if not isinstance(exc, CreemError):
+                raise
             logger.warning("Creem checkout creation failed for job %s: %s", job_id, exc)
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-        db.update_job(
-            job_id,
-            status="checkout_pending",
-            creem_checkout_id=session.checkout_id,
-            creem_checkout_url=session.checkout_url,
-        )
+        db.finish_checkout(job_id, session.checkout_id, session.checkout_url)
         db.log_event(
             "checkout_started",
             job_id=job_id,
@@ -682,7 +761,7 @@ def create_app(
         if job["status"] != "ready":
             raise HTTPException(status_code=409, detail=f"Fixed PDF is not ready yet (status: {job['status']}).")
         out_path = service.output_pdf_path(job_id)
-        if not out_path.exists():
+        if dt.datetime.fromisoformat(job["expires_at"]) <= dt.datetime.now(dt.timezone.utc) or not out_path.exists():
             raise HTTPException(status_code=410, detail="Fixed PDF has expired and been deleted.")
         db.increment_downloads(job_id)
         db.log_event(
@@ -691,7 +770,12 @@ def create_app(
             client_ip_hash=_req_ip_hash(request),
             meta={"preset": job["preset"]},
         )
+        sent = BackgroundTasks()
+        if "range" not in request.headers:
+            # Successful full response at the server, not proof of client receipt.
+            sent.add_task(db.log_event, "delivery_sent", job_id=job_id)
         return FileResponse(
+            background=sent,
             path=out_path,
             media_type="application/pdf",
             filename=fixed_download_name(job["original_filename"], job["preset"]),

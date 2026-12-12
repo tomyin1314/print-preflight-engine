@@ -1,0 +1,68 @@
+"""Synthetic demo and one-page, watermarked inspection previews."""
+import base64
+import io
+import tempfile
+from pathlib import Path
+
+import pymupdf as fitz
+import pikepdf
+from PIL import Image, ImageDraw, ImageFont
+
+from app.config import PRESETS, PROFILES_DIR
+import preflight_engine as pe
+
+
+def sample(path: Path):
+    with fitz.open() as pdf:
+        for n, title in enumerate(["TIDELINES", "COLOUR STUDY"]):
+            page = pdf.new_page(width=432, height=648)
+            page.draw_rect(page.rect, color=None, fill=(1, 1, 1, 1) if not n else (0.16, 0.32, 0.44))
+            for i in range(13):
+                page.draw_circle((216, 302 + 12*i), 148 - 5*i,
+                                 color=None, fill=(0.98 - i*.06, .6 + i*.018, .29 + i*.045))
+            page.insert_text((32, 50), "INKCAP    /    PRINT STUDIES                         0" + str(n+1),
+                             fontsize=11, color=(1, 1, 1))
+            page.insert_text((30, 122), title, fontsize=40, fontname="hebo", color=(1, 1, 1))
+            page.insert_text((32, 605), "Sample edition   /   6 x 9 in", fontsize=14, color=(1, 1, 1))
+        pdf.save(path)
+
+
+def thumbnail(path, index):
+    with fitz.open(path) as doc:
+        page = doc[index]
+        zoom = min(1, 480 / max(page.rect.width, page.rect.height))
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB, alpha=False)
+    image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    pen = ImageDraw.Draw(image, "RGBA")
+    try:
+        font = ImageFont.load_default(size=max(10, min(20, pix.width // 10)))
+    except TypeError:  # Pillow 10.0
+        font = ImageFont.load_default()
+    for y in (pix.height // 3, pix.height * 2 // 3):
+        pen.text((pix.width // 2, y), "INKCAP  /  PREVIEW", font=font, anchor="mm",
+                 fill=(255,255,255,180), stroke_width=1, stroke_fill=(0,0,0,110))
+    buf = io.BytesIO()
+    image.save(buf, "JPEG", quality=78)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def compare(path, number, preset_name, gs, workdir):
+    preset = PRESETS[preset_name]
+    with tempfile.TemporaryDirectory(dir=workdir) as td:
+        src, out = Path(td)/"page.pdf", Path(td)/"converted.pdf"
+        # Keep the spine on the correct side for even interior pages.
+        index = int(preset.bleed_mode == "kdp_interior" and number % 2 == 0)
+        with pikepdf.open(path) as pdf, pikepdf.Pdf.new() as subset:
+            if index:
+                subset.add_blank_page(page_size=(144, 144))
+            subset.pages.append(pdf.pages[number-1])
+            subset.save(src)
+        pe.fix_pdf(src, out, PROFILES_DIR / preset.target_icc, PROFILES_DIR / preset.source_cmyk_icc,
+                   condition_id=preset.condition_id, condition_desc=preset.condition_desc,
+                   color_mode=preset.color_mode, bleed_mode=preset.bleed_mode, gs_exe=gs, workers=1)
+        post = pe.inspect_pdf(out, gs_exe=gs)
+        with fitz.open(out) as fixed:
+            size = [round(x/72, 3) for x in (fixed[index].rect.width, fixed[index].rect.height)]
+        return dict(page=number, before=thumbnail(src,index), after=thumbnail(out,index),
+                    after_tac=post.tac_pages[index]["max_tac_pct"], size=size,
+                    passed=post.passed_strict_ingramspark)

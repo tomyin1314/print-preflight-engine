@@ -13,6 +13,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -110,6 +111,8 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "max_tac_pct": float(report.get("max_tac_pct") or 0.0),
         "pct_pixels_over_240": float(report.get("pct_pixels_over_240") or 0.0),
         "pdfx_version": report.get("pdfx_version"),
+        "pdfx_checks_passed": bool(report.get("pdfx_checks_passed")),
+        "tac_pages": report.get("tac_pages", []),
         "has_pdfx_output_intent": bool(report.get("has_pdfx_output_intent")),
         "object_icc_count": int(report.get("object_icc_count") or 0),
         "device_rgb_object_count": int(report.get("device_rgb_object_count") or 0),
@@ -212,11 +215,11 @@ class PreflightService:
         )
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(req_bytes), timeout=timeout_sec)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, asyncio.CancelledError):
             _kill_process_tree(proc)
             await proc.wait()
             result_path.unlink(missing_ok=True)
-            raise asyncio.TimeoutError("PDF processing timed out.")
+            raise
         if proc.returncode != 0:
             result_path.unlink(missing_ok=True)
             err_tail = (stderr or stdout).decode("utf-8", errors="replace").strip()[-500:]
@@ -239,11 +242,11 @@ class PreflightService:
                         "result_json_path": str(result_path),
                         "gs_exe": gs_exe,
                         "tac_limit": 240.0,
-                        "tac_sample_pages": 20,
+                        "tac_sample_pages": 0,
                         "tac_dpi": 100,
                     },
                     result_path=result_path,
-                    timeout_sec=self.settings.inspect_timeout_sec,
+                    timeout_sec=max(120, self.settings.inspect_timeout_sec),
                 )
                 return data["report"]
             raw = await asyncio.wait_for(
@@ -252,12 +255,21 @@ class PreflightService:
                     pdf_path,
                     gs_exe=gs_exe,
                     tac_limit=240.0,
-                    tac_sample_pages=20,
+                    tac_sample_pages=0,
                     tac_dpi=100,
                 ),
                 timeout=self.settings.inspect_timeout_sec,
             )
         return serialize_report(raw)
+
+    async def preview(self, path, page, preset):
+        async with self._semaphore:
+            with tempfile.TemporaryDirectory(dir=path.parent) as td:
+                result = Path(td) / "preview.json"
+                return await self._run_worker(
+                    {"mode": "preview", "page": page, "preset": preset, "input_pdf": str(path),
+                     "gs_exe": self._resolve_gs_bin(), "result_json_path": str(result)},
+                    result_path=result, timeout_sec=60)
 
     async def process_paid_job(self, job_id: str) -> dict[str, Any] | None:
         """Execute real preflight_engine.fix_pdf() + post-fix inspect_pdf() verification (single-flight locked)."""
@@ -267,6 +279,23 @@ class PreflightService:
         if not claimed:
             return job
 
+        remaining = (dt.datetime.fromisoformat(job["expires_at"]) - dt.datetime.now(dt.timezone.utc)).total_seconds()
+        try:
+            if remaining > 0:
+                result = await asyncio.wait_for(self._convert(job_id, job), timeout=remaining)
+                if result and result["status"] == "failed":
+                    self.db.log_event("fix_failed", job_id=job_id)
+                    self.db.log_event("refund_required", job_id=job_id, meta={"reason": "paid_fix_failed"})
+                return result
+        except asyncio.TimeoutError:
+            pass
+        self.db.log_event("fix_failed", job_id=job_id)
+        self.db.log_event("refund_required", job_id=job_id, meta={"reason": "expired_during_conversion"})
+        self.db.update_job(job_id, status="failed", error_message="Expired during conversion. Contact support for a refund.")
+        self.cleanup_expired_jobs()
+        return self.db.get_job(job_id)
+
+    async def _convert(self, job_id, job):
         preset = PRESETS.get(job["preset"], PRESETS["ingramspark_cover"])
         in_path = self.input_pdf_path(job_id)
         out_path = self.output_pdf_path(job_id)
@@ -305,11 +334,11 @@ class PreflightService:
                             "gs_exe": gs_exe,
                             "max_tac_pct": preset.max_tac_pct,
                             "fix_timeout_sec": eff_fix_timeout,
-                            "tac_sample_pages": 20,
+                            "tac_sample_pages": 0,
                             "tac_dpi": 100,
                         },
                         result_path=result_path,
-                        timeout_sec=eff_fix_timeout + self.settings.inspect_timeout_sec,
+                        timeout_sec=eff_fix_timeout + max(120, self.settings.inspect_timeout_sec),
                     )
                     fix_meta, post_report = data["fix_meta"], data["post_report"]
                 else:
@@ -336,7 +365,7 @@ class PreflightService:
                             out_path,
                             gs_exe=gs_exe,
                             tac_limit=preset.max_tac_pct,
-                            tac_sample_pages=20,
+                            tac_sample_pages=0,
                             tac_dpi=100,
                         ),
                         timeout=self.settings.inspect_timeout_sec,
@@ -420,7 +449,11 @@ class PreflightService:
         for job in expired:
             jdir = self.job_dir(job["id"])
             if jdir.exists():
-                shutil.rmtree(jdir, ignore_errors=True)
+                try:
+                    shutil.rmtree(jdir)
+                except OSError:
+                    logger.warning("Retrying cleanup next cycle for job %s", job["id"])
+                    continue
             self.db.update_job(job["id"], status="expired")
             cleaned += 1
         return cleaned

@@ -261,7 +261,8 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
         assert row["inspect_attempt"] == row["inspections"] == row["payments"] == 1
         assert row["campaign"] == "ink240"
         assert row["eligible"] == row["eligible_checkouts"] == row["eligible_payments"] == 1
-        assert row["fixes"] == row["downloads"] == 1
+        assert row["fixes"] == row["downloads"] == row["deliveries"] == 1
+        assert m["paid_and_sent_jobs"] == 1
         assert m["unique_eligible_ips"] == m["unique_checkout_ips"] == 1
 
         # 8. 24h TTL cleanup wipes files from disk while retaining funnel metrics
@@ -834,7 +835,7 @@ def test_directory_sources_survive_landing_and_upload(tmp_path):
             assert upload_touch(json.dumps({"source": source}))["source"] == source
             tagged = client.get("/", params={"utm_source": source, "utm_campaign": "preflight"})
             assert f'"source": "{source}"' in tagged.text
-        for index in range(1, 6):
+        for index in (1, 2, 3, 4, 5, 6, 25, 125, 99999):
             partner = f"partner{index:02d}"
             page = client.get("/", params={"utm_source": partner, "utm_medium": "partner"})
             assert f'"source": "{partner}"' in page.text
@@ -1038,3 +1039,108 @@ def test_ip_salt_persists_across_restarts_and_ignores_placeholders(tmp_path, mon
 
 
 
+
+
+def test_checkout_lock_and_expiry_accounting(tmp_path):
+    calls = []
+    async def checkout(**kw):
+        calls.append(kw["preset"])
+        return CheckoutSession(checkout_id="ck_ok", checkout_url="https://example.test/1")
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail, checkout_fn=checkout)
+    db = app.state.db
+    with TestClient(app) as client:
+        def new():
+            r = client.post("/api/inspect", files={"file": ("fixture.pdf", _make_valid_pdf_bytes(2), "application/pdf")}).json()
+            return r["job_id"], f"/api/jobs/{r['job_id']}/checkout?token={r['token']}"
+        job, url = new()
+        assert client.post(url, json={"preset":"kdp_bw_interior"}).status_code == 200
+        assert client.post(url, json={"preset":"ingramspark_cover"}).status_code == 409
+        assert client.post(url, json={"preset":"kdp_bw_interior"}).status_code == 200
+        assert calls == ["kdp_bw_interior"] and db.get_job(job)["preset"] == "kdp_bw_interior"
+        late, url2 = new()
+        with db.connect() as conn:
+            conn.execute("UPDATE jobs SET expires_at=? WHERE id=?", ((dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=90)).isoformat(), late))
+        assert client.post(url2, json={"preset":"kdp_bw_interior"}).status_code == 410
+        db.mark_paid_if_unpaid(job,"ord_active")
+        db.claim_paid_for_processing(job)
+        app.state.service.cleanup_expired_jobs(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=25))
+        assert db.get_job(job)["status"] == "processing"
+        assert app.state.service.input_pdf_path(job).exists()
+        ok, record = db.mark_paid_if_unpaid(late,"ord_late")
+        assert not ok and record["paid_at"] and record["status"] == "expired"
+        db.mark_paid_if_unpaid(late,"ord_late")
+        assert db.experiment_metrics()["events"]["refund_required"] == 1
+
+
+def test_inkcap_scan_coverage_and_pdfx_declarations(tmp_path):
+    import preflight_engine as pe
+    pdf = pikepdf.Pdf.new()
+    for i in range(21):
+        page = pdf.add_blank_page(page_size=(144,144))
+        page.obj.TrimBox = pikepdf.Array([9,9,135,135])
+        page.obj.BleedBox = pikepdf.Array([0,0,144,144])
+        page.obj.Contents = pdf.make_stream(b"1 1 1 1 k 12 12 100 100 re f" if i==10 else b"0 0 0 1 k 12 12 100 100 re f")
+    pdf.Root.OutputIntents = pikepdf.Array([pikepdf.Dictionary(S=pikepdf.Name("/GTS_PDFX"), OutputConditionIdentifier="Test")])
+    path=tmp_path/"fixture.pdf"
+    pdf.save(path,force_version="1.7")
+    rep=pe.inspect_pdf(path, tac_sample_pages=20)
+    assert not rep.passed_strict_ingramspark and not rep.pdfx_checks_passed
+    assert len(rep.tac_pages)==20
+    full=pe.inspect_pdf(path)
+    assert len(full.tac_pages)==21 and full.max_tac_pct==400 and full.tac_pages[10]["page"]==11
+    assert any("GTS_PDFX" in e for e in full.errors)
+
+
+def test_sample_separate_from_real_jobs_and_preview_peak_page(tmp_path):
+    def inspect(path, **kwargs):
+        return dict(_fake_inspect_fail(path, **kwargs), page_count=2, tac_pages=[
+            dict(page=1, max_tac_pct=250, flags=["RGB", "ink"]),
+            dict(page=2, max_tac_pct=380, flags=["ink"]),
+        ])
+
+    calls = []
+
+    async def preview(path, page, preset):
+        calls.append((page, preset))
+        return {"page": page, "passed": True}
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=inspect)
+    app.state.service.preview = preview
+    with TestClient(app) as client:
+        demo = client.get("/api/sample").json()
+        assert demo["status"] == "demo" and "job_id" not in demo
+        assert client.get("/api/sample").json() == demo
+        assert not app.state.db.experiment_metrics()["totals"]
+        job = client.post("/api/inspect", files={"file": ("proof.pdf", _make_valid_pdf_bytes(2), "application/pdf")}).json()
+        assert job["pre_inspect"]["tac_pages"][1]["flags"] == ["ink"]
+        proof = client.post(f"/api/jobs/{job['job_id']}/preview", headers={"X-Job-Token": job["token"]},
+                            json={"preset": "kdp_color_interior"})
+        assert proof.json()["page"] == 2
+        assert calls == [(1, "ingramspark_cover"), (2, "kdp_color_interior")]
+        assert app.state.db.get_job(job["job_id"])["status"] == "inspected"
+
+
+def test_anonymous_funnel_and_qa_separation(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail)
+    with TestClient(app) as client:
+        def run(campaign):
+            touch = json.dumps(dict(source="partner25", medium="partner", campaign=campaign, landing="/"))
+            for event in ("sample_viewed", "file_selected"):
+                assert client.post("/api/events", json={"event": event, "touch": touch}).status_code == 204
+            assert client.post("/api/inspect", files={"file": ("bad.pdf", b"not PDF", "application/pdf")},
+                               data={"touch": touch}).is_error
+            job = client.post("/api/inspect", files={"file": ("ok.pdf", _make_valid_pdf_bytes(1), "application/pdf")},
+                              data={"touch": touch}).json()
+            for event in ("report_viewed", "report_viewed", "checkout_clicked"):
+                assert client.post("/api/events", json={"event": event, "job_id": job["job_id"]},
+                                   headers={"X-Job-Token": job["token"]}).status_code == 204
+        run("preflight")
+        run("qa")
+        m = app.state.db.experiment_metrics()
+        assert len(m["by_channel"]) == 1 and m["by_channel"][0]["source"] == "partner25"
+        for key in ("inspections", "sample_viewed", "file_selected", "reports", "checkout_clicks", "inspect_failed"):
+            assert m["totals"][key] == m["qa"][key] == 1
+        assert not m["totals"]["payments"]
+        assert upload_touch('{"source":"partner000"}')["source"] == "other"
+        assert upload_touch('{"source":"partner0012"}')["source"] == "partner12"

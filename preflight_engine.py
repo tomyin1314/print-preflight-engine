@@ -177,6 +177,8 @@ class PreflightReport:
     p999_tac_pct: float = 0.0
     pct_pixels_over_240: float = 0.0
     tac_method: str = ""
+    tac_pages: list[dict] = field(default_factory=list)
+    pdfx_checks_passed: bool = False
     pure_black_text_sample: dict[str, float] | None = None
     rich_black_swatch_sample: dict[str, float] | None = None
     k100_swatch_sample: dict[str, float] | None = None
@@ -341,7 +343,8 @@ def _scan_resources(
 def _measure_tac_and_swatches(
     pdf_path: Path,
     gs_exe: str | None,
-    sample_pages: int = 20,
+    sample_pages: int = 0,
+    measurements: list[dict] | None = None,
     render_dpi: int = 100,
     trim_offset_x_pt: float = 0.0,
     trim_offset_y_pt: float = 0.0,
@@ -358,8 +361,8 @@ def _measure_tac_and_swatches(
 
     Uses Ghostscript `tiff32nc` (raw CMYK output WITHOUT re-running a second color transform on
     existing DeviceCMYK objects when possible) to read exact plate ink percentages.
-    Checks ALL pages when n_pages <= sample_pages, or stratified pages across the whole book
-    (always including page 1, middle pages, and last page) when n_pages > sample_pages.
+    Checks every page by default. A positive sample_pages limits the scan to
+    evenly spaced pages and cannot establish a pass for a longer document.
     """
     max_tac = 0.0
     p999_vals: list[float] = []
@@ -371,7 +374,7 @@ def _measure_tac_and_swatches(
 
     with fitz.open(pdf_path) as doc:
         n_pages = len(doc)
-        if n_pages <= sample_pages:
+        if sample_pages <= 0 or n_pages <= sample_pages:
             pages_to_check = list(range(1, n_pages + 1))
         else:
             raw_pts = np.linspace(1, n_pages, sample_pages)
@@ -403,21 +406,32 @@ def _measure_tac_and_swatches(
                 "-dMaxBitmap=67108864",
                 "-dBufferSpace=67108864",
                 f"-r{render_dpi}",
-                "-dFirstPage=1",
-                f"-dLastPage={len(pages_to_check)}",
-                f"-sOutputFile={out_pattern}",
-                str(gs_src),
             ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-            tifs = sorted(tmp_dir.glob("page_*.tif"))
-            if proc.returncode == 0 and tifs:
-                for idx, tif in enumerate(tifs, start=1):
+
+            def render_pages():
+                # Bound temporary TIFF usage even for a long book.
+                for start in range(0, len(pages_to_check), 8):
+                    end = min(start + 8, len(pages_to_check))
+                    args = cmd + [f"-dFirstPage={start + 1}", f"-dLastPage={end}",
+                                  f"-sOutputFile={out_pattern}", str(gs_src)]
+                    proc = subprocess.run(args, capture_output=True, timeout=120)
+                    batch = sorted(tmp_dir.glob("page_*.tif"))
+                    if proc.returncode or len(batch) != end - start:
+                        raise RuntimeError("Incomplete Ghostscript ink scan")
+                    for tif in batch:
+                        yield tif
+                        tif.unlink()
+
+            if pages_to_check:
+                for idx, tif in enumerate(render_pages(), start=1):
                     with Image.open(tif) as im:
                         arr = np.array(im, dtype=np.float32) / 255.0 * 100.0
                     tac = arr.sum(axis=-1)
+                    if measurements is not None:
+                        measurements.append({"page": pages_to_check[idx-1], "max_tac_pct": round(float(tac.max()), 1)})
                     max_tac = max(max_tac, float(tac.max()))
                     p999_vals.append(float(np.percentile(tac, 99.9)))
-                    over_240_pixels += int((tac > 240.5).sum())
+                    over_240_pixels += int((tac > 240.001).sum())
                     total_pixels += int(tac.size)
 
                     # Sample reference patches on Page 1 (from generate_hell_pdf.py coordinates)
@@ -466,7 +480,7 @@ def _measure_tac_and_swatches(
                     round(max_tac, 1),
                     round(max(p999_vals) if p999_vals else 0.0, 1),
                     round(pct_over, 3),
-                    f"ghostscript-tiff32nc@{render_dpi}dpi ({len(tifs)}/{n_pages} pages)",
+                    f"ghostscript-tiff32nc@{render_dpi}dpi ({len(pages_to_check)}/{n_pages} pages)",
                     black_text_sample,
                     rich_black_sample,
                     k100_sample,
@@ -478,9 +492,11 @@ def _measure_tac_and_swatches(
             pix = doc[pno - 1].get_pixmap(dpi=render_dpi, colorspace=fitz.csCMYK, alpha=False)
             arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 4).astype(np.float32) / 255.0 * 100.0
             tac = arr.sum(axis=-1)
+            if measurements is not None:
+                measurements.append({"page": pno, "max_tac_pct": round(float(tac.max()), 1)})
             max_tac = max(max_tac, float(tac.max()))
             p999_vals.append(float(np.percentile(tac, 99.9)))
-            over_240_pixels += int((tac > 240.5).sum())
+            over_240_pixels += int((tac > 240.001).sum())
             total_pixels += int(tac.size)
     pct_over = (over_240_pixels / total_pixels * 100.0) if total_pixels else 0.0
     return (
@@ -498,7 +514,7 @@ def inspect_pdf(
     pdf_path: Path,
     gs_exe: str | None = None,
     tac_limit: float = 240.0,
-    tac_sample_pages: int = 20,
+    tac_sample_pages: int = 0,
     tac_dpi: int = 100,
 ) -> PreflightReport:
     pdf_path = Path(pdf_path)
@@ -523,12 +539,28 @@ def inspect_pdf(
         has_pdfx_oi = False
         oi_id = None
         ois = pdf.Root.get("/OutputIntents")
-        if isinstance(ois, pikepdf.Array):
-            for oi in ois:
-                if isinstance(oi, pikepdf.Dictionary) and str(oi.get("/S", "")) == "/GTS_PDFX":
-                    has_pdfx_oi = True
-                    oi_id = str(oi.get("/OutputConditionIdentifier", ""))
-                    break
+        checks = []
+        if pdf_version != "1.3":
+            checks.append(f"Expected PDF 1.3 for PDF/X-1a:2001, found PDF {pdf_version}.")
+        if pdfx_version != "PDF/X-1:2001" or pdfx_conf != "PDF/X-1a:2001":
+            checks.append("Missing or inconsistent /GTS_PDFXVersion or /GTS_PDFXConformance.")
+        if trapped not in ("/True", "/False"):
+            checks.append("Missing or invalid /Trapped flag.")
+        intents = [x for x in ois if isinstance(x, pikepdf.Dictionary)
+                   and str(x.get("/S", "")) == "/GTS_PDFX"] if isinstance(ois, pikepdf.Array) else []
+        if len(intents) == 1:
+            oi = intents[0]
+            oi_id = str(oi.get("/OutputConditionIdentifier", "")).strip()
+            profile = oi.get("/DestOutputProfile")
+            try:
+                if isinstance(profile, pikepdf.Stream) and oi_id and profile.get("/N") == 4:
+                    from io import BytesIO
+                    icc = ImageCms.getOpenProfile(BytesIO(profile.read_bytes())).profile
+                    has_pdfx_oi = icc.xcolor_space.strip() == "CMYK"
+            except (OSError, ValueError, ImageCms.PyCMSError, pikepdf.PdfError):
+                has_pdfx_oi = False
+        if not has_pdfx_oi:
+            checks.append("InkCap requires a single /GTS_PDFX output intent with an identifier and readable CMYK profile.")
 
         pages_missing_trim = 0
         pages_missing_bleed = 0
@@ -564,8 +596,11 @@ def inspect_pdf(
             min_bleed_in = round(eff_min_pt / 72.0, 3)
             has_existing_bleed = eff_min_pt >= 8.2  # >= ~0.114" (~0.125" standard bleed)
 
+        page_flags = {}
         for idx, page in enumerate(pdf.pages, start=1):
             pobj = page.obj
+            start_hits = [len(x) for x in (icc_hits, rgb_hits, trans_hits)]
+            page_flags[idx] = [k[1:] for k in ("/TrimBox","/BleedBox") if k not in pobj]
             if "/TrimBox" not in pobj:
                 pages_missing_trim += 1
             if "/BleedBox" not in pobj:
@@ -595,6 +630,9 @@ def inspect_pdf(
             except Exception:
                 pass
 
+            for kind, old, found in zip(("ICC", "RGB", "transparency"), start_hits, (icc_hits, rgb_hits, trans_hits)):
+                if len(found) > old:
+                    page_flags[idx].append(kind)
         page_count = len(pdf.pages)
 
     # Effective DPI & vector word count via PyMuPDF
@@ -633,8 +671,10 @@ def inspect_pdf(
                         )
                     )
 
+    measurements = []
     max_tac, p999_tac, pct_over, tac_method, blk_txt, rich_blk, k100 = _measure_tac_and_swatches(
         pdf_path,
+        measurements=measurements,
         gs_exe=gs_exe,
         sample_pages=tac_sample_pages,
         render_dpi=tac_dpi,
@@ -642,6 +682,14 @@ def inspect_pdf(
         trim_offset_y_pt=trim_offset_y_pt,
     )
 
+    low_pages = {x.page for x in low_dpi}
+    for m in measurements:
+        flags = page_flags[m["page"]]
+        if m["page"] in low_pages:
+            flags.append("DPI")
+        if m["max_tac_pct"] > tac_limit:
+            flags.append("ink")
+        m["flags"] = flags
     has_canva = "canva" in creator.lower() or "canva" in producer.lower()
     unembedded_nonstd = sorted(f for f in unembedded_fonts if _strip_subset_prefix(f) not in BASE14_FONTS)
     errors: list[str] = []
@@ -659,12 +707,13 @@ def inspect_pdf(
         )
     elif unembedded_fonts:
         errors.append(f"Unembedded font(s): {', '.join(sorted(unembedded_fonts))}.")
-    if max_tac > tac_limit + 1.0:
+    if max_tac > tac_limit:
         errors.append(
             f"Max Total Ink Coverage {max_tac:.1f}% exceeds {tac_limit:.0f}% limit ({pct_over:.2f}% pixels over)."
         )
-    if not has_pdfx_oi:
-        errors.append("Missing PDF/X /OutputIntents (/GTS_PDFX) dictionary.")
+    errors.extend(checks)
+    if len(measurements) != page_count:
+        warnings.append(f"Ink sampled on {len(measurements)} of {page_count} pages. Full coverage not verified.")
     if pages_missing_trim > 0:
         errors.append(f"{pages_missing_trim} page(s) missing /TrimBox.")
     if pages_missing_bleed > 0:
@@ -717,12 +766,14 @@ def inspect_pdf(
         p999_tac_pct=p999_tac,
         pct_pixels_over_240=pct_over,
         tac_method=tac_method,
+        tac_pages=measurements,
+        pdfx_checks_passed=not checks,
         pure_black_text_sample=blk_txt,
         rich_black_swatch_sample=rich_blk,
         k100_swatch_sample=k100,
         errors=errors,
         warnings=warnings,
-        passed_strict_ingramspark=(len(errors) == 0),
+        passed_strict_ingramspark=(not errors and len(measurements) == page_count),
     )
 
 
@@ -2757,7 +2808,7 @@ def main() -> None:
 
     p_ins = sub.add_parser("inspect", help="Inspect a PDF for IngramSpark/KDP compliance")
     p_ins.add_argument("input", type=Path)
-    p_ins.add_argument("--tac-pages", type=int, default=20)
+    p_ins.add_argument("--tac-pages", type=int, default=0, help="0 scans every page (default)")
     p_ins.add_argument("--tac-dpi", type=int, default=100)
 
     p_fix = sub.add_parser("fix", help="Fix a PDF into compliant PDF/X-1a:2001 with <=240%% TAC & mirror bleed")

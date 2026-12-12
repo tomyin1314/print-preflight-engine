@@ -52,6 +52,8 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 <div class="tiles" id="cards"></div>
 <section><div class="row"><h2>每日体检与转化</h2><span><i class="a"></i>体检<i class="b"></i>可结算缺陷<i class="c"></i>实付</span></div>
 <div id="bars"></div></section>
+<section><h2>转化与异常</h2><div class="scroll" id="journey"></div>
+<small id="quality"></small></section>
 <section><h2>来源渠道</h2><div class="scroll" id="channels"></div>
 <small>访问按当页来源计次。上传及后续操作沿用标签页首次来源，最长 24 小时。direct 含来源被隐藏的访问，unknown 表示没有记录。</small></section>
 <section><h2>入口页面</h2><div class="scroll" id="landings"></div>
@@ -73,11 +75,11 @@ function table(id,rows,label,name) {
   root.replaceChildren();
   if (!rows.length) {add(root,"p","本期暂无数据"); return;}
   const t = add(root,"table"), head = add(t,"tr");
-  for (const s of [label,"访问","上传尝试","体检","可结算缺陷","结算","实付","修复成功","下载","缺陷结算率"]) add(head,"th",s);
+  for (const s of [label,"访问","示例","选文件","上传尝试","体检","查看报告","可结算缺陷","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率"]) add(head,"th",s);
   for (const r of rows.sort((a,b)=>(b.eligible||0)-(a.eligible||0)||(b.inspections||0)-(a.inspections||0))) {
     const tr = add(t,"tr");
     add(tr,"td",name(r));
-    for (const k of ["page_view","inspect_attempt","inspections","eligible","checkouts","payments","fixes","downloads"]) add(tr,"td",r[k]||0);
+    for (const k of ["page_view","sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
     add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
   }
 }
@@ -93,10 +95,24 @@ function render(m) {
     ["可结算缺陷",v.eligible,"独立 IP "+m.unique_eligible_ips],
     ["发起结算",v.checkouts,"本期缺陷结算 "+(v.eligible_checkouts||0)],
     ["确认实付",v.payments,"本期缺陷实付 "+(v.eligible_payments||0)],
-    ["下载请求",v.downloads,"修复成功 "+(v.fixes||0)]]) {
+    ["下载请求",v.downloads,"本期实付并发送 "+m.paid_and_sent_jobs]]) {
     const tile = add(el("cards"),"div",undefined,"tile");
     add(tile,"p",title);add(tile,"b",n||0);add(tile,"small",note);
   }
+  const journey = el("journey");
+  journey.replaceChildren();
+  const stages = add(journey,"table");
+  for (const row of [
+    ["体验与检查",["查看示例","sample_viewed"],["选择文件","file_selected"],["超限","file_too_large"],["检查失败","inspect_failed"],["查看报告","reports"]],
+    ["预览与结算",["预览尝试","preview_attempts"],["预览成功","previews"],["预览失败","preview_failed"],["点击付款","checkout_clicks"],["结算失败","checkout_failed"]],
+    ["付款后",["修复失败","fix_failed"],["其中复检失败","postcheck_failed"],["重复收款待查","duplicate_payment"],["需复核退款","refund_required"]],
+    ["文件交付",["点击下载","download_clicks"],["请求下载","downloads"],["服务端完整发送","deliveries"]]
+  ]) {
+    const tr = add(stages,"tr");
+    add(tr,"th",row[0]);
+    for (const [title,key] of row.slice(1)) add(tr,"td",title+"  "+(v[key]||0));
+  }
+  el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一可结算任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
   el("bars").replaceChildren();
   const max = Math.max(1,...m.daily.flatMap(d=>[d.inspections||0,d.eligible||0,d.payments||0]));
   for (const d of m.daily) {
@@ -118,7 +134,7 @@ let pending;
 function clearReport() {
   pending?.abort();
   el("report").hidden = true;
-  for (const id of ["title","period","status","cards","bars","channels","landings","progress","criteria"]) el(id).replaceChildren();
+  for (const id of ["title","period","status","cards","bars","channels","landings","progress","criteria","journey","quality"]) el(id).replaceChildren();
 }
 el("clearButton").onclick = () => {
   clearReport();el("controls").reset();el("message").textContent = "已清除查询结果。";

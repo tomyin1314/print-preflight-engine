@@ -156,6 +156,25 @@ class Database:
             conn.execute(f"UPDATE jobs SET {', '.join(cols)} WHERE id = ?", vals)
         return self.get_job(job_id)
 
+    def reserve_checkout(self, job_id: str, preset: str) -> bool:
+        with self.connect() as conn:
+            return conn.execute("""
+                UPDATE jobs SET status='creating_checkout', preset=?, updated_at=?
+                 WHERE id=? AND status IN ('inspected','failed') AND paid_at IS NULL
+                   AND creem_checkout_id IS NULL AND expires_at > ?
+            """, (preset, utcnow_iso(), job_id, utcnow_iso())).rowcount == 1
+
+    def finish_checkout(self, job_id, checkout_id=None, url=None, *, previous=None):
+        with self.connect() as conn:
+            if previous is not None:
+                conn.execute("""UPDATE jobs SET status='inspected',preset=?,updated_at=?
+                                WHERE id=? AND status='creating_checkout' AND paid_at IS NULL""",
+                             (previous, utcnow_iso(), job_id))
+            else:
+                conn.execute("""UPDATE jobs SET creem_checkout_id=?,creem_checkout_url=?,updated_at=?,
+                                status=CASE WHEN status='creating_checkout' THEN 'checkout_pending' ELSE status END
+                                WHERE id=?""", (checkout_id, url, utcnow_iso(), job_id))
+
     def mark_paid_if_unpaid(self, job_id: str, order_id: str | None) -> tuple[bool, dict[str, Any] | None]:
         """Atomically transition inspected/checkout_pending -> paid. Returns (transitioned, job)."""
         now = utcnow_iso()
@@ -169,11 +188,23 @@ class Database:
                        updated_at = ?
                  WHERE id = ?
                    AND paid_at IS NULL
-                   AND status IN ('inspected', 'checkout_pending', 'failed')
+                   AND status IN ('inspected', 'creating_checkout', 'checkout_pending', 'failed')
+                   AND expires_at > ?
                 """,
-                (order_id, now, now, job_id),
+                (order_id, now, now, job_id, now),
             )
             transitioned = cur.rowcount == 1
+            if not transitioned:
+                late = conn.execute("""
+                    UPDATE jobs SET paid_at=?,creem_order_id=?,updated_at=?,
+                        error_message='Payment received after expiry. Contact support for a refund.'
+                    WHERE id=? AND paid_at IS NULL AND (status='expired' OR expires_at<=?)
+                """, (now, order_id, now, job_id, now))
+                if late.rowcount:
+                    for kind in ("payment_completed", "refund_required"):
+                        conn.execute("""INSERT INTO funnel_events(event_type,job_id,client_ip_hash,meta_json,created_at)
+                            SELECT ?,id,client_ip_hash,?,? FROM jobs WHERE id=?""",
+                            (kind, json.dumps({"reason":"late_payment"}), now, job_id))
         return transitioned, self.get_job(job_id)
 
     def claim_paid_for_processing(self, job_id: str) -> tuple[bool, dict[str, Any] | None]:
@@ -205,7 +236,7 @@ class Database:
         ref = (now or dt.datetime.now(dt.timezone.utc)).replace(microsecond=0).isoformat()
         with self.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM jobs WHERE expires_at <= ? AND status != 'expired'",
+                "SELECT * FROM jobs WHERE expires_at <= ? AND status NOT IN ('expired','processing','paid')",
                 (ref,),
             ).fetchall()
         return [self._decode(r) for r in rows]
@@ -237,8 +268,9 @@ class Database:
         """Reset paid jobs left in 'processing' after an unexpected server restart back to 'paid'."""
         now = utcnow_iso()
         with self.connect() as conn:
+            conn.execute("UPDATE jobs SET status='inspected' WHERE status='creating_checkout' AND paid_at IS NULL")
             rows = conn.execute(
-                "SELECT id FROM jobs WHERE status = 'processing' AND paid_at IS NOT NULL"
+                "SELECT id FROM jobs WHERE status IN ('processing','paid') AND paid_at IS NOT NULL"
             ).fetchall()
             ids = [str(r["id"]) for r in rows]
             if ids:
