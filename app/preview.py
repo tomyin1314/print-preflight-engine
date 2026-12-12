@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pymupdf as fitz
 import pikepdf
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageCms, ImageDraw, ImageFont
 
 from app.config import PRESETS, PROFILES_DIR
 import preflight_engine as pe
 
 
-def sample(path: Path, *, interior=False):
+def sample(path: Path, *, interior=False, colour=False):
     with fitz.open() as pdf:
         for n, title in enumerate(["TIDELINES", "COLOUR STUDY"]):
             page = pdf.new_page(width=450 if interior else 432, height=666 if interior else 648)
@@ -26,6 +26,17 @@ def sample(path: Path, *, interior=False):
             for i in range(13):
                 page.draw_circle((216, 302 + 12*i), 148 - 5*i,
                                  color=None, fill=(0.98 - i*.06, .6 + i*.018, .29 + i*.045))
+            if colour and n:
+                # Place a real tagged gradient under a translucent disc on the proof page.
+                strip = Image.linear_gradient("L").resize((1200, 240)).convert("RGB")
+                buf = io.BytesIO()
+                strip.save(buf, format="PNG")
+                image = page.insert_image((72, 318, 360, 375.6), stream=buf.getvalue())
+                profile = pdf.get_new_xref()
+                pdf.update_object(profile, "<< /N 3 /Alternate /DeviceRGB >>")
+                pdf.update_stream(profile, ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+                pdf.xref_set_key(image, "ColorSpace", f"[/ICCBased {profile} 0 R]")
+                page.draw_circle((252, 338), 67, color=None, fill=(1, .34, .18), fill_opacity=.54)
             page.insert_text((32, 50), "INKCAP    /    PRINT STUDIES                         0" + str(n+1),
                              fontsize=11, color=(1, 1, 1))
             page.insert_text((30, 122), title, fontsize=40, fontname="hebo", color=(1, 1, 1))
@@ -78,14 +89,20 @@ def compare(path, number, preset_name, gs, workdir):
                    color_mode=preset.color_mode, bleed_mode=preset.bleed_mode, gs_exe=gs, workers=1)
         post = pe.inspect_pdf(out, gs_exe=gs)
         masks = {}
-        pe._measure_tac_and_swatches(src, gs_exe=gs, ink_masks=masks)
+        pre = pe.inspect_pdf(src, gs_exe=gs, ink_masks=masks)
         mask = masks.get(index + 1)
         spine = ("right" if index else "left") if preset.bleed_mode == "kdp_interior" else None
         with fitz.open(src) as original:
             original_size = [round(x/72, 3) for x in (original[index].rect.width, original[index].rect.height)]
         with fitz.open(out) as fixed:
             size = [round(x/72, 3) for x in (fixed[index].rect.width, fixed[index].rect.height)]
-        return dict(page=number, before=thumbnail(src,index), after=thumbnail(out,index),
+        # The parity spacer has no artwork. Compare only the proof, never the full upload.
+        def findings(report):
+            return dict(icc=report.object_icc_count, rgb=report.device_rgb_object_count,
+                        transparency=report.transparency_issue_count, intent=report.has_pdfx_output_intent)
+
+        return dict(findings_before=findings(pre), findings_after=findings(post),
+                    page=number, before=thumbnail(src,index), after=thumbnail(out,index),
                     original_size=original_size,
                     marked=thumbnail(src, index, mask=mask) if mask is not None else None,
                     spine=spine,

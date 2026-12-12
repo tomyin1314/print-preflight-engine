@@ -520,6 +520,7 @@ def inspect_pdf(
     tac_limit: float = 240.0,
     tac_sample_pages: int = 0,
     tac_dpi: int = 100,
+    ink_masks: dict[int, Image.Image] | None = None,
 ) -> PreflightReport:
     pdf_path = Path(pdf_path)
     icc_hits: list[str] = []
@@ -679,6 +680,7 @@ def inspect_pdf(
     max_tac, p999_tac, pct_over, tac_method, blk_txt, rich_blk, k100 = _measure_tac_and_swatches(
         pdf_path,
         measurements=measurements,
+        ink_masks=ink_masks,
         gs_exe=gs_exe,
         sample_pages=tac_sample_pages,
         render_dpi=tac_dpi,

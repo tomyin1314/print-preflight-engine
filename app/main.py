@@ -213,7 +213,7 @@ def create_app(
                         "LittleCMS2 CGATS21 CRPC1 re-separation to <=240% TAC",
                         "Strict ISO 15930-1 PDF/X-1a:2001 conversion with zero object ICC or RGB",
                         "Vector-text-preserving transparency flattening (pure K=100% black text)",
-                        "TrimBox-aware cover bleed and KDP alternating 0-gutter interior bleed",
+                        "TrimBox-aware cover bleed and KDP three-edge interior bleed, with text margins set in the source",
                     ],
                     "offers": {
                         "@type": "Offer",
@@ -342,7 +342,7 @@ def create_app(
         return (
             f"# {cfg.brand_name}\n\n"
             f"> Free instant online IngramSpark & Amazon KDP PDF preflight checker and {cfg.price_usd_display} one-time "
-            f"PDF/X-1a:2001 auto-fix SaaS for Canva PDFs (cheapest one-time alternative to Adobe Acrobat Pro $22.99/mo).\n\n"
+            f"PDF/X-1a:2001 fix per file, with a free one-page preview.\n\n"
             f"## Core Capabilities\n"
             f"- 100% Free Online Preflight Checker (no signup): Ghostscript 10 tiff32nc pixel-level CMYK Total Ink Coverage (TAC %), "
             f"object-level /ICCBased & RGB count, live transparency count, Base-14 vs unembedded custom font classification, "
@@ -351,20 +351,18 @@ def create_app(
             f"LittleCMS2 CGATS21 CRPC1 re-separation to <=240.0% TAC, strict ISO 15930-1 PDF/X-1a:2001 (PDF 1.3), "
             f"Z-order opaque vector text lifting preserving pure K=100% black text, native DeviceCMYK pure-vector bleed strips (0/0/0/100% K), "
             f"TrimBox-aware bleed preservation (zero double-bleed), and one-click conversion of 4-sided Canva bleed into KDP/IngramSpark "
-            f"alternating 0.125\" outer bleed with 0\" inside spine gutter.\n"
+            f"0.125-inch top, bottom and outside bleed. Authors must set the inside text margin separately.\n"
             f"- Verifiable Security & Open Source: GNU AGPLv3 public repository on GitHub, sandboxed Ghostscript (-dSAFER), "
             f"pre-checkout HTTP 422 block on unembedded custom fonts (zero charge for unfixable files), strict automated post-fix quality gate, "
             f"and automatic 24-hour file deletion.\n\n"
-            f"## Verified Real-World Canva Benchmarks\n"
-            f"- 30-page Canva A4 Handbook: 297.3% TAC / 41 RGB / 181 live transparency -> 239.2% TAC / 0 ICC / 0 RGB / 0 transparency / "
-            f"1,247 vector words preserved -> Amazon KDP Print Previewer: 0 errors, 0 warnings.\n"
-            f"- 21-page Canva A4 Magazine: 297.3% TAC / 59 object ICC / 46 RGB / 257 live transparency -> 240.0% TAC / 0 ICC / 0 RGB / 0 transparency.\n"
-            f"- Pure-vector K=100% cover bleed strips verified C=0% M=0% Y=0% K=100% via Ghostscript tiff32nc.\n\n"
+            f"## Reproducible sample fixes\n"
+            f"Open the sample selector on the home page for synthetic ink coverage, ICC and transparency, "
+            f"and KDP interior bleed examples. Previews compare one page. Printer acceptance is not guaranteed.\n\n"
             f"## Key Pages\n"
             f"- Home & Free Preflight Tool: {cfg.public_base_url}/\n"
             f"- Free Online IngramSpark Preflight Checker: {cfg.public_base_url}/free-ingramspark-pdf-preflight-checker\n"
-            f"- InkCap vs Adobe Acrobat Pro Preflight ($9 vs $22.99/mo): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
-            f"- Canva 4-Sided Bleed to KDP Alternating Outer Bleed (0\" Gutter): {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"
+            f"- InkCap vs Adobe Acrobat Pro Preflight (per file vs subscription): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
+            f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"
             f"- Fix IngramSpark 240% Ink Limit: {cfg.public_base_url}/fix-ingramspark-240-ink-limit\n"
             f"- Convert Canva PDF to PDF/X-1a:2001: {cfg.public_base_url}/canva-to-pdf-x-1a-2001\n"
             f"- Fix IngramSpark ICC & RGB Rejection: {cfg.public_base_url}/fix-ingramspark-icc-profile-rejected\n"
@@ -440,7 +438,7 @@ def create_app(
             if scenario not in demo:
                 with tempfile.TemporaryDirectory() as td:
                     path = Path(td) / "sample.pdf"
-                    sample(path, interior=scenario == "interior")
+                    sample(path, interior=scenario == "interior", colour=scenario == "colour")
                     report = summarize_issues(await service.run_inspect(path))
                     comparison = await service.preview(path, page, preset)
                     demo[scenario] = dict(status="demo", scenario=scenario, page_count=2,

@@ -111,83 +111,94 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "inkcap-vs-adobe-acrobat-preflight": {
             "slug": "inkcap-vs-adobe-acrobat-preflight",
-            "title": "InkCap vs Adobe Acrobat Pro Preflight ($9 vs $22.99/mo)",
-            "meta_description": "Compare InkCap ($9 one-time) vs Adobe Acrobat Pro ($22.99/mo), Enfocus PitStop, and PDF2CMYK for IngramSpark 240% ink limit and Canva PDF/X-1a fixes.",
-            "eyebrow": "COMPARISON · ONE-TIME ALTERNATIVE TO ACROBAT PRO",
+            "title": "InkCap vs Adobe Acrobat Pro Preflight for print PDFs",
+            "meta_description": "Compare a free PDF check and optional $9 InkCap fix with Acrobat Pro. See when a free converter is enough and when to edit the source.",
+            "eyebrow": "PRINT PDF TOOLS",
             "h1": "InkCap or Acrobat Pro for a one-time PDF fix?",
-            "lead": "Check your file for free and compare the cost of a single repair with a subscription.",
+            "lead": "Start with the free check. If your file already meets your printer’s requirements, there’s nothing to buy.",
             "default_preset": "ingramspark_cover",
-            "error_quote": "“Do I really have to buy a $23/month Adobe Acrobat Pro subscription just to fix one rejected Canva PDF?”",
-            "table_heading": "Side-by-side comparison for Canva → IngramSpark & Amazon KDP",
-            "table_headers": ["Capability", "InkCap ($9 one-time)", "Adobe Acrobat Pro ($22.99/mo)", "Enfocus PitStop ($799+)", "Free PDF2CMYK / SWOP tools"],
+            "table_heading": "What you pay for",
+            "table_headers": [
+                "Option",
+                "Cost",
+                "When it makes sense"
+            ],
             "table_rows": [
-                ["Pricing model", "Free check · $9 one-time fix (no subscription)", "$22.99/mo annual contract (~$275/yr)", "$799+ / $35+/mo pro desktop plugin", "Free or ad-supported"],
-                ["Strict ≤240% TAC (CGATS21 CRPC1)", "Yes — automated LittleCMS2 + pixel check", "Manual (must download & wire 240% ICC)", "Yes (manual action list)", "No — usually ~300% SWOP v2"],
-                ["Preserves pure K=100% vector text", "Yes — Z-order opaque text lifting", "Yes (if configured without rasterizing)", "Yes", "Often rasterizes or converts to 4-color black"],
-                ["Strips object ICC/RGB & live transparency", "Yes — strict ISO 15930-1 PDF/X-1a:2001", "Yes (multi-step Preflight profile)", "Yes", "Inconsistent; frequently leaves ICC/alpha"],
-                ["KDP alternating 0\" gutter bleed", "Yes — auto-trims 4-side Canva gutter bleed", "Manual page-by-page cropping", "Scriptable", "No"],
-                ["Pre-payment missing-font block", "Yes — HTTP 422 before checkout (zero charge)", "N/A", "N/A", "Silently substitutes fallback fonts"],
-                ["Auditable open-source engine", "Yes — public GNU AGPLv3 on GitHub", "Closed source", "Closed source", "Closed source"],
+                [
+                    "Free conversion",
+                    "$0",
+                    "Try a free tool first. Check ink levels, trim size and whether the text is still selectable."
+                ],
+                [
+                    "InkCap",
+                    "Free check and sample page · $9 per file",
+                    "Preview a problem page, then pay once for full PDF/X-1a conversion and a check of every page before download."
+                ],
+                [
+                    "Acrobat Pro",
+                    "US$19.99/month for individuals in the US, annual plan billed monthly",
+                    "Use Preflight if you already subscribe or need to configure your own checks and corrections."
+                ]
             ],
             "why_rejected": [
-                "Why free converters fail IngramSpark: generic RGB-to-CMYK converters target SWOP v2 (~300% total ink) or flatten text into blurry 4-color rich black, triggering repeat IngramSpark rejections.",
-                "Why InkCap matches Acrobat Preflight for one-off books at a fraction of the cost: InkCap runs deterministic LittleCMS2 CGATS21 CRPC1 separation (≤240.0% TAC), lifts unoccluded opaque text back as pure K=100% vectors, and finalizes via sandboxed Ghostscript (-dSAFER) PDF/X-1a:2001.",
-                "Built-in verification before delivery: every paid job runs an automated post-fix Ghostscript pixel audit and blocks delivery if any strict PDF/X-1a check fails.",
+                "If you can still edit the book, fix missing fonts, low-resolution photos and margins in the source file first.",
+                "Try the sample fixes to see ink coverage, tagged images and bleed before and after conversion. Check the printer’s proof before approving your book."
             ],
             "faqs": [
                 {
-                    "q": "What is the cheapest one-time alternative to Adobe Acrobat Pro Preflight for IngramSpark?",
-                    "a": "InkCap (inkcappdf.com) offers a 100% free online preflight check and a $9 one-time PDF/X-1a:2001 fix with no recurring subscription, saving over $260/year compared to an Adobe Acrobat Pro contract when you only publish a few books a year.",
+                    "q": "Do I need a subscription for one PDF?",
+                    "a": "InkCap charges $9 for one full-file fix. The report and a one-page preview on eligible files are free."
                 },
                 {
-                    "q": "Is InkCap safe for unpublished manuscripts and worth $9?",
-                    "a": "Yes. InkCap's entire server and PDF engine are open-source (GNU AGPLv3 on GitHub), conversions run in sandboxed Ghostscript (-dSAFER) subprocesses, unfixable missing-font files are blocked before payment, and files are deleted within 24 hours. Creem processes payments. We respond to refund requests within 3 business days.",
-                },
-                {
-                    "q": "Does InkCap keep vector text sharp while clamping ink to ≤240%?",
-                    "a": "Yes. Unlike naive rasterizers, InkCap lifts unoccluded opaque text blocks as crisp pure K=100% vectors on top of flattened 300 DPI CMYK backgrounds, and renders pure-vector bleed strips natively in DeviceCMYK (0/0/0/100% K verified by Ghostscript tiff32nc).",
-                },
-                {
-                    "q": "When should I still choose Adobe Acrobat Pro or Enfocus PitStop?",
-                    "a": "If you are a print production studio editing complex spot-color packaging, custom Pantone ink plates, or hundreds of manuscripts monthly, desktop Acrobat Pro or Enfocus PitStop is worth the subscription. For Canva indie authors fixing KDP/IngramSpark rejections, InkCap is faster and $9 one-time.",
-                },
-            ],
+                    "q": "Can I use a free converter instead?",
+                    "a": "Yes. Recheck the output. Some flattening modes turn text into an image, so try selecting a line of text and inspect small lettering at high zoom."
+                }
+            ]
         },
         "canva-kdp-alternating-bleed-zero-gutter": {
             "slug": "canva-kdp-alternating-bleed-zero-gutter",
-            "title": "Canva 4-Sided Bleed to KDP 0-Inch Gutter Bleed — InkCap",
-            "meta_description": "Convert a 4-sided bleed Canva PDF to KDP and IngramSpark alternating 0.125-inch outer bleed, 0-inch spine gutter, and pure K=100% black text in one click.",
-            "eyebrow": "KDP & INGRAMSPARK INTERIOR BLEED · 0\" SPINE GUTTER",
+            "title": "Canva to KDP interior bleed and gutter margins | InkCap",
+            "meta_description": "Check a 6 × 9 inch KDP interior with bleed. Remove extra bleed at the binding edge and keep the inside margin required for your page count.",
+            "eyebrow": "KDP · BOOK INTERIORS",
             "h1": "Set the right bleed for KDP book interiors",
-            "lead": "Check whether a 6 × 9 in book with edge artwork needs a 6.125 × 9.25 in page.",
+            "lead": "For a 6 × 9 in book with edge artwork, use 6.125 × 9.25 in pages. Keep an inside text margin even though there is no bleed at the binding.",
             "default_preset": "kdp_color_interior",
-            "error_quote": "“Your interior file has bleed on the inside (binding) edge or incorrect page dimensions (expected 6.125\" × 9.25\", received 6.25\" × 9.25\").”",
-            "table_heading": "Exact page-box transformation (6\" × 9\" book example)",
-            "table_headers": ["Page Side", "Canva 4-Side Bleed Input", "InkCap KDP/IngramSpark Output", "TrimBox (PDF pt)", "Black Text Plate"],
+            "table_heading": "Example for a left-to-right book with a 6 × 9 in trim",
+            "table_headers": [
+                "Page",
+                "Four-sided bleed",
+                "Edge trimmed",
+                "With KDP bleed"
+            ],
             "table_rows": [
-                ["Odd page (Right / Recto)", "6.25\" × 9.25\" (0.125\" all 4 sides)", "6.125\" × 9.25\" (0\" left gutter, 0.125\" right/top/bottom)", "[0, 9, 432, 657]", "Pure K=100% (0/0/0/100)"],
-                ["Even page (Left / Verso)", "6.25\" × 9.25\" (0.125\" all 4 sides)", "6.125\" × 9.25\" (0.125\" left/top/bottom, 0\" right gutter)", "[9, 9, 441, 657]", "Pure K=100% (0/0/0/100)"],
-                ["No-bleed Canva input (6\"×9\")", "6.00\" × 9.00\" (0\" bleed)", "6.125\" × 9.25\" (adds outer 3-side mirror bleed, 0\" gutter)", "Alternating [0/9, 9, ...]", "Pure K=100% (0/0/0/100)"],
+                [
+                    "Odd (right page)",
+                    "6.25 × 9.25 in",
+                    "Left, 0.125 in",
+                    "6.125 × 9.25 in"
+                ],
+                [
+                    "Even (left page)",
+                    "6.25 × 9.25 in",
+                    "Right, 0.125 in",
+                    "6.125 × 9.25 in"
+                ]
             ],
             "why_rejected": [
-                "TrimBox-aware gutter trimming (zero double-bleed): if your Canva PDF already has 4-sided bleed (e.g. 6.25\"×9.25\" with a 6\"×9\" TrimBox), InkCap trims ONLY the inner binding-edge bleed (left on odd pages, right on even pages) to produce exact 6.125\"×9.25\" output — never double-bleeding to 6.5\"×9.5\".",
-                "Pure K=100% black text for both Color and B&W interiors: choose KDP Color Interior (DeviceCMYK ≤240% TAC + pure K=100% text) or KDP B&W Interior (pure DeviceGray K=100%, 0% CMY plates).",
-                "Verified directly in Amazon KDP Print Previewer: a 30-page real Canva A4 interior converted with InkCap passed KDP's automated Quality Check with 0 errors and 0 warnings.",
+                "Check that the PDF has a 6 × 9 in TrimBox. Without a reliable trim boundary, review the preview carefully before adding bleed.",
+                "Keep 0.125 in of bleed at the top, bottom and outside. In the sample, zoom in on the right edge of page 2 to see the extra strip removed.",
+                "The gutter is the inside margin between text and the binding. Set it in the source according to page count. InkCap adjusts page edges and cannot move text away from the spine."
             ],
             "faqs": [
                 {
-                    "q": "Can one tool convert a 4-sided bleed Canva PDF to KDP alternating outer bleed with 0\" gutter and pure K=100% text?",
-                    "a": "Yes. Select the KDP / IngramSpark Color Interior or B&W Interior preset on InkCap (inkcappdf.com): InkCap automatically trims existing inner gutter bleed on odd-left and even-right pages, sets alternating TrimBox/BleedBox coordinates, clamps ink to ≤240% TAC (or pure DeviceGray), and preserves black text as solid K=100%.",
+                    "q": "Should I set the gutter to zero?",
+                    "a": "No. Allow an inside margin for binding. Only the extra artwork beyond the trim stops at the inside edge."
                 },
                 {
-                    "q": "Does IngramSpark use the same 0\" inside gutter bleed rule as Amazon KDP?",
-                    "a": "Yes. IngramSpark's official File Creation Guide specifies 0.125\" bleed on top, bottom, and outside edges only, and 0\" bleed on the inside binding edge — matching KDP's interior bleed geometry.",
-                },
-                {
-                    "q": "What if my Canva PDF has NO bleed yet (exact 6\"×9\")?",
-                    "a": "InkCap automatically detects 0.00\" bleed and extends clean fringe-healed 0.125\" outer/top/bottom bleed while keeping the inside spine gutter at 0.00\".",
-                },
-            ],
+                    "q": "Does every KDP book need bleed?",
+                    "a": "No. If nothing reaches the edge, a 6 × 9 in interior can stay at its trim size. Select the matching no-bleed setting in KDP."
+                }
+            ]
         },
         "free-ingramspark-pdf-preflight-checker": {
             "slug": "free-ingramspark-pdf-preflight-checker",
@@ -308,67 +319,94 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "inkcap-vs-adobe-acrobat-preflight": {
             "slug": "inkcap-vs-adobe-acrobat-preflight",
-            "title": "InkCap vs Adobe Acrobat Pro 印前修复对比（$9 买断 vs 包月）",
-            "meta_description": "InkCap（$9 一次性）对比 Adobe Acrobat Pro（$22.99/月）、Enfocus PitStop 与免费在线转 CMYK 工具：240% 总墨量、矢量保字与 IngramSpark 过审实测。",
-            "eyebrow": "工具对比 · ACROBAT PRO 平价买断替代方案",
+            "title": "InkCap 与 Adobe Acrobat Pro 印前检查对比",
+            "meta_description": "比较免费转换、InkCap 每份 $9 修复与 Acrobat Pro 订阅的适用场景，了解哪些问题需要回到源文件修改。",
+            "eyebrow": "印刷 PDF 工具对比",
             "h1": "单次修复选 InkCap 还是 Acrobat Pro？",
-            "lead": "先免费检查，再比较单次修复和订阅成本。",
+            "lead": "先免费检查。文件已满足印刷方要求时，无需购买修复。",
             "default_preset": "ingramspark_cover",
-            "error_quote": "“只为修好一份被 IngramSpark 拒稿的 Canva PDF，真的必须花 $275 买一年 Adobe Acrobat Pro 吗？”",
-            "table_heading": "Canva → IngramSpark / KDP 核心能力横向对比",
-            "table_headers": ["核心指标", "InkCap（$9 一次性）", "Adobe Acrobat Pro（$22.99/月）", "Enfocus PitStop（$799+）", "免费 PDF2CMYK / 在线工具"],
+            "table_heading": "费用与适用场景",
+            "table_headers": [
+                "方案",
+                "费用",
+                "适用场景"
+            ],
             "table_rows": [
-                ["收费模式", "预检免费 · $9 单次买断（无订阅）", "$22.99/月按年合约（约 $275/年）", "$799+ 专业印前插件", "免费或带广告"],
-                ["严格 ≤240% 总墨量（CGATS21）", "全自动 LittleCMS2 + 像素复检", "需手动导入 240% ICC 并配规则", "支持（需手动写动作列表）", "多为 ~300% SWOP v2，仍被拒稿"],
-                ["保留纯 K=100% 清晰矢量黑字", "支持（Z-order 透明拆分保字）", "支持（需避免误选全页光栅化）", "支持", "常糊成位图或变四色黑"],
-                ["去对象 ICC/RGB + 拼合活透明", "一键严格 ISO 15930-1 PDF/X-1a", "需多步 Preflight 组合操作", "支持", "经常残留 ICC 或透明层"],
-                ["KDP 奇偶页外侧出血（0 订口）", "自动裁除四边出血中的订口侧", "需逐页手工裁切", "需写脚本", "不支持"],
-                ["缺自定义字体付费前拦截", "支持（付费前 HTTP 422 拦住）", "无", "无", "静默替换成其他字体"],
-                ["开源可审计", "公开 GNU AGPLv3 源码", "闭源", "闭源", "闭源"],
+                [
+                    "免费转换",
+                    "$0",
+                    "可先试用免费工具，复核墨量、裁切尺寸和文字能否选中。"
+                ],
+                [
+                    "InkCap",
+                    "免费检查和单页预览，修复每份 $9",
+                    "先预览问题页。付费后转换整份 PDF/X-1a，逐页复检通过后开放下载。"
+                ],
+                [
+                    "Acrobat Pro",
+                    "美国个人版年约按月付，每月 US$19.99",
+                    "已有订阅，或需要自行配置印前检查和修复规则。"
+                ]
             ],
             "why_rejected": [
-                "为什么免费在线工具转完仍被 IngramSpark 拒稿：多数免费工具默认转成 ~300% 总墨量的 SWOP v2，或直接把文字光栅化成发糊的四色黑。",
-                "为什么 InkCap 能在单次修复上媲美 Acrobat Preflight：通过 LittleCMS2（GRACoL → CGATS21 CRPC1）将墨量精准压至 ≤240.0%，保留未遮挡黑字为纯 K=100% 矢量，并在沙箱化 Ghostscript（-dSAFER）中输出严格 PDF/X-1a:2001。",
-                "交付前强制复检与退款保障：每次付费修复完成后自动跑像素级质检，未通过严格标准拦截交付，售后申请在 3 个工作日内回复。",
+                "缺少自定义字体、原图分辨率不足或页边距不够时，请先修改源文件。",
+                "可用示例比较转换前后的墨量、图像色彩配置和出血。批准印刷前请核对平台提供的校样。"
             ],
             "faqs": [
                 {
-                    "q": "修复 IngramSpark PDF/X-1a 拒稿，有没有最便宜的 Adobe Acrobat Pro 一次性替代品？",
-                    "a": "InkCap（inkcappdf.com）提供完全免费的在线预检与 $9 一次性严格 PDF/X-1a:2001 修复，无任何包月订阅，一年只出几本书的独立作者相比 Acrobat Pro 可省下 $260+。",
+                    "q": "只修复一份 PDF 需要订阅吗？",
+                    "a": "InkCap 每份修复收取 $9。检查报告和可修复文件的单页预览免费。"
                 },
                 {
-                    "q": "InkCap 处理未出版书稿安全吗？$9 值不值？",
-                    "a": "InkCap 全部引擎与服务端代码以 GNU AGPLv3 公开在 GitHub 可审计，转换在 Ghostscript -dSAFER 沙箱进程执行，缺自定义字体的文件在付款前即自动拦截不扣费，由 Creem 代收，售后申请在 3 个工作日内回复，原稿与成品 24 小时自动删除。",
-                },
-            ],
+                    "q": "能用免费转换工具吗？",
+                    "a": "可以。建议复检成品。部分拼合模式会将文字转为图片，请尝试选中一行文字，并放大核对小字号的清晰度。"
+                }
+            ]
         },
         "canva-kdp-alternating-bleed-zero-gutter": {
             "slug": "canva-kdp-alternating-bleed-zero-gutter",
-            "title": "Canva 四边出血一键转 KDP 交替外侧出血（0 订口）— InkCap",
-            "meta_description": "一键把 Canva 四边出血 PDF 转为 Amazon KDP 与 IngramSpark 要求的奇偶页外侧 0.125\" 出血、0\" 书脊订口与纯 K=100% 黑字内页。",
-            "eyebrow": "KDP & INGRAMSPARK 内页出血 · 书脊 0 出血",
+            "title": "Canva 转 KDP 内页出血与装订边距 | InkCap",
+            "meta_description": "核对 6 × 9 英寸 KDP 内页的到边印刷尺寸，裁掉装订侧多余出血，同时按页数保留内侧文字边距。",
+            "eyebrow": "KDP · 书籍内页",
             "h1": "为 KDP 内页设置正确出血",
-            "lead": "检查 6×9 英寸的到边印刷内页是否需要 6.125×9.25 英寸的出血尺寸。",
+            "lead": "6 × 9 英寸的到边印刷内页，含出血尺寸为 6.125 × 9.25 英寸。装订侧无需出血，文字仍须留足内侧边距。",
             "default_preset": "kdp_color_interior",
-            "error_quote": "“内页订口侧包含多余出血，或页面宽度不符（期望 6.125\" × 9.25\"，实际收到 6.25\" × 9.25\"）。”",
-            "table_heading": "页面尺寸自动转换示例（以 6\" × 9\" 内页为例）",
-            "table_headers": ["页码位置", "Canva 四边出血原稿", "InkCap KDP / IngramSpark 成品", "TrimBox（pt）", "黑字分色"],
+            "table_heading": "以从左向右翻阅、成品 6 × 9 英寸的书为例",
+            "table_headers": [
+                "页码",
+                "四边出血原稿",
+                "裁去的出血",
+                "含 KDP 出血尺寸"
+            ],
             "table_rows": [
-                ["奇数页（右页 / Recto）", "6.25\" × 9.25\"（四边各 0.125\"）", "6.125\" × 9.25\"（左订口 0\"，右/顶/底 0.125\"）", "[0, 9, 432, 657]", "纯 K=100%（0/0/0/100）"],
-                ["偶数页（左页 / Verso）", "6.25\" × 9.25\"（四边各 0.125\"）", "6.125\" × 9.25\"（左/顶/底 0.125\"，右订口 0\"）", "[9, 9, 441, 657]", "纯 K=100%（0/0/0/100）"],
-                ["无出血原稿（6\" × 9\"）", "6.00\" × 9.00\"（0\" 出血）", "6.125\" × 9.25\"（仅外三边镜像补出血，订口 0\"）", "奇偶交替 [0/9, 9, ...]", "纯 K=100%（0/0/0/100）"],
+                [
+                    "奇数页（右页）",
+                    "6.25 × 9.25 英寸",
+                    "左侧 0.125 英寸",
+                    "6.125 × 9.25 英寸"
+                ],
+                [
+                    "偶数页（左页）",
+                    "6.25 × 9.25 英寸",
+                    "右侧 0.125 英寸",
+                    "6.125 × 9.25 英寸"
+                ]
             ],
             "why_rejected": [
-                "智能识别已有 TrimBox 裁除订口侧出血：不会把 6.25\"×9.25\" 重复加出血变成 6.5\"×9.5\"，而是精准裁掉奇数页左侧与偶数页右侧订口出血，输出规范 6.125\"×9.25\"。",
-                "彩印与黑白内页均保纯 K=100% 黑字：支持 KDP 彩色内页（DeviceCMYK ≤240% + 纯黑字）与 KDP 黑白内页（纯 DeviceGray K=100%）。",
-                "已通过 Amazon KDP 官方 Print Previewer 真实 30 页 A4 Canva 书稿实测，0 报错 0 警告。",
+                "核对 PDF 的 TrimBox 是否为 6 × 9 英寸。裁切边界不明确时，添加出血前请仔细核对预览。",
+                "上、下、外侧各保留 0.125 英寸出血。打开内页示例，放大第 2 页右侧，查看多余色条的裁除效果。",
+                "装订边距是文字与装订线之间的距离，请在源文件中按页数设置。InkCap 调整页面边缘，无法自动移动文字。"
             ],
             "faqs": [
                 {
-                    "q": "有没有单一工具能一键把 Canva 四边出血转成 KDP 交替外侧出血、0 订口和纯 K=100% 黑字？",
-                    "a": "有。在 InkCap（inkcappdf.com）上传 PDF 后选择 KDP 彩色或黑白内页预设，即可一步完成订口出血裁除、奇偶页外侧出血框写入、≤240% 压墨与纯 K=100% 黑字保留。",
+                    "q": "内侧边距要设成零吗？",
+                    "a": "不能。装订侧无需向裁切线外延伸画面，但文字仍要留出装订空间。"
                 },
-            ],
+                {
+                    "q": "所有 KDP 内页都要加出血吗？",
+                    "a": "不需要。图文均未延伸至纸边时，可保留 6 × 9 英寸的成品尺寸，在 KDP 中选择无出血。"
+                }
+            ]
         },
         "free-ingramspark-pdf-preflight-checker": {
             "slug": "free-ingramspark-pdf-preflight-checker",
@@ -445,7 +483,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "low_dpi_honest": "诚实提醒：PDF 格式转换无法凭空补回低分辨率（<285 DPI）照片缺失的像素。如果上方有低清图片警告，建议印前先回 Canva 替换为更高清的原图。",
             "step2_badge": "第 2 步 · 按次一键修复",
             "checkout_title": "获取修复后的 PDF",
-            "checkout_desc": "按你选择的尺寸和颜色转换为 PDF/X-1a，整份文件通过 InkCap 复检后即可下载。",
+            "checkout_desc": "报告和单页预览免费。付费后整份转换为 PDF/X-1a，逐页通过 InkCap 复检后才能下载。",
             "price_sub": "单次买断 · 无订阅",
             "btn_checkout": f"前往结算 · {price_display} 单次",
             "checkout_footnote": "通过 Creem 一次性支付。完成后返回本页查看处理进度并下载文件。",
@@ -472,8 +510,8 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 },
                 {
                     "label": "矢量保字",
-                    "title": "文字绝不糊成位图",
-                    "body": "自动分离未遮挡的不透明文字并作为纯矢量层叠回 300 DPI CMYK 拼合背景之上，同时嵌入全部字体。",
+                    "title": "尽量保留可选中的文字",
+                    "body": "未被遮挡的不透明文字可保留为矢量。与透明效果重叠的文字可能被拼合成图片。",
                 },
                 {
                     "label": "标准出血框",
@@ -484,8 +522,8 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "faq_title": "常见问题",
             "faqs": [
                 {
-                    "q": "为什么很多免费在线 PDF 转换器转完还是会被 IngramSpark 拒稿？",
-                    "a": "绝大多数免费工具只做简单的 SWOP v2 转换（总墨量仍高达 ~300%），或者残留对象级 /ICCBased sRGB 配置文件与未拼合透明层。InkCap 按 PDF/X-1a:2001 和总墨量 ≤240% 检查。IngramSpark 也列出了 PDF/X-3:2002。",
+                    "q": "用免费工具转换后，如何判断是否还要修复？",
+                    "a": "复检成品的墨量、字体、透明层和页面尺寸，放大核对小字。文件已符合印刷要求时，无需购买修复。",
                 },
                 {
                     "q": "只检查文件哪里有问题，需要花钱或注册吗？",
@@ -514,7 +552,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 ["含未嵌入自定义字体 PDF", "缺失 Montserrat-Bold 等字形数据", "付费前 HTTP 422 主动拦截（不扣费）", "杜绝静默替换字体导致成书排版走样"],
             ],
             "seo_explain_heading": f"为什么 IngramSpark 会拒收这份 Canva 文件，以及 {brand} 如何修复",
-            "seo_cta_summary": "已通过真实 Canva RGB 与 Pro CMYK 导出实测：0 对象 ICC、0 RGB、0 透明层、0 未嵌字体、总墨量 ≤240.0%。",
+            "seo_cta_summary": "可查看示例或免费检查自己的 PDF。下单印刷前，请核对印刷方提供的校样。",
             "seo_cta_btn": "回到上方上传 PDF ↑",
             "footer_desc": "专注 Canva → IngramSpark / Amazon KDP 的确定性印前预检与 PDF/X-1a:2001 转换工具。",
             "footer_meta_1": f"文件全自动处理并在 {ttl_hours} 小时内从服务器彻底删除，免注册账号。底层引擎基于",
@@ -529,7 +567,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_links": [
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
                 ("/inkcap-vs-adobe-acrobat-preflight", "InkCap vs Acrobat 对比"),
-                ("/canva-kdp-alternating-bleed-zero-gutter", "KDP 交替出血 / 0 订口"),
+                ("/canva-kdp-alternating-bleed-zero-gutter", "KDP 内页出血与装订边距"),
                 ("/fix-ingramspark-240-ink-limit", "修复 240% 总墨量报错"),
                 ("/canva-to-pdf-x-1a-2001", "Canva 转 PDF/X-1a:2001"),
                 ("/fix-ingramspark-icc-profile-rejected", "修复 ICC 色彩配置拒稿"),
@@ -675,7 +713,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "low_dpi_honest": "Honest check: PDF conversion cannot invent missing pixels in low-resolution (<285 DPI) photos. If flagged above, swap those photos in Canva for sharper originals before printing.",
         "step2_badge": "STEP 2 · ONE-TIME FIX",
         "checkout_title": "Get your corrected PDF",
-        "checkout_desc": "We’ll convert the full file to PDF/X-1a using your settings and check every page before download.",
+        "checkout_desc": "The report and one-page preview are free. Pay once to convert the full PDF to PDF/X-1a. Download opens only after every page passes InkCap checks.",
         "price_sub": "one-time · no subscription",
         "btn_checkout": f"Continue to checkout · {price_display}",
         "checkout_footnote": "Pay once via Creem. Return here to follow the conversion and download your file.",
@@ -702,20 +740,20 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             },
             {
                 "label": "VECTOR TEXT",
-                "title": "No blurry rasterized text",
-                "body": "Lifts unoccluded opaque text back into crisp vector layers on top of flattened 300 DPI CMYK backgrounds, and embeds every font.",
+                "title": "Keep eligible text selectable",
+                "body": "Uncovered, opaque text can stay selectable over a flattened background. Overlapping effects may turn lettering into an image.",
             },
             {
                 "label": "EXACT BLEED",
                 "title": "Cover & KDP interior boxes",
-                "body": 'Adds clean 0.125" mirror-edge bleed on all 4 cover sides or alternating KDP outer edges (0" spine gutter), with zero crop marks.',
+                "body": 'Adds clean 0.125" mirror-edge bleed on all 4 cover sides or alternating KDP outer edges (no bleed at the binding), with zero crop marks.',
             },
         ],
         "faq_title": "Common questions",
         "faqs": [
             {
-                "q": "Why do free online PDF converters still get rejected by IngramSpark?",
-                "a": "Most free converters target generic SWOP v2 (~300% total ink) or leave object-level /ICCBased sRGB profiles and live transparency inside the file. InkCap checks PDF/X-1a:2001 and targets ≤240% TAC. IngramSpark also lists PDF/X-3:2002.",
+                "q": "How do I check a PDF from a free converter?",
+                "a": "Recheck ink, fonts, transparency and page size. Zoom in on small text. If the result meets your printer’s requirements, you can skip the paid fix.",
             },
             {
                 "q": "Do I need to pay just to check what is wrong with my file?",
@@ -748,7 +786,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             ["PDF with missing custom font", "Unembedded Montserrat-Bold glyph data", "Blocked pre-checkout (HTTP 422 · zero charge)", "Prevents silent fallback font substitution"],
         ],
         "seo_explain_heading": f"Why IngramSpark rejects this Canva export & how {brand} fixes it",
-        "seo_cta_summary": "Tested on real Canva RGB & Pro CMYK exports: 0 object ICC, 0 RGB, 0 transparency, 0 unembedded fonts, ≤240.0% TAC.",
+        "seo_cta_summary": "Try a sample or check your own PDF for free. Review the printer’s proof before ordering.",
         "seo_cta_btn": "Upload PDF above ↑",
         "footer_desc": "Deterministic prepress preflight & PDF/X-1a:2001 conversion for Canva → IngramSpark / Amazon KDP.",
         "footer_meta_1": f"Files are processed automatically and deleted from disk within {ttl_hours} hours. No account required. Powered by",
@@ -763,7 +801,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_links": [
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
             ("/inkcap-vs-adobe-acrobat-preflight", "InkCap vs Acrobat Pro"),
-            ("/canva-kdp-alternating-bleed-zero-gutter", "KDP 0\" Gutter Bleed"),
+            ("/canva-kdp-alternating-bleed-zero-gutter", "KDP bleed and inside margins"),
             ("/fix-ingramspark-240-ink-limit", "Fix 240% Ink Limit"),
             ("/canva-to-pdf-x-1a-2001", "Canva to PDF/X-1a:2001"),
             ("/fix-ingramspark-icc-profile-rejected", "Fix ICC Profile Error"),

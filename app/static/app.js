@@ -301,6 +301,18 @@
       zh("One page only. Screen colours are approximate.","仅展示所选样页，屏幕颜色仅供参考。")+'</p>';
     const grid = comparison.querySelector(".proof-grid");
     const [before, after] = grid.querySelectorAll("img");
+    function addFindings(image, result) {
+      const counts = document.createElement("p");
+      counts.textContent = [
+        zh("Object ICC ", "对象 ICC ") + result.icc,
+        "RGB " + result.rgb,
+        zh("Live transparency ", "透明项 ") + result.transparency,
+        zh("PDF/X output intent ", "PDF/X 输出意图 ") + (result.intent ? zh("present", "已检出") : zh("absent", "未检出"))
+      ].join(" · ");
+      image.closest("figure").querySelector("figcaption").append(counts);
+    }
+    addFindings(before, data.findings_before);
+    addFindings(after, data.findings_after);
     const range = comparison.querySelector(".proof-range");
     const slider = range.querySelector("input");
     const split = byId("split-proof"), mark = byId("ink-proof"), spine = byId("spine-proof");
@@ -337,21 +349,25 @@
   let viewedSample = "";
   const example = cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
     location.pathname.includes("icc-profile") ? "colour" : "cover";
-  demoButton.addEventListener("click",async () => {
+  demoButton.addEventListener("click", () => showSample(example));
+  document.querySelectorAll("[data-sample]").forEach(button => {
+    button.addEventListener("click", () => showSample(button.dataset.sample));
+  });
+  async function showSample(scenario) {
     hide(errorPanel); hide(uploadPanel); hide(recoveryArea); show(loadingPanel);
     loadingTitle.textContent = zh("Checking the two-page sample…","正在检查两页示例…");
     loadingSub.textContent = zh("No upload or payment required.","无需上传或付款。");
     try {
-      const resp=await fetch("/api/sample?scenario="+example);
+      const resp=await fetch("/api/sample?scenario="+scenario);
       if (!resp.ok) throw new Error();
       renderJob(await resp.json(), null);
-      viewedSample = example;
+      viewedSample = scenario;
       record("sample_viewed");
     } catch (_) {
       show(uploadPanel); show(recoveryArea);
       showError(zh("Sample unavailable. Please try later.", "示例暂时不可用，请稍后重试。"));
     }
-  });
+  }
   previewButton.addEventListener("click", async () => {
     if (currentJob?.status !== "inspected" || previewButton.disabled) return;
     clearPreview();
@@ -663,7 +679,7 @@
     if (newReport) record("report_viewed", job, token);
 
     if (demo) {
-      verdictBadge.textContent = zh("Sample · Before and after","修复前后示例");
+      verdictBadge.textContent = zh("Test artwork · Before and after","自制样稿 · 修复前后");
       verdictBadge.className = "verdict-badge verdict-pass";
       [loadingPanel,checkoutPanel,readyPanel,unfixablePanel,paidFailedPanel].forEach(hide);
       showComparison(job.preview,pre);
@@ -671,8 +687,8 @@
         cover: zh("Cover · Compare ink levels on page 1.","封面示例 · 对比第 1 页修复前后的墨量。"),
         interior: zh("Book interior · Page 2 starts at 6.25 × 9.25 in. The right edge faces the spine. Check that edge and the new width.",
                      "内页示例 · 第 2 页原尺寸为 6.25 × 9.25 英寸。右侧靠书脊，请留意右边缘和修复后的宽度。"),
-        colour: zh("Colour conversion · Page 2 contains RGB artwork. Compare the CMYK preview at the original size.",
-                   "色彩示例 · 第 2 页含 RGB 图案，按原始尺寸预览 CMYK 转换。")
+        colour: zh("Page 2 · Compare the tagged gradient and translucent circle. The PDF/X output intent describes the printing conditions separately from image profiles.",
+                   "第 2 页 · 请对比带 ICC 的渐变图与半透明圆形。PDF/X 输出意图描述整份文件的印刷条件，与图片自带的 ICC 分开检查。")
       };
       if (job.preview.passed) previewStatus.textContent = descriptions[job.scenario];
     } else if (job.status === "expired") {

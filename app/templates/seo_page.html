@@ -49,6 +49,14 @@
       </tbody>
     </table>
   </div>
+  <p class="muted">
+    {% if seo.slug == 'inkcap-vs-adobe-acrobat-preflight' %}
+    <a href="https://www.adobe.com/acrobat/pricing.html?country=US">{{ 'Adobe 美国个人版价格' if lang == 'zh' else 'Adobe US individual plans' }}</a>
+    · {{ '2026 年 12 月 12 日核对。不同地区价格可能不同。' if lang == 'zh' else 'Checked December 12, 2026. Prices vary by region.' }}
+    {% else %}
+    <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6">{{ 'KDP 官方出血与边距指南' if lang == 'zh' else 'KDP guide to trim size, bleed and margins' }}</a>
+    {% endif %}
+  </p>
 </section>
 {% endif %}
 

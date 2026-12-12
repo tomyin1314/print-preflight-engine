@@ -40,7 +40,7 @@ PRESETS: dict[str, PrintPreset] = {
     "kdp_color_interior": PrintPreset(
         id="kdp_color_interior",
         label="KDP / IngramSpark Color Interior",
-        subtitle='Alternating 0.125" outer/top/bottom bleed (0" spine gutter) · PDF/X-1a:2001 · ≤240% TAC',
+        subtitle='Alternating 0.125" outer/top/bottom bleed (no bleed at binding) · PDF/X-1a:2001 · ≤240% TAC',
         bleed_mode="kdp_interior",
         color_mode="cmyk",
         target_icc="CGATS21_CRPC1.icc",

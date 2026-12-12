@@ -17,6 +17,15 @@
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复示例 · 无需上传' if lang == 'zh' else 'See a sample fix · No upload needed' }}</button>
+    <details class="recover-drawer">
+      <summary>{{ '选择其他修复示例' if lang == 'zh' else 'Explore all three sample fixes' }}</summary>
+      <div class="proof-controls">
+        {% for key, en, cn in [('cover', 'Heavy ink', '封面高墨量'), ('colour', 'ICC & transparency', 'ICC 与透明层'), ('interior', 'KDP bleed', 'KDP 内页出血')] %}
+        <button type="button" data-sample="{{ key }}">{{ cn if lang == 'zh' else en }}</button>
+        {% endfor %}
+      </div>
+      {{ '示例使用自制样稿，展示实际转换结果。' if lang == 'zh' else 'These examples use test artwork processed by InkCap.' }}
+    </details>
     <p class="upload-trust">{{ '书稿不会用于 AI 训练。' if lang == 'zh' else 'Your manuscript is never used for AI training.' }}
       <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if lang == 'zh' else 'Privacy' }}</a></p>
     <div id="recent-jobs-bar" class="recent-jobs hidden">
@@ -142,7 +151,7 @@
         </button>
         <p class="checkout-footnote">{{ t.checkout_footnote }}</p>
         <div class="purchase-help">
-          <p>{{ '含一份修复文件和逐页复检。原稿不会被覆盖，文件从上传起 ' if cn else 'One corrected PDF, checked page by page. Your original stays unchanged. Files expire ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else 'h after upload.' }}</p>
+          <p>{{ '无法补回模糊照片的细节、缺失的自定义字体或修正文字边距。文件从上传起 ' if cn else 'Conversion cannot restore photo detail, supply missing custom fonts or adjust text margins. Files expire ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else 'h after upload.' }}</p>
           <p>{{ '转换失败或出现条款涵盖的拒稿问题时，请凭订单号联系支持。我们会在 3 个工作日内回复，按条款提供免费人工修复或全额退款。' if cn else 'If conversion fails or your printer rejects the file for a covered issue, contact us with your order ID. We reply within 3 business days and offer a free manual fix or a full refund under our policy.' }}</p>
           <a href="/terms" target="_blank" rel="noopener">{{ '退款条件' if cn else 'Refund terms' }}</a>
           {% if support_email %} · <a href="mailto:{{ support_email }}">{{ '联系支持' if cn else 'Contact support' }}</a>{% endif %}

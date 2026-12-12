@@ -176,6 +176,13 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
         assert client.get("/robots.txt").status_code == 200
         llms = client.get("/llms.txt")
         assert llms.status_code == 200 and "PDF/X-1a:2001" in llms.text and "inkcap-vs-adobe-acrobat-preflight" in llms.text
+        assert "$22.99" not in llms.text and "0-gutter" not in llms.text
+        for lang, margin in (("en", "inside margin"), ("zh", "内侧边距")):
+            compare = client.get(f"/inkcap-vs-adobe-acrobat-preflight?lang={lang}").text
+            assert "US$19.99" in compare and "$22.99" not in compare and "country=US" in compare
+            assert all(f'data-sample="{key}"' in compare for key in ("cover", "colour", "interior"))
+            bleed = client.get(f"/canva-kdp-alternating-bleed-zero-gutter?lang={lang}").text
+            assert margin in bleed and "6.125 × 9.25" in bleed and "kdp.amazon.com" in bleed
         sm = client.get("/sitemap.xml").text
         for path in seo_paths[1:]:
             assert path in sm
@@ -1249,6 +1256,23 @@ def test_platform_guidance_and_no_sale_for_clean_or_dpi_only(tmp_path):
             r = client.post(f"/api/jobs/{j['job_id']}/checkout", headers={"X-Job-Token": j["token"]},
                             json={"preset": "no_bleed_cmyk", "confirmed": True, "optional_conversion": True})
             assert r.status_code == 422
+
+
+def test_colour_sample_has_tagged_artwork_and_live_transparency(tmp_path):
+    from app.preview import sample
+    import preflight_engine as pe
+
+    path = tmp_path / "colour.pdf"
+    sample(path, colour=True)
+    report = pe.inspect_pdf(path)
+    assert not report.has_pdfx_output_intent
+    assert report.object_icc_count > 0 and report.transparency_issue_count > 0
+    assert {"ICC", "RGB", "transparency"} <= set(report.tac_pages[1]["flags"])
+    with pikepdf.open(path) as pdf:
+        image = next(iter(pdf.pages[1].Resources.XObject.items()))[1]
+        cs = image.ColorSpace
+        assert cs[0] == pikepdf.Name.ICCBased and cs[1].N == 3
+        assert cs[1].read_bytes()[36:40] == b"acsp"
 
 
 def test_sample_scenarios_and_checkout_attribution(tmp_path):
