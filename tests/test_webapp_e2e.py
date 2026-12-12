@@ -9,12 +9,14 @@ import sys
 from pathlib import Path
 
 import pikepdf
+import pytest
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app.analytics import upload_touch  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.creem import CheckoutSession  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -130,7 +132,10 @@ def _make_settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(**defaults)
 
 
-def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
+@pytest.mark.parametrize("source,medium", [
+    ("reddit", "social"), ("booklife", "referral"), ("partner01", "partner"),
+])
+def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, source, medium):
     settings = _make_settings(tmp_path)
     fixed_calls = []
 
@@ -181,7 +186,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
             "/api/inspect",
             files={"file": ("My Canva Cover.pdf", pdf_bytes, "application/pdf")},
             data={"preset": "ingramspark_cover", "touch": json.dumps({
-                "source": "reddit", "medium": "social", "campaign": "ink240",
+                "source": source, "medium": medium, "campaign": "ink240",
                 "landing": "/fix-ingramspark-240-ink-limit"})},
         )
         assert resp.status_code == 200
@@ -251,7 +256,9 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path):
         assert m["events"]["fix_completed"] == 1
         assert m["events"]["download_completed"] == 1
         assert m["inspections_with_defects"] == 1
-        row = next(row for row in m["by_channel"] if row["source"] == "reddit")
+        row = next(row for row in m["by_channel"] if row["source"] == source)
+        assert row["medium"] == medium
+        assert row["inspect_attempt"] == row["inspections"] == row["payments"] == 1
         assert row["campaign"] == "ink240"
         assert row["eligible"] == row["eligible_checkouts"] == row["eligible_payments"] == 1
         assert row["fixes"] == row["downloads"] == 1
@@ -800,6 +807,49 @@ def test_probe5_unembedded_custom_font_blocked_before_checkout(tmp_path):
         metrics = app.state.db.experiment_metrics()
         assert metrics["totals"]["blocked"] == 1
         assert metrics["unique_eligible_ips"] == 0
+
+
+def test_directory_sources_survive_landing_and_upload(tmp_path):
+    expected = {
+        "selfpublishingstack.com": "selfpublishingstack",
+        "unikist.com": "unikist",
+        "insearchof.design": "insearchof",
+        "toools.design": "toools",
+        "dezignhunt.com": "dezignhunt",
+        "askpdf.top": "askpdf",
+        "booklife.com": "booklife",
+        "author.directory": "authordirectory",
+        "selfpublishingdirectory.com": "selfpublishingdirectory",
+        "publishingdirectory.org": "publishingdirectory",
+        "publishingmap.com": "publishingmap",
+        "worktoolmap.com": "worktoolmap",
+        "directory.colormyagenda.com": "boundleaf",
+        "designsweets.co": "designsweets",
+    }
+    app = create_app(settings=_make_settings(tmp_path))
+    with TestClient(app) as client:
+        for domain, source in expected.items():
+            page = client.get("/", headers={"referer": f"https://www.{domain}/private-path"})
+            assert f'"source": "{source}"' in page.text and "private-path" not in page.text
+            assert upload_touch(json.dumps({"source": source}))["source"] == source
+            tagged = client.get("/", params={"utm_source": source, "utm_campaign": "preflight"})
+            assert f'"source": "{source}"' in tagged.text
+        for index in range(1, 6):
+            partner = f"partner{index:02d}"
+            page = client.get("/", params={"utm_source": partner, "utm_medium": "partner"})
+            assert f'"source": "{partner}"' in page.text
+            assert upload_touch(json.dumps({"source": partner}))["source"] == partner
+        override = client.get("/?utm_source=askpdf", headers={"referer": "https://booklife.com/"})
+        assert '"source": "askpdf"' in override.text
+        for host in ("notbooklife.com", "booklife.com.example.org"):
+            assert '"source": "other"' in client.get("/", headers={"referer": f"https://{host}"}).text
+        assert '"source": "direct"' in client.get("/").text
+        assert upload_touch('{"source":"private-path"}')["source"] == "other"
+        rows = app.state.db.experiment_metrics()["by_channel"]
+        for source in expected.values():
+            views = sum(r["page_view"] for r in rows
+                        if r["source"] == source and r["medium"] == "referral")
+            assert views == (3 if source == "askpdf" else 2)
 
 
 def test_dashboard_window_and_channel_boundaries(tmp_path):

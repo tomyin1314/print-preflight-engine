@@ -9,14 +9,34 @@ from urllib.parse import urlsplit
 from app.i18n import SEO_COPY
 
 SHANGHAI = dt.timezone(dt.timedelta(hours=8))
-SOURCES = {"reddit", "google", "bing", "youtube", "github", "newsletter", "designer",
-           "devto", "facebook", "linkedin", "x", "indiehackers", "direct", "other"}
 MEDIA = {"organic", "referral", "social", "email", "partner", "cpc", "direct", "other"}
 CAMPAIGNS = {"icc", "ink240", "bleed", "pdfx", "launch", "preflight", "fonts", "canva", "other"}
 LANDINGS = {"/", *("/" + slug for slug in SEO_COPY["en"])}
-REFERRERS = {"google.com": "google", "bing.com": "bing", "reddit.com": "reddit",
-             "youtube.com": "youtube", "github.com": "github", "dev.to": "devto",
-             "facebook.com": "facebook", "linkedin.com": "linkedin", "t.co": "x"}
+REFERRERS = {
+    "google.com": "google", "bing.com": "bing", "reddit.com": "reddit",
+    "youtube.com": "youtube", "github.com": "github", "dev.to": "devto",
+    "facebook.com": "facebook", "linkedin.com": "linkedin", "t.co": "x",
+    "selfpublishingstack.com": "selfpublishingstack",
+    "unikist.com": "unikist",
+    "insearchof.design": "insearchof",
+    "toools.design": "toools",
+    "dezignhunt.com": "dezignhunt",
+    "askpdf.top": "askpdf",
+    "booklife.com": "booklife",
+    "author.directory": "authordirectory",
+    "selfpublishingdirectory.com": "selfpublishingdirectory",
+    "publishingdirectory.org": "publishingdirectory",
+    "publishingmap.com": "publishingmap",
+    "worktoolmap.com": "worktoolmap",
+    "directory.colormyagenda.com": "boundleaf",
+    "designsweets.co": "designsweets",
+}
+# Use the same short labels for referrers, tagged links and upload attribution.
+# Keep partner identities out of the public repository and event data.
+SOURCES = {
+    *REFERRERS.values(), "newsletter", "designer", "indiehackers", "direct", "other",
+    "partner01", "partner02", "partner03", "partner04", "partner05",
+}
 
 
 def label(value, allowed, fallback="unknown"):
