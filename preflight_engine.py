@@ -1373,6 +1373,7 @@ def _split_unoccluded_vector_text(
     page_h: float,
     mb_x0: float = 0.0,
     mb_y0: float = 0.0,
+    probe: fitz.Page | None = None,
 ) -> tuple[bytes, bytes, int]:
     """Split a transparent page's content stream into (background_bytes, vector_text_overlay_bytes, lifted_count).
 
@@ -1690,47 +1691,74 @@ def _split_unoccluded_vector_text(
         else:
             i += 1
 
-    # Select only unoccluded candidates (no subsequent paint event intersects their bbox)
+    # Resolve back to front. A later block left in the raster must also occlude
+    # earlier text. Replay accepted blocks in their original order below.
     lifted_ranges: list[tuple[int, int]] = []
-    overlay_instr: list[tuple[list[Any], pikepdf.Operator]] = []
-    for cand in candidates:
+    overlays: list[bytes] = []
+    probe_stream = None
+    for cand in reversed(candidates):
         ceid = cand["eid"]
         cbox = cand["bbox"]
-        occluded = any(
-            _rects_intersect(cbox, pbox, pad=1.0)
-            for peid, pbox in paint_events
-            if peid > ceid
-        )
+        later = [box for peid, box in paint_events if peid > ceid]
+        occluded = any(_rects_intersect(cbox, box, pad=1.0) for box in later)
+        if occluded and probe is None:
+            paint_events.append((ceid, cbox))
+            continue
+        overlay_instr = []
+        snap = cand["snap"]
+        overlay_instr.append(([], pikepdf.Operator("q")))
+        crect = snap.get("clip_rect")
+        if crect is not None:
+            cx0, cy0, cx1, cy1 = crect
+            overlay_instr.append(([round(cx0, 4), round(cy0, 4), round(max(0.0, cx1 - cx0), 4), round(max(0.0, cy1 - cy0), 4)], pikepdf.Operator("re")))
+            overlay_instr.append(([], pikepdf.Operator("W")))
+            overlay_instr.append(([], pikepdf.Operator("n")))
+        if snap["ctm"] != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0):
+            overlay_instr.append(([round(v, 6) for v in snap["ctm"]], pikepdf.Operator("cm")))
+        for key in (
+            "cs_fill_cmd",
+            "cs_stroke_cmd",
+            "fill_cmd",
+            "stroke_cmd",
+            "lw_cmd",
+            "tc_cmd",
+            "tw_cmd",
+            "tz_cmd",
+            "tl_cmd",
+            "tr_cmd",
+            "ts_cmd",
+            "font_cmd",
+        ):
+            if snap[key] is not None:
+                overlay_instr.append(snap[key])
+        overlay_instr.extend(cand["block"])
+        overlay_instr.append(([], pikepdf.Operator("Q")))
+        block = pikepdf.unparse_content_stream(overlay_instr)
+        blockers = [cbox]
+        if occluded:
+            # A CID may occupy several bytes. For estimated collisions, measure
+            # the actual painted glyphs on a disposable copy with the same fonts.
+            if probe_stream is None:
+                probe_stream = probe.parent.get_new_xref()
+                probe.parent.update_object(probe_stream, "<<>>")
+                probe.parent.update_stream(probe_stream, b" ")
+                probe.set_contents(probe_stream)
+            probe.parent.update_stream(probe_stream, block)
+            marks = probe.get_bboxlog()
+            if marks and all(kind == "fill-text" for kind, _ in marks):
+                inv = ~probe.transformation_matrix
+                boxes = [fitz.Rect(rect) * inv for _, rect in marks]
+                if not any(r.is_infinite for r in boxes):
+                    # Space-only runs leave no ink and cannot cover another block.
+                    blockers = [r for r in boxes if not r.is_empty]
+                    occluded = not blockers or any(
+                        _rects_intersect(r, b, pad=0) for r in blockers for b in later
+                    )
         if not occluded:
             lifted_ranges.append((cand["start"], cand["end"]))
-            snap = cand["snap"]
-            overlay_instr.append(([], pikepdf.Operator("q")))
-            crect = snap.get("clip_rect")
-            if crect is not None:
-                cx0, cy0, cx1, cy1 = crect
-                overlay_instr.append(([round(cx0, 4), round(cy0, 4), round(max(0.0, cx1 - cx0), 4), round(max(0.0, cy1 - cy0), 4)], pikepdf.Operator("re")))
-                overlay_instr.append(([], pikepdf.Operator("W")))
-                overlay_instr.append(([], pikepdf.Operator("n")))
-            if snap["ctm"] != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0):
-                overlay_instr.append(([round(v, 6) for v in snap["ctm"]], pikepdf.Operator("cm")))
-            for key in (
-                "cs_fill_cmd",
-                "cs_stroke_cmd",
-                "fill_cmd",
-                "stroke_cmd",
-                "lw_cmd",
-                "tc_cmd",
-                "tw_cmd",
-                "tz_cmd",
-                "tl_cmd",
-                "tr_cmd",
-                "ts_cmd",
-                "font_cmd",
-            ):
-                if snap[key] is not None:
-                    overlay_instr.append(snap[key])
-            overlay_instr.extend(cand["block"])
-            overlay_instr.append(([], pikepdf.Operator("Q")))
+            overlays.append(block)
+        if occluded:
+            paint_events.extend((ceid, b) for b in blockers)
 
     if not lifted_ranges:
         return (pikepdf.unparse_content_stream(instructions), b"", 0)
@@ -1752,7 +1780,7 @@ def _split_unoccluded_vector_text(
 
     return (
         pikepdf.unparse_content_stream(bg_instr),
-        pikepdf.unparse_content_stream(overlay_instr),
+        b"\n".join(reversed(overlays)),
         len(lifted_ranges),
     )
 
@@ -2114,6 +2142,8 @@ def _encode_raster_xobject(
     """
     h, w = arr_u8.shape[:2]
     if compression == "dct":
+        # Huffman optimization preserves JPEG coefficients but buffers the image.
+        optimize = w * h <= 12_000_000
         if is_cmyk:
             work = arr_u8
             data = b""
@@ -2122,7 +2152,7 @@ def _encode_raster_xobject(
                 bio = io.BytesIO()
                 # Pillow writes Adobe APP14 CMYK JPEGs; /Decode [1 0 1 0 1 0 1 0] yields identical non-inverted
                 # values in both Ghostscript tiff32nc and PyMuPDF.
-                Image.fromarray(work, mode="CMYK").save(bio, format="JPEG", quality=jpeg_quality, subsampling=0)
+                Image.fromarray(work, mode="CMYK").save(bio, format="JPEG", quality=jpeg_quality, subsampling=0, optimize=optimize)
                 data = bio.getvalue()
                 if max_tac_u8 is None:
                     passed_tac = True
@@ -2195,7 +2225,7 @@ def _encode_raster_xobject(
             return stream
         else:
             bio = io.BytesIO()
-            Image.fromarray(arr_u8, mode="L").save(bio, format="JPEG", quality=jpeg_quality)
+            Image.fromarray(arr_u8, mode="L").save(bio, format="JPEG", quality=jpeg_quality, optimize=optimize)
             data = bio.getvalue()
             stream = pikepdf.Stream(pdf, data)
             stream["/Type"] = pikepdf.Name("/XObject")
@@ -2217,6 +2247,31 @@ def _encode_raster_xobject(
         stream["/BitsPerComponent"] = 8
         stream["/Filter"] = pikepdf.Name("/FlateDecode")
         return stream
+
+
+def _compress_output_profile(pdf: pikepdf.Pdf) -> None:
+    """Keep the exact CMYK profile. Only change its PDF stream encoding."""
+    profile = pdf.Root.OutputIntents[0].DestOutputProfile
+    raw = profile.read_bytes()
+    # ICC lookup tables contain 16-bit samples. PNG Sub predicts each byte
+    # from its counterpart in the previous sample. Leave noisy rows unchanged.
+    rows = 10
+    if len(raw) % (2 * rows):
+        return
+    samples = np.frombuffer(raw, dtype=np.uint8).reshape(rows, -1)
+    encoded = bytearray()
+    for row in samples:
+        delta = row.copy()
+        delta[2:] -= row[:-2]
+        sub = len(zlib.compress(delta, 1)) < len(zlib.compress(row, 1))
+        encoded.append(int(sub))
+        encoded.extend(delta if sub else row)
+    data = zlib.compress(encoded, 9)
+    if len(data) + 100 < len(profile.read_raw_bytes()):
+        profile.write(data, filter=pikepdf.Name.FlateDecode, decode_parms=pikepdf.Dictionary(
+            Predictor=15, Colors=2, BitsPerComponent=8, Columns=samples.shape[1] // 2))
+        if profile.read_bytes() != raw:
+            raise ValueError("Output profile did not round-trip")
 
 
 def _write_pdfx_def(
@@ -2351,7 +2406,7 @@ def fix_pdf(
         existing_bleed_preserved_pages = 0
         gs_substitutions: list[tuple[str, str]] = []
 
-        with pikepdf.open(norm_pdf) as npdf:
+        with pikepdf.open(norm_pdf) as npdf, fitz.open(norm_pdf) as probes:
             n_pages = len(npdf.pages)
             for pidx, page in enumerate(npdf.pages):
                 eff_box = page.obj.get("/CropBox") or page.obj.get("/MediaBox")
@@ -2377,12 +2432,20 @@ def fix_pdf(
                 binfo["mb_x0"] = mb_x0
                 binfo["mb_y0"] = mb_y0
                 binfo["rot"] = rot
+                if bleed_mode == "none" and not crop_marks and not rot:
+                    # Ghostscript normalizes the visible page to (0, 0). Save the
+                    # original coordinate system, including any inset bleed box.
+                    binfo["keep_boxes"] = {
+                        key: list(map(float, page.obj[key]))
+                        for key in ("/MediaBox", "/CropBox", "/TrimBox", "/BleedBox")
+                        if key in page.obj
+                    }
                 box_list.append(binfo)
                 if _page_needs_hybrid_flatten(page.obj):
                     trans_indices.append(pidx)
                     if rot == 0:
                         bg_bytes, ov_bytes, lifted_n = _split_unoccluded_vector_text(
-                            page, raw_w, raw_h, mb_x0=mb_x0, mb_y0=mb_y0
+                            page, raw_w, raw_h, mb_x0=mb_x0, mb_y0=mb_y0, probe=probes[pidx]
                         )
                     else:
                         bg_bytes, ov_bytes, lifted_n = b"", b"", 0
@@ -2746,9 +2809,18 @@ def fix_pdf(
                 for stale_pg in ("/Annots", "/CropBox", "/Rotate"):
                     if stale_pg in page.obj:
                         del page.obj[stale_pg]
-                page.obj["/MediaBox"] = pikepdf.Array(b["MediaBox"])
-                page.obj["/BleedBox"] = pikepdf.Array(b["BleedBox"])
-                page.obj["/TrimBox"] = pikepdf.Array(b["TrimBox"])
+                keep = b.get("keep_boxes", {})
+                x, y = (b["mb_x0"], b["mb_y0"]) if keep else (0, 0)
+                if x or y:
+                    page.contents_add(f"q 1 0 0 1 {x:.6f} {y:.6f} cm\n".encode(), prepend=True)
+                    page.contents_add(b"\nQ")
+                for key in ("MediaBox", "BleedBox", "TrimBox"):
+                    original = keep.get("/" + key)
+                    page.obj["/" + key] = pikepdf.Array(original or [
+                        v + shift for v, shift in zip(b[key], (x, y, x, y))
+                    ])
+                if "/CropBox" in keep:
+                    page.obj["/CropBox"] = pikepdf.Array(keep["/CropBox"])
 
             if "/Metadata" in pdf.Root:
                 try:
@@ -2759,6 +2831,7 @@ def fix_pdf(
                 except Exception:
                     pass
 
+            _compress_output_profile(pdf)
             pdf.save(output_pdf, force_version="1.3", compress_streams=True)
         post_sec = time.perf_counter() - t4
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import fitz
@@ -232,6 +233,46 @@ def test_pure_vector_page_and_occluded_text_soundness(tmp_path: Path, gs_bin: st
         txt = doc[0].get_text()
         assert "CLEAR_VECTOR_TEXT" in txt
         assert "HIDDEN_BEHIND_VEIL" not in txt  # Properly kept in flattened alpha-composited layer!
+
+
+def test_keep_size_offset_boxes_and_text_ink_bounds(tmp_path: Path, gs_bin: str) -> None:
+    """A nearby tint must not force a short word into the background."""
+    src, out = tmp_path / "offset.pdf", tmp_path / "result.pdf"
+    media = [-12, 7.62, 420, 655.62]
+    trim = [0, 20, 408, 640]
+    bleed = [-6, 12, 414, 648]
+    with fitz.open() as doc:
+        p = doc.new_page(width=432, height=648)
+        p.insert_font(fontname="Study", fontbuffer=fitz.Font("helv").buffer)
+        p.insert_text((48, 100), "SMALL", fontsize=14, fontname="Study", color=(0, 0, 0, 1))
+        p.insert_text((48, 200), "BEHIND", fontsize=14, fontname="Study")
+        p.draw_rect((114, 70, 170, 130), fill=(1, 0, 0), color=None, fill_opacity=.55)
+        p.draw_rect((30, 155, 170, 220), fill=(0, 0, 1), color=None, fill_opacity=.45)
+        with pikepdf.open(io.BytesIO(doc.tobytes())) as pdf:
+            page = pdf.pages[0]
+            page.obj.MediaBox = pikepdf.Array(media)
+            page.obj.TrimBox = pikepdf.Array(trim)
+            page.obj.BleedBox = pikepdf.Array(bleed)
+            pdf.save(src)
+
+    fix_pdf(src, out, ICC_CRPC1, ICC_GRACOL, gs_exe=gs_bin, bleed_mode="none")
+    with pikepdf.open(out) as pdf:
+        p = pdf.pages[0]
+        for key, expected in (("/MediaBox", media), ("/TrimBox", trim), ("/BleedBox", bleed)):
+            assert np.allclose(list(map(float, p.obj[key])), expected, atol=.001)
+        profile = pdf.Root.OutputIntents[0].DestOutputProfile
+        assert profile.read_bytes() == ICC_CRPC1.read_bytes()
+        assert len(profile.read_raw_bytes()) < 2634738
+    with fitz.open(src) as original, fitz.open(out) as fixed:
+        assert "SMALL" in fixed[0].get_text() and "BEHIND" not in fixed[0].get_text()
+        # Subsetting can change font ascenders. Compare glyph origins, not line boxes.
+        assert np.allclose(original[0].get_texttrace()[0]["chars"][0][2],
+                           fixed[0].get_texttrace()[0]["chars"][0][2], atol=.01)
+        for box in ((35, 72, 190, 146), (35, 170, 190, 226)):
+            def pixels(page):
+                return np.frombuffer(page.get_pixmap(clip=fitz.Rect(box), colorspace=fitz.csGRAY).samples, np.uint8)
+            assert np.corrcoef(pixels(original[0]), pixels(fixed[0]))[0, 1] > .90
+    assert inspect_pdf(out, gs_exe=gs_bin).passed_strict_ingramspark
 
 
 def test_50_page_color_book_under_30s(tmp_path: Path, gs_bin: str) -> None:
