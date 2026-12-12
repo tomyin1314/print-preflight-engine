@@ -18,7 +18,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException,
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, Field, StrictBool
 
 from app.config import PRESETS, PROFILES_DIR, Settings, load_settings
 from app.creem import (
@@ -36,6 +36,7 @@ from app.service import (
     PreflightService,
     fixed_download_name,
     hash_ip,
+    matches_layout_size,
     sanitize_filename,
     summarize_issues,
     validate_pdf_file,
@@ -52,17 +53,27 @@ if not logger.handlers:
     logger.propagate = False
 
 
+class LayoutRequest(BaseModel):
+    width: float = Field(ge=4, le=8.5)
+    height: float = Field(ge=6, le=11.69)
+    bleed: StrictBool
+    page: int | None = Field(default=None, ge=1, strict=True)
+
+
 class CheckoutRequest(BaseModel):
     preset: str
     platform: Literal["kdp", "ingram", "other"] = "other"
     confirmed: bool = False
     acknowledged_low_dpi: StrictBool = False
     optional_conversion: bool = False
+    layout_id: str | None = None
+    acknowledged_layout: StrictBool = False
 
 
 class Interaction(BaseModel):
     event: Literal["view_engaged", "sample_viewed", "file_selected", "file_too_large", "report_viewed",
-                   "checkout_clicked", "download_clicked"]
+                   "checkout_clicked", "download_clicked", "notice_analyzed", "checkout_offered",
+                   "revision_clear", "revision_remaining", "revision_inconclusive", "revision_new"]
     job_id: str | None = None
     touch: str = ""
 
@@ -95,6 +106,25 @@ def _require_job_token(job: dict[str, Any] | None, token: str | None) -> dict[st
     return job
 
 
+def _checked_layout(job, body, *, checkout=False):
+    review = job["inspect_json"].get("layout_review")
+    if body.layout_id != (review or {}).get("id"):
+        raise HTTPException(409, "Layout changed. Reopen the report and check your settings.")
+    mode = PRESETS[body.preset].bleed_mode
+    if not review and body.platform == "kdp" and mode == "kdp_interior":
+        raise HTTPException(422, "Check the KDP trim size and bleed before changing dimensions.")
+    if review:
+        if review["blocked"]:
+            raise HTTPException(422, "Resolve the page size or geometry mismatch before conversion.")
+        if mode != ("kdp_interior" if review["adjust"] else "none"):
+            raise HTTPException(422, "The conversion does not match the checked dimensions.")
+        if checkout and review["adjust"] and review.get("previewed") != body.preset:
+            raise HTTPException(422, "Preview the size adjustment before checkout.")
+        if checkout and not body.acknowledged_layout:
+            raise HTTPException(422, "Review the layout separately. Conversion only fixes technical issues.")
+    return review
+
+
 def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
     if dt.datetime.fromisoformat(job["expires_at"]) <= dt.datetime.now(dt.timezone.utc):
         job = dict(job, status="expired")
@@ -114,6 +144,7 @@ def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
         "order_id": job.get("creem_order_id"),
         "error_message": job["error_message"],
         "pre_inspect": pre_summary,
+        "layout_review": (job.get("inspect_json") or {}).get("layout_review"),
         "post_inspect": post_summary,
         "source_low_dpi_warnings": list(fix_meta.get("source_low_dpi_warnings") or [])[:10],
         "download_url": (
@@ -413,10 +444,14 @@ def create_app(
         ip = _req_ip_hash(request)
         if db.count_recent_events(body.event, ip, 3600) >= max(60, cfg.rate_limit_per_hour * 5):
             raise HTTPException(429, "Event limit reached.")
-        if body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large"}:
+        if body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large", "notice_analyzed"}:
             db.log_event(body.event, client_ip_hash=ip, meta={"touch": upload_touch(body.touch)})
         else:
             job = _require_job_token(db.get_job(body.job_id or ""), x_job_token)
+            if body.event.startswith("revision_") and not (
+                job["inspect_json"].get("revision_of") and job["inspect_json"].get("layout_review")
+            ):
+                raise HTTPException(422, "No revision check for this report.")
             db.log_event(body.event, job_id=job["id"], client_ip_hash=ip)
         return Response(status_code=204)
 
@@ -440,6 +475,42 @@ def create_app(
                                           preset=preset, pre_inspect=report, preview=comparison)
         return demo[scenario]
 
+    @app.post("/api/jobs/{job_id}/layout")
+    async def layout(job_id: str, body: LayoutRequest, x_job_token: str | None = Header(default=None)):
+        job = _require_job_token(db.get_job(job_id), x_job_token)
+        if (job["status"] != "inspected" or job.get("paid_at")
+                or dt.datetime.fromisoformat(job["expires_at"]) <= dt.datetime.now(dt.timezone.utc)):
+            raise HTTPException(409, "Layout check unavailable for this job.")
+        if body.page and body.page > job["page_count"]:
+            raise HTTPException(422, "Page outside this PDF.")
+        event = "layout_page" if body.page else "layout_check"
+        limit = max(2 * cfg.max_pages, cfg.rate_limit_per_hour) if body.page else cfg.rate_limit_per_hour
+        if db.count_recent_events(event, job["client_ip_hash"], 3600) >= limit:
+            raise HTTPException(429, "Layout limit reached. Please try later.")
+        db.log_event(event, job_id=job_id, client_ip_hash=job["client_ip_hash"])
+        try:
+            result = await service.layout(service.input_pdf_path(job_id), body.model_dump())
+        except (OSError, RuntimeError, asyncio.TimeoutError) as exc:
+            raise HTTPException(503, "Could not check this layout.") from exc
+        if body.page is None:
+            pages = result["pages"]
+            # Only adjust if every page needs and can reach the same requested format.
+            adjust = bool(pages) and all(row.get("can_fit") for row in pages)
+            review = {
+                "adjust": adjust, "id": uuid.uuid4().hex, "spec": body.model_dump(exclude={"page"}),
+                "expected": result["expected"],
+                "flagged": sum(bool(row["issues"]) for row in pages),
+                "blocked": len(pages) != job["page_count"] or not adjust and any(
+                    issue["kind"] in {"size", "geometry"} for row in pages for issue in row["issues"]),
+            }
+            previous = job["inspect_json"].get("layout_review", {})
+            if not db.save_layout_review(job_id, review, previous.get("id")):
+                raise HTTPException(409, "File or layout changed. Recheck before ordering.")
+            result["review"] = review
+            db.log_event("layout_completed", job_id=job_id, client_ip_hash=job["client_ip_hash"],
+                         meta={"flagged": review["flagged"], "blocked": review["blocked"]})
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
     @app.post("/api/jobs/{job_id}/preview")
     async def preview(job_id: str, body: CheckoutRequest, x_job_token: str | None = Header(default=None)):
         job = _require_job_token(db.get_job(job_id), x_job_token)
@@ -449,6 +520,7 @@ def create_app(
         report = job["inspect_json"]
         if body.preset not in PRESETS or report.get("unembedded_nonstandard_fonts"):
             raise HTTPException(422, "Preview not available for this file or preset.")
+        review = _checked_layout(job, body)
         rows = report.get("tac_pages") or [{"page":1, "max_tac_pct":0}]
         page = max(rows, key=lambda row: (row["max_tac_pct"] > 240,
                                         row["max_tac_pct"] if row["max_tac_pct"] > 240 else 0,
@@ -461,6 +533,14 @@ def create_app(
         except (OSError, RuntimeError, asyncio.TimeoutError) as exc:
             db.log_event("preview_failed", job_id=job_id)
             raise HTTPException(503, "Could not render this preview.") from exc
+        if review and not matches_layout_size(result.get("size"), review["expected"]):
+            blocked = dict(review, blocked=True, id=uuid.uuid4().hex)
+            db.save_layout_review(job_id, blocked, review["id"])
+            raise HTTPException(422, "Preview size differs from the checked target. Recheck the layout.")
+        if review and review["adjust"]:
+            verified = dict(review, previewed=body.preset if result.get("passed") else None)
+            if not db.save_layout_review(job_id, verified, review["id"]):
+                raise HTTPException(409, "Layout changed. Please preview the current settings.")
         db.log_event("preview_completed", job_id=job_id, meta={"page":page, "preset":body.preset})
         return JSONResponse(result, headers={"Cache-Control":"no-store"})
 
@@ -471,8 +551,21 @@ def create_app(
         preset: str = Form("ingramspark_cover"),
         touch: str = Form(""),
         after_sample: Literal["cover", "interior", "colour"] | None = Form(None),
+        after_notice: bool = Form(False),
+        revision_of: str | None = Form(None),
+        x_job_token: str | None = Header(default=None),
     ):
         request.state.acquisition = upload_touch(touch)
+        original = {}
+        if revision_of:
+            parent = _require_job_token(db.get_job(revision_of), x_job_token)
+            original = parent["inspect_json"]
+            if (parent["status"] != "inspected" or not original.get("layout_review") or
+                    dt.datetime.fromisoformat(parent["expires_at"]) <= dt.datetime.now(dt.timezone.utc)):
+                raise HTTPException(409, "Previous layout unavailable. Upload as a new PDF.")
+            # Preserve the manuscript's campaign, including QA, but use the current render.
+            if original.get("origin"):
+                request.state.acquisition.update(original["origin"])
         if preset not in PRESETS:
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {preset}")
 
@@ -547,6 +640,9 @@ def create_app(
         # Avoid applying four-sided cover bleed to an entire book by default.
         if page_count > 1 and preset == "ingramspark_cover":
             preset = "no_bleed_cmyk"
+        series = original.get("series", revision_of or job_id)
+        report_dict = dict(report_dict, series=series, revision_of=revision_of,
+                           origin={k: v for k, v in acquisition.items() if k != "view"})
         safe_name = sanitize_filename(file.filename)
         job = db.create_job(
             job_id=job_id,
@@ -567,8 +663,12 @@ def create_app(
             meta={
                 "passed_strict": summary["passed_strict"],
                 "can_auto_fix": summary["can_auto_fix"],
+                "repair_scope": summary["repair_scope"],
                 "touch": acquisition,
                 "after_sample": after_sample,
+                "series": series,
+                "revision": bool(revision_of),
+                "after_notice": after_notice and not revision_of,
                 "max_tac_pct": summary["max_tac_pct"],
                 "defect_count": summary["defect_count"],
                 "page_count": page_count,
@@ -662,9 +762,10 @@ def create_app(
             raise HTTPException(422, "Please confirm the output settings before checkout.")
         if advice == "optional" and not body.optional_conversion:
             raise HTTPException(422, "Conversion is optional. Choose it explicitly to continue.")
-        if findings["critical_dpi"] and not body.acknowledged_low_dpi:
+        if advice == "partial" and not body.acknowledged_low_dpi:
             raise HTTPException(422, "Please acknowledge that conversion cannot restore image detail.")
-        if not db.reserve_checkout(job_id, body.preset):
+        _checked_layout(job, body, checkout=True)
+        if not db.reserve_checkout(job_id, body.preset, body.layout_id):
             raise HTTPException(409, "Checkout already in progress. Refresh the job status.")
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
         try:

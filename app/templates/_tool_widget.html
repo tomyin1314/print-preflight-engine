@@ -4,16 +4,58 @@
   <div class="crop-mark bl" aria-hidden="true"></div>
   <div class="crop-mark br" aria-hidden="true"></div>
 
+  {% set cn = lang == 'zh' %}
+  <div class="check-choices">
+  <details id="notice-panel">
+    <summary>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
+      <span>{{ '免费分析退稿通知' if cn else 'Check my rejection message' }}</span>
+      <small>{{ '粘贴英文通知，无需上传文件' if cn else 'Paste the message. No PDF needed.' }}</small>
+      <small>{{ '通知正文只在当前页面分析' if cn else 'Your message stays in this tab.' }}</small>
+    </summary>
+    <p id="notice-help">{{ '请输入英文并去掉个人信息。内容仅在本页分析，无需上传 PDF。' if cn else 'Use English and remove personal details. Your text stays on this page. No PDF needed.' }}</p>
+    <label for="notice-mode">{{ '输入内容' if cn else 'What do you have?' }}</label>
+    <select id="notice-mode">
+      <option value="notice">{{ '平台拒稿原文' if cn else 'A rejection message' }}</option>
+      <option value="description">{{ '我自己描述的问题' if cn else 'My own description' }}</option>
+    </select>
+    <label for="notice-platform">{{ '出版平台' if cn else 'Publishing platform' }}</label>
+    <select id="notice-platform">
+      <option value="auto">{{ '自动识别' if cn else 'Detect automatically' }}</option>
+      <option value="kdp">Amazon KDP</option>
+      <option value="ingram">IngramSpark</option>
+    </select>
+    <label for="notice-file">{{ '原文未指明文件时' if cn else 'If the file is unspecified' }}</label>
+    <select id="notice-file">
+      <option value="unknown">{{ '暂不确定' if cn else 'Not sure yet' }}</option>
+      <option value="cover">{{ '封面' if cn else 'Cover' }}</option>
+      <option value="interior">{{ '内页' if cn else 'Interior' }}</option>
+    </select>
+    <label for="notice-input">{{ '英文通知或问题描述' if cn else 'Message or description' }}</label>
+    <textarea id="notice-input" aria-describedby="notice-help" rows="5" spellcheck="false" autocomplete="off" placeholder="Interior: Your file contains insufficient bleed…"></textarea>
+    <div class="notice-actions">
+      <button type="button" class="btn-primary" id="notice-analyze">{{ '分析通知' if cn else 'Check message' }}</button>
+      <button type="button" class="btn-ghost" id="notice-example">{{ '查看示例' if cn else 'See example' }}</button>
+      <button type="button" class="btn-ghost" id="notice-clear">{{ '清空' if cn else 'Clear' }}</button>
+    </div>
+    <div id="notice-result" class="notice-results hidden" aria-live="polite"></div>
+    <button type="button" class="btn-ghost hidden" id="notice-upload">{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}</button>
+  </details>
+  <script src="/static/rejection.js"></script>
+  <script src="/static/layout.js"></script>
+
   <!-- Step 1: Upload -->
-  <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-label="{{ t.step1_badge }}">
+  <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-label="{{ '检查我的 PDF' if cn else 'Check my PDF' }}">
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
-    <div class="dropzone-badge">{{ t.step1_badge }}</div>
-    <p class="dropzone-title">{{ t.drop_title_pre }}<span class="link-like">{{ t.drop_title_link }}</span></p>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5"/></svg>
+    <p class="dropzone-title">{{ '检查我的 PDF' if cn else 'Check my PDF' }}</p>
+    <small>{{ '拖入文件或点击选择，无需注册' if cn else 'Drop a file or choose one. No account needed.' }}</small>
     <p class="dropzone-sub">
       {{ t.drop_sub_2 }}
     </p>
   </div>
 
+  </div>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复示例 · 无需上传' if lang == 'zh' else 'See a sample fix · No upload needed' }}</button>
@@ -69,7 +111,12 @@
       <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
     </div>
 
-    {% set cn = lang == 'zh' %}
+    <nav id="report-nav" class="hidden" aria-label="{{ '报告导航' if cn else 'Report navigation' }}">
+      <button type="button" id="report-next"></button>
+      <select id="report-jump" aria-label="{{ '跳转到报告内容' if cn else 'Jump to report section' }}">
+        <option value="">{{ '报告目录' if cn else 'Jump to…' }}</option>
+      </select>
+    </nav>
     <div id="guidance" class="guidance">
       <label for="platform">{{ '出版平台' if cn else 'Publishing platform' }}</label>
       <select id="platform">
@@ -78,9 +125,63 @@
         <option value="ingram">IngramSpark</option>
       </select>
       <p id="decision" aria-live="polite"></p>
+      <div id="notice-review" class="notice-results hidden"></div>
       <ul id="plain-issues"></ul>
       <p id="source-warning" class="hidden"></p>
     </div>
+
+    <details id="layout-panel" class="hidden">
+      <summary>{{ '免费检查内页出血与安全边距 · KDP 平装书' if cn else 'Check interior bleed & margins for free · KDP paperback' }}</summary>
+      <p>{{ '适用于从左到右排版的单页内文 PDF。请核对在 KDP 选择的成品尺寸（不含出血），不要使用封面或跨页文件。' if cn else 'For left-to-right interiors, one page per sheet. Confirm the finished trim size selected in KDP, excluding bleed. No covers or spreads.' }}</p>
+      <p class="muted">{{ '已符合目标尺寸时将保留原尺寸。需调整出血尺寸时请先预览。' if cn else 'Matching pages keep their size. Preview any bleed adjustment before ordering.' }}</p>
+      <form id="layout-form">
+        <label>{{ '成品宽（英寸）' if cn else 'Trim width (in)' }}
+          <input id="layout-width" required type="number" step="any" min="4" max="8.5" value="6">
+        </label>
+        <label>{{ '成品高（英寸）' if cn else 'Trim height (in)' }}
+          <input id="layout-height" required type="number" step="any" min="6" max="11.69" value="9">
+        </label>
+        <label>{{ 'KDP 出血设置' if cn else 'KDP bleed setting' }}
+          <select id="layout-bleed" required>
+            <option value="">{{ '请选择' if cn else 'Choose…' }}</option>
+            <option value="yes">{{ '有出血' if cn else 'Bleed' }}</option>
+            <option value="no">{{ '无出血' if cn else 'No bleed' }}</option>
+          </select>
+        </label>
+        <button class="btn-ghost" id="layout-run" type="submit">{{ '检查全部页面' if cn else 'Check all pages' }}</button>
+      </form>
+      <p id="layout-status" role="status"></p>
+      <div id="layout-results" class="hidden">
+        <p id="layout-count"></p>
+        <div id="layout-comparison" role="status"></div>
+        <div class="layout-nav">
+          <button type="button" class="btn-ghost" id="layout-prev" aria-label="{{ '上一页' if cn else 'Previous page' }}">‹</button>
+          <select id="layout-page" aria-label="{{ 'PDF 页码' if cn else 'PDF page' }}"></select>
+          <button type="button" class="btn-ghost" id="layout-next" aria-label="{{ '下一页' if cn else 'Next page' }}">›</button>
+          <label><input type="checkbox" id="layout-filter"> {{ '只看待核对页' if cn else 'Flagged only' }}</label>
+        </div>
+        <div class="layout-proof">
+          <div>
+            <div id="layout-canvas">
+              <img id="layout-image" alt="{{ '上传的 PDF 页面' if cn else 'Uploaded PDF page' }}">
+              <svg id="layout-lines" aria-hidden="true" preserveAspectRatio="none"></svg>
+            </div>
+            <p id="layout-render" role="status"></p>
+            <button type="button" class="btn-ghost hidden" id="layout-retry">{{ '重新载入该页' if cn else 'Retry page' }}</button>
+          </div>
+          <div>
+            <strong id="layout-size"></strong>
+            <p id="layout-guide"></p>
+            <ul id="layout-issues" aria-live="polite"></ul>
+            <p class="muted">{{ '蓝色虚线为裁切线，绿色实线为文字安全线，红框标出各边最明显的风险。请在源文件中修改，付费转换不会移动文字或补绘画面。' if cn else 'Dashed blue marks trim, solid green marks safe text, and red highlights the strongest risks per edge. Edit the source. Paid conversion cannot move text or extend artwork.' }}</p>
+          </div>
+        </div>
+        <p class="muted">{{ '这是辅助检查。请在 KDP 预览器复核重要图形、浅色背景、图中文字和转曲文字。页码、开本可用性及平台过审需另行确认。' if cn else 'An estimate only. Review important artwork, pale backgrounds, rasterized and outlined text in KDP Previewer. Verify page order and available trim sizes separately. Acceptance is not guaranteed.' }}</p>
+        <button type="button" class="btn-ghost" id="layout-revise">{{ '上传修改稿并对比' if cn else 'Upload revision & compare' }}</button>
+        <input type="file" id="layout-file" accept=".pdf,application/pdf" hidden>
+        <p class="muted">{{ '新稿单独检测，沿用本次开本和出血设置。对比只保留在当前页面。' if cn else 'The revision gets its own report with the same trim and bleed settings. Comparison lasts only on this page.' }}</p>
+      </div>
+    </details>
 
     <!-- Step 2b: Unfixable Before Payment (Missing Custom Font Data) -->
     <div id="unfixable-panel" class="issue-block hidden" role="alert">
@@ -102,6 +203,7 @@
       <div>
         <label>{{ '文件类型' if cn else 'File type' }}
           <select id="print-part">
+            <option value="" disabled hidden>{{ '请选择文件类型' if cn else 'Choose file type' }}</option>
             <option value="interior">{{ '书籍内页' if cn else 'Book interior' }}</option>
             <option value="cover">{{ '完整封面展开图' if cn else 'Full cover spread' }}</option>
           </select>
@@ -120,9 +222,17 @@
       </div>
       <p class="muted" id="preset-hint"></p>
     </fieldset>
+    <p id="layout-decision" role="status" class="hidden"></p>
+    <label class="choice-line hidden" id="layout-line">
+      <input id="confirm-layout" type="checkbox" autocomplete="off">
+      <span id="layout-summary"></span>
+    </label>
     <label class="choice-line hidden" id="optional-line"><input id="opt-conversion" type="checkbox">
       {{ '我仍想购买可选的 PDF/X-1a 转换' if cn else 'I want the optional PDF/X-1a conversion' }}
       · {{ price_display }} {{ '每份' if cn else 'per file' }}
+    </label>
+    <label class="choice-line hidden" id="dpi-line"><input id="confirm-dpi" type="checkbox" autocomplete="off">
+      <span><span id="dpi-summary"></span> · {{ price_display }} {{ '每份' if cn else 'per file' }}</span>
     </label>
     <!-- Step 3: One-Time Fix Checkout -->
     <div id="checkout-panel" class="checkout-box">
@@ -139,9 +249,6 @@
         </div>
       </div>
 
-      <label class="choice-line hidden" id="dpi-line"><input id="confirm-dpi" type="checkbox" autocomplete="off">
-        <span id="dpi-summary"></span>
-      </label>
       <label class="choice-line" id="confirm-line"><input id="confirm-output" type="checkbox">
         <span id="confirm-summary"></span>
       </label>

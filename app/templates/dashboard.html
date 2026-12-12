@@ -43,6 +43,7 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 .stat span:before{display:inline-block;border-radius:50%;width:9px;height:9px;background:var(--dot);margin-right:8px;content:""}
 .detail{font-size:13px;margin-top:10px}
 #funnel td,#funnel th{padding:6px 7px}
+.stat b{white-space:nowrap}
 #funnel td:first-child{background:linear-gradient(to right,#ddf6ef var(--share),transparent var(--share))}
 @media(max-width:800px){.split{display:block}}
 @media(max-width:900px){.tiles{grid-template-columns:repeat(3,1fr)}nav,form{gap:8px}input{width:145px}}
@@ -66,16 +67,25 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 <section><h2>从有效浏览到文件交付</h2><div class="scroll" id="funnel"></div>
 <small>按本期发起的页面去重，各步须满足上一步。体检后只串联同一任务，预览可跳过。跨期任务、未上报选文件或无法关联页面的订单仍计入下方业务统计。</small></section>
 </div>
-<section><div class="row"><h2>每日体检与转化</h2><span><i class="a"></i>体检<i class="b"></i>可结算缺陷<i class="c"></i>实付</span></div>
+<div class="split">
+<section><h2>退稿分析与回源修改</h2><div id="diagnosis"></div>
+<small>通知按展示原文分析结果的页面去重，示例和自行描述不计。分析后上传要求同页保留该结果并成功检查原稿。稿件以本期首次上传的原稿为准，只有从「上传修改稿并对比」进入才会关联。重新独立上传将另算一份。建议核对包括技术检查提示回源或版面存在需核对的页面。</small></section>
+<section><h2>修改稿复核与付费交付</h2><div id="revision-flow"></div>
+<small>同一原稿多次修改，每个阶段只计一份。付款与交付须来自同一份已复核的修改稿。可购买入口按浏览器展示统计，可能漏报。完整发送不代表客户已保存文件或平台过审。</small></section>
+</div>
+<section><h2>改稿后还有哪些风险</h2>
+<p class="detail" id="revision-quality"></p>
+<small>按修改稿文件首次对比计数，按页码、问题类型及方向匹配。原风险全部未检出时仍可能新增其他风险。页数或设置变化、需人工比对、没有原风险等情况不进入原风险消失率分母。仅统计本期开始并完成的关联流程。历史数据不补算，验收流量单列。</small></section>
+<section><div class="row"><h2>每日体检与转化</h2><span><i class="a"></i>体检<i class="b"></i>技术可修任务<i class="c"></i>实付</span></div>
 <div id="bars"></div></section>
 <section><h2>转化与异常</h2><div class="scroll" id="journey"></div>
 <small id="quality"></small></section>
 <section><h2>来源渠道</h2><div class="scroll" id="channels"></div>
 <small>访问按当页来源计次。上传及后续操作沿用标签页首次来源，最长 24 小时。direct 含来源被隐藏的访问，unknown 表示没有记录。</small></section>
 <section><h2>入口页面</h2><div class="scroll" id="landings"></div>
-<small>访问为该页浏览次数。体检按首次入口页归类。缺陷结算率只计算本期可结算缺陷中，本期发起结算的任务占比。</small></section>
+<small>访问为该页浏览次数。体检按首次入口页归类。缺陷结算率只计算本期技术可修任务中，本期发起结算的任务占比。渠道和入口明细按文件任务计数。同一原稿的多份修改稿分开统计。</small></section>
 <section><h2>实验判定</h2><p id="progress"></p><p id="criteria"></p></section>
-<footer>独立数按加盐后的 IP 去重，仅估算来源数量。同一任务同一阶段只计一次。实付按已确认付款任务统计，下载指发起下载请求。跨期订单计入发生日，实验转化仅计算本期体检的任务。可结算表示未被缺失自定义字体拦截，不保证修复成功。</footer>
+<footer>独立数按加盐后的 IP 去重，仅估算来源数量。同一任务同一阶段只计一次。实付按已确认付款任务统计，下载指发起下载请求。跨期订单计入发生日，实验转化仅计算本期体检的任务。技术可修按至少一个支持平台有明确技术修复项且未发现需回源问题统计。部分修复、可选转换、历史资格不明均单列。该项不代表印刷审核通过。</footer>
 </div></main>
 <script>
 const el = id => document.getElementById(id);
@@ -91,12 +101,13 @@ function table(id,rows,label,name) {
   root.replaceChildren();
   if (!rows.length) {add(root,"p","本期暂无数据"); return;}
   const t = add(root,"table"), head = add(t,"tr");
-  for (const s of [label,"访问","有效浏览","疑似自动","示例","选文件","上传尝试","体检","查看报告","可结算缺陷","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率"]) add(head,"th",s);
+  for (const s of [label,"访问","有效浏览","疑似自动","示例","选文件","上传尝试","体检","查看报告","技术可修任务","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率","原稿","逐页检查","修改稿","复核","复核后实付"]) add(head,"th",s);
   for (const r of rows.sort((a,b)=>(b.eligible||0)-(a.eligible||0)||(b.inspections||0)-(a.inspections||0))) {
     const tr = add(t,"tr");
     add(tr,"td",name(r));
     for (const k of ["page_view","effective","suspected","sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
     add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
+    for (const k of ["original_uploads","layout_checks","revision_uploads","revision_layout_checks","revision_payments"]) add(tr,"td",r[k]||0);
   }
 }
 function render(m) {
@@ -108,7 +119,7 @@ function render(m) {
   for (const [title,n,note] of [
     ["有效浏览",m.traffic.effective,"非 QA 浏览 "+(v.page_view||0)],
     ["完成体检",v.inspections,"独立 IP "+m.unique_inspect_ips],
-    ["可结算缺陷",v.eligible,"独立 IP "+m.unique_eligible_ips],
+    ["技术可修任务",v.eligible,"独立 IP "+m.unique_eligible_ips],
     ["发起结算",v.checkouts,"本期缺陷结算 "+(v.eligible_checkouts||0)],
     ["确认实付",v.payments,"本期缺陷实付 "+(v.eligible_payments||0)],
     ["下载请求",v.downloads,"本期实付并发送 "+m.paid_and_sent_jobs]]) {
@@ -118,6 +129,37 @@ function render(m) {
   const traffic = el("traffic"), q = m.traffic, total = v.page_view || 0;
   traffic.replaceChildren();
   const share = (n,d) => d ? (100*n/d).toFixed(1)+"%" : "—";
+  const book = m.manuscripts;
+  function metricLines(id, rows) {
+    const node = el(id);
+    node.replaceChildren();
+    for (const [label,count,denominator] of rows) {
+      const line = add(node,"div",undefined,"stat");
+      line.style.setProperty("--dot", "#087c69");
+      add(line,"span",label);
+      add(line,"b",denominator === undefined ? count : count+" / "+denominator+" · "+share(count,denominator));
+    }
+  }
+  metricLines("diagnosis",[
+    ["分析通知的页面",book.notice_views],
+    ["分析后成功上传",book.notice_upload_views,book.notice_views],
+    ["首次上传的原稿",book.originals],
+    ["完成逐页检查",book.layout_originals,book.originals],
+    ["建议回源或核对",book.review_advised,book.originals],
+    ["收到建议后上传修改稿",book.revised_after_advice,book.review_advised]
+  ]);
+  metricLines("revision-flow",[
+    ["上传修改稿的原稿",book.revised,book.originals],
+    ["完成复核",book.rechecked,book.revised],
+    ["复核后显示购买入口",book.offered,book.rechecked],
+    ["复核后创建结算",book.checkouts,book.rechecked],
+    ["复核后确认付款",book.payments,book.rechecked],
+    ["付款后完整发送",book.deliveries,book.payments]
+  ]);
+  el("revision-quality").textContent = "收到 "+book.revision_files+" 份修改稿，完成复核 "+book.checked_files+
+    " 份。可比的 "+book.comparable_files+" 份中，原风险全部未检出 "+book.cleared_files+" 份（"+
+    share(book.cleared_files,book.comparable_files)+"）。发现新增风险 "+book.new_risk_files+" 份，无法直接判断原风险 "+
+    book.inconclusive_files+" 份，未收到对比结果 "+(book.checked_files-book.comparable_files-book.inconclusive_files)+" 份。";
   const strip = add(traffic,"div",undefined,"breakdown");
   for (const [name,key,color] of [
     ["有效浏览","effective","#087c69"],["未确认互动","unconfirmed","#6e99be"],
@@ -152,6 +194,8 @@ function render(m) {
   for (const row of [
     ["体验与检查",["查看示例","sample_viewed"],["选择文件","file_selected"],["超限","file_too_large"],["检查失败","inspect_failed"],["查看报告","reports"]],
     ["预览与结算",["预览尝试","preview_attempts"],["预览成功","previews"],["预览失败","preview_failed"],["点击付款","checkout_clicks"],["结算失败","checkout_failed"]],
+    ["检测建议",["无需处理","clear"],["可选转换","optional"],["技术可修","eligible"],["部分可修","partial"],["需要回源","manual"]],
+    ["部分修复",["确认限制后结算","partial_checkouts"]],
     ["购买前行为",["看示例后检查","after_sample_inspections"],["示例后结算","after_sample_checkouts"],["预览后结算","after_preview_checkouts"],["可选转换结算","optional_checkouts"],["可修复结算","fixable_checkouts"]],
     ["付款后",["修复失败","fix_failed"],["其中复检失败","postcheck_failed"],["重复收款待查","duplicate_payment"],["需复核退款","refund_required"]],
     ["文件交付",["点击下载","download_clicks"],["请求下载","downloads"],["服务端完整发送","deliveries"]]
@@ -160,14 +204,14 @@ function render(m) {
     add(tr,"th",row[0]);
     for (const [title,key] of row.slice(1)) add(tr,"td",title+"  "+(v[key]||0));
   }
-  el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。示例后检查指同一页面看示例后首次成功检查的任务，后续结算沿用该任务。预览后结算须在本窗口先有同一任务的预览记录。购买前行为可能重叠，不能相加或视为因果。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一可结算任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
+  el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。示例后检查指同一页面看示例后首次成功检查的任务，后续结算沿用该任务。预览后结算须在本窗口先有同一任务的预览记录。购买前行为可能重叠，不能相加或视为因果。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一技术可修任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
   el("bars").replaceChildren();
   const max = Math.max(1,...m.daily.flatMap(d=>[d.inspections||0,d.eligible||0,d.payments||0]));
   for (const d of m.daily) {
     const day = add(el("bars"),"div",undefined,"day");
     const counts = [d.inspections||0,d.eligible||0,d.payments||0];
     const future = d.date>w.as_of.slice(0,10);
-    day.title = d.date+(future?" 未到":" 体检 / 可结算 / 实付 "+counts.join(" / "));
+    day.title = d.date+(future?" 未到":" 体检 / 技术可修 / 实付 "+counts.join(" / "));
     add(day,"small",future?"—":counts[0]);
     const track = add(day,"div",undefined,"track");
     counts.forEach((n,i)=>add(track,"i",undefined,"abc"[i]).style.height = (n*100/max)+"%");
@@ -175,8 +219,8 @@ function render(m) {
   }
   table("channels",m.by_channel,"来源 / 媒介 / 活动",a=>[a.source,a.medium,a.campaign].join(" / "));
   table("landings",m.by_landing,"入口路径",a=>a.landing);
-  el("progress").textContent = "缺陷任务 "+(v.defects||0)+"，其中字体拦截 "+(v.blocked||0)+"，历史资格未知 "+(v.unclassified||0)+"。可结算缺陷中，发起结算的独立 IP 有 "+m.unique_checkout_ips+" 个。";
-  el("criteria").textContent = "目标为 "+r.pass_min_inspections+" 个独立体检 IP，且本期可结算缺陷有 "+r.pass_min_payments+" 笔实付或 "+r.pass_alt_checkouts+" 个独立结算 IP。完整 14 天内可结算缺陷达到 "+r.stop_min_defect_inspections+" 个独立 IP、结算不超过 "+r.stop_max_checkouts+" 笔、零实付且资格已知时，提示复核止损。";
+  el("progress").textContent = "缺陷任务 "+(v.defects||0)+"，旧记录中字体拦截 "+(v.blocked||0)+"，历史资格未知 "+(v.unclassified||0)+"。技术可修任务中，发起结算的独立 IP 有 "+m.unique_checkout_ips+" 个。";
+  el("criteria").textContent = "目标为 "+r.pass_min_inspections+" 个独立体检 IP，且本期技术可修任务有 "+r.pass_min_payments+" 笔实付或 "+r.pass_alt_checkouts+" 个独立结算 IP。完整 14 天内技术可修任务达到 "+r.stop_min_defect_inspections+" 个独立 IP、结算不超过 "+r.stop_max_checkouts+" 笔、零实付且资格已知时，提示复核止损。";
 }
 let pending;
 function clearReport() {

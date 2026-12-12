@@ -162,9 +162,12 @@ def upload_touch(raw):
     return clean
 
 
-VISIT_EVENTS = {"page_view", "view_engaged", "sample_viewed", "file_selected", "file_too_large", "inspect_attempt", "inspect_failed"}
+VISIT_EVENTS = {"notice_analyzed", "page_view", "view_engaged", "sample_viewed", "file_selected", "file_too_large", "inspect_attempt", "inspect_failed"}
 STAGES = {
     "inspect_completed": "inspections", "report_viewed": "reports",
+    "layout_completed": "layout_checks", "checkout_offered": "offers",
+    "revision_clear": "revision_clear", "revision_remaining": "revision_remaining",
+    "revision_inconclusive": "revision_inconclusive", "revision_new": "revision_new",
     "preview_attempt": "preview_attempts", "preview_completed": "previews", "preview_failed": "preview_failed",
     "checkout_clicked": "checkout_clicks", "checkout_failed": "checkout_failed",
     "checkout_started": "checkouts", "payment_completed": "payments",
@@ -172,6 +175,38 @@ STAGES = {
     "duplicate_payment": "duplicate_payment", "refund_required": "refund_required",
     "download_clicked": "download_clicks", "download_completed": "downloads", "delivery_sent": "deliveries",
 }
+
+
+def manuscript_metrics(uploads, seen, notice_views, flagged):
+    """Follow this window's originals. Count each series once per milestone.
+    Fulfilment and payment must belong to the same checked revision.
+    """
+    roots = {job for job, meta in uploads.items() if not meta["revision"]}
+    def series(jobs):
+        return {uploads[j]["series"] for j in jobs} & roots
+    def reached(jobs, *events):
+        return {j for j in jobs if all((j, event) in seen for event in events)}
+
+    revisions = {j for j, meta in uploads.items() if meta["revision"] and meta["series"] in roots}
+    checked = reached(revisions, "layout_completed")
+    paid = reached(checked, "checkout_started", "payment_completed")
+    delivered = reached(paid, "fix_completed", "delivery_sent") - reached(paid, "refund_required") - reached(paid, "duplicate_payment")
+    analyzed_uploads = {uploads[j]["touch"].get("view") for j in roots if uploads[j].get("after_notice")}
+    recommended = {j for j in roots if uploads[j].get("repair_scope") in {"partial", "manual"}} | (flagged & roots)
+    comparable = reached(checked, "revision_clear") | reached(checked, "revision_remaining")
+    return {
+        "notice_views": len(notice_views), "notice_upload_views": len(notice_views & analyzed_uploads),
+        "originals": len(roots), "layout_originals": len(reached(roots, "layout_completed")),
+        "review_advised": len(recommended), "revised": len(series(revisions)),
+        "revised_after_advice": len(series(revisions) & recommended),
+        "rechecked": len(series(checked)), "offered": len(series(reached(checked, "checkout_offered"))),
+        "checkouts": len(series(reached(checked, "checkout_started"))),
+        "payments": len(series(paid)), "deliveries": len(series(delivered)),
+        "revision_files": len(revisions), "checked_files": len(checked),
+        "comparable_files": len(comparable), "cleared_files": len(reached(checked, "revision_clear")),
+        "new_risk_files": len(reached(checked, "revision_new")),
+        "inconclusive_files": len(reached(checked, "revision_inconclusive")),
+    }
 
 
 def experiment(conn, start=None):
@@ -188,12 +223,14 @@ def experiment(conn, start=None):
     counts, totals, qa = Counter(), Counter(), Counter()
     ips, eligible_ips, intent_ips = set(), set(), set()
     eligible, seen = {}, set()
+    uploads, notice_views, flagged = {}, set(), set()
     pages, qa_ips = [], set()
     actions, tasks = defaultdict(set), defaultdict(set)
     # Attribute later events to the original inspection, even across midnight
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
         SELECT e.event_type, e.job_id, e.client_ip_hash, e.created_at,
+               CASE WHEN e.event_type='layout_completed' THEN json_extract(e.meta_json,'$.flagged') END AS flagged,
                CASE WHEN e.event_type='checkout_started' THEN json_extract(e.meta_json,'$.guidance') END AS guidance,
                CASE WHEN e.job_id IS NULL OR e.event_type='inspect_completed'
                     THEN e.meta_json ELSE i.meta_json END AS meta,
@@ -212,6 +249,8 @@ def experiment(conn, start=None):
         counts[kind] += 1
         if kind not in STAGES and kind not in VISIT_EVENTS:
             continue
+        if row["flagged"]:
+            flagged.add(job)
         if kind in STAGES:
             if not job or (job, kind) in seen:
                 continue
@@ -228,10 +267,15 @@ def experiment(conn, start=None):
                 stages.append("after_sample_inspections")
             elif kind == "checkout_started":
                 stages.append("after_sample_checkouts")
+        if kind == "inspect_completed" and meta.get("series"):
+            stages.append("revision_uploads" if meta["revision"] else "original_uploads")
+        if (meta.get("revision") and (job, "layout_completed") in seen
+                and kind in {"layout_completed", "checkout_started", "payment_completed", "delivery_sent"}):
+            stages.append("revision_" + STAGES[kind])
         if kind == "checkout_started":
             if (job, "preview_completed") in seen:
                 stages.append("after_preview_checkouts")
-            if row["guidance"] in {"optional", "fixable"}:
+            if row["guidance"] in {"optional", "fixable", "partial"}:
                 stages.append(row["guidance"] + "_checkouts")
         if touch.get("campaign") == "qa":
             qa.update(stages)
@@ -239,6 +283,10 @@ def experiment(conn, start=None):
                 qa_ips.add(ip)
             continue
         view = touch.get("view")
+        if kind == "notice_analyzed" and view:
+            notice_views.add(view)
+        if kind == "inspect_completed" and meta.get("series"):
+            uploads[job] = meta
         if kind == "page_view":
             pages.append((dt.datetime.fromisoformat(row["created_at"]), ip, landing,
                           view, meta.get("suspected_agent"), channel, day))
@@ -252,16 +300,18 @@ def experiment(conn, start=None):
                 ips.add(ip)
             if meta.get("passed_strict") is False:
                 stages.append("defects")
-                can_fix = meta.get("can_auto_fix")
-                if can_fix is None and row["missing"] is not None:
-                    can_fix = row["missing"] == 0
-                if can_fix is True:
-                    stages.append("eligible")
-                    eligible[job] = ip
-                    if ip:
-                        eligible_ips.add(ip)
-                else:
-                    stages.append("blocked" if can_fix is False else "unclassified")
+            scope = meta.get("repair_scope")
+            if scope == "fixable":
+                stages.append("eligible")
+                eligible[job] = ip
+                if ip:
+                    eligible_ips.add(ip)
+            elif scope in {"partial", "manual", "optional", "clear"}:
+                stages.append(scope)
+            elif meta.get("passed_strict") is False:
+                # Old positive flags checked fonts only. Do not infer full coverage.
+                blocked = meta.get("can_auto_fix") is False or row["missing"]
+                stages.append("blocked" if blocked else "unclassified")
         if job in eligible and kind in ("checkout_started", "payment_completed"):
             stages.append("eligible_" + STAGES[kind])
             if kind == "checkout_started" and eligible[job]:
@@ -293,6 +343,7 @@ def experiment(conn, start=None):
         "window": {"start": start.isoformat(), "end": (end-dt.timedelta(days=1)).isoformat(),
                    "as_of": now.isoformat(timespec="seconds"), "complete": complete, "timezone": "Asia/Shanghai"},
         "traffic": traffic, "view_funnel": funnel,
+        "manuscripts": manuscript_metrics(uploads, seen, notice_views, flagged),
         "events": counts, "qa": qa, "totals": totals, "jobs_by_status": status,
         "paid_and_sent_jobs": delivered, "unique_inspect_ips": len(ips), "unique_eligible_ips": len(eligible_ips),
         "unique_checkout_ips": len(intent_ips), "inspections_with_defects": totals["defects"],

@@ -99,6 +99,26 @@ def serialize_report(report: pe.PreflightReport | dict[str, Any]) -> dict[str, A
     return dataclasses.asdict(report)
 
 
+def matches_layout_size(size_in, expected_pt):
+    # Match the all-page layout check's 0.75 pt tolerance. Previews use rounded inches.
+    return bool(size_in and len(size_in) == 2 and
+                all(abs(size * 72 - target) <= 0.75 for size, target in zip(size_in, expected_pt)))
+
+
+def _output_matches_layout(path, review, count):
+    with pikepdf.open(path) as pdf:
+        if len(pdf.pages) != count:
+            return False
+        for page in pdf.pages:
+            if int(page.obj.get("/Rotate", 0)) % 360:
+                return False
+            for box in (page.mediabox, page.cropbox):
+                x, y, right, top = map(float, box)
+                if not matches_layout_size(((right-x)/72, (top-y)/72), review["expected"]):
+                    return False
+    return True
+
+
 def print_guidance(report: dict[str, Any]) -> dict[str, str]:
     """Purchase guidance is independent of the strict post-conversion quality gate."""
     fonts = report.get("unembedded_fonts")
@@ -111,11 +131,11 @@ def print_guidance(report: dict[str, Any]) -> dict[str, str]:
         if manual:
             level = "manual"
         elif fonts or report.get("transparency_issue_count") or (platform == "ingram" and (ink or color)):
-            level = "fixable"
-        elif ink or color or not pdfx or report.get("pages_missing_trimbox") or report.get("pages_missing_bleedbox"):
-            level = "optional"
+            level = "partial" if report.get("low_dpi_images") else "fixable"
         elif report.get("low_dpi_images"):
             level = "manual"
+        elif ink or color or not pdfx or report.get("pages_missing_trimbox") or report.get("pages_missing_bleedbox"):
+            level = "optional"
         else:
             level = "clear"
         advice[platform] = level
@@ -130,8 +150,13 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
     critical = [img for img in low_dpi if img.get("severity") == "critical" or
                 (not img.get("severity") and float(img.get("effective_dpi", 300)) < 180)]
     worst = min(critical, key=lambda img: img["effective_dpi"], default=None)
+    guidance = print_guidance(report)
+    # The inspection runs before the customer selects a platform.
+    scope = next(level for level in ("fixable", "partial", "manual", "optional", "clear")
+                 if level in guidance.values())
     return {
-        "guidance": print_guidance(report),
+        "guidance": guidance,
+        "repair_scope": scope,
         "passed_strict": bool(report.get("passed_strict_ingramspark")),
         "page_count": int(report.get("page_count") or 0),
         "file_size_kb": float(report.get("file_size_kb") or 0.0),
@@ -146,7 +171,7 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "transparency_issue_count": int(report.get("transparency_issue_count") or 0),
         "unembedded_fonts": list(report.get("unembedded_fonts") or []),
         "unembedded_nonstandard_fonts": list(report.get("unembedded_nonstandard_fonts") or []),
-        "can_auto_fix": not bool(report.get("unembedded_nonstandard_fonts")),
+        "can_auto_fix": scope == "fixable",
         "has_existing_bleed": bool(report.get("has_existing_bleed")),
         "min_bleed_in": float(report.get("min_bleed_in") or 0.0),
         "pages_missing_trimbox": int(report.get("pages_missing_trimbox") or 0),
@@ -291,6 +316,14 @@ class PreflightService:
             )
         return serialize_report(raw)
 
+    async def layout(self, path, spec):
+        async with self._semaphore:
+            with tempfile.TemporaryDirectory(dir=path.parent) as td:
+                result = Path(td) / "layout.json"
+                return await self._run_worker(
+                    {"mode": "layout", "spec": spec, "input_pdf": str(path), "result_json_path": str(result)},
+                    result_path=result, timeout_sec=self.settings.inspect_timeout_sec)
+
     async def preview(self, path, page, preset):
         async with self._semaphore:
             with tempfile.TemporaryDirectory(dir=path.parent) as td:
@@ -401,6 +434,11 @@ class PreflightService:
                     )
                     post_report = serialize_report(post_raw)
 
+            review = job["inspect_json"].get("layout_review")
+            if review and not _output_matches_layout(out_path, review, job["page_count"]):
+                post_report["passed_strict_ingramspark"] = False
+                post_report["errors"] = list(post_report.get("errors") or []) + [
+                    "Converted page count or dimensions differ from the checked layout."]
             sub_nonstd = list((fix_meta or {}).get("substituted_nonstandard_fonts") or [])
             if sub_nonstd or not post_report.get("passed_strict_ingramspark"):
                 reasons = list(post_report.get("errors") or [])

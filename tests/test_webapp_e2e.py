@@ -57,8 +57,7 @@ def _fake_inspect_fail(pdf_path: Path, **_kw):
         "transparency_samples": ["p1:/ExtGState ca=0.5"],
         "unembedded_fonts": ["Helvetica"],
         "total_fonts_seen": 2,
-        "low_dpi_images": [{"page": 2, "xref": 12, "width_px": 600, "height_px": 450,
-                            "width_in": 3.0, "height_in": 2.25, "effective_dpi": 200.0, "severity": "warning"}],
+        "low_dpi_images": [],
         "searchable_word_count": 120,
         "max_tac_pct": 326.7,
         "p999_tac_pct": 310.0,
@@ -69,7 +68,7 @@ def _fake_inspect_fail(pdf_path: Path, **_kw):
             "Missing PDF/X-1a:2001 OutputIntent.",
             "Found 4 object-level /ICCBased and 3 DeviceRGB color spaces.",
         ],
-        "warnings": ["Page 2 has a 200 DPI photo."],
+        "warnings": [],
         "passed_strict_ingramspark": False,
     }
 
@@ -167,12 +166,20 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
             "/free-ingramspark-pdf-preflight-checker",
         )
         for path in seo_paths:
-            r = client.get(path)
+            r = client.get(f"{path}?lang=en")
             assert r.status_code == 200, path
             assert "AGPLv3" in r.text and "preflight-tool" in r.text
             assert "application/ld+json" in r.text and "SoftwareApplication" in r.text and "FAQPage" in r.text
             r_zh = client.get(f"{path}?lang=zh")
             assert r_zh.status_code == 200, f"{path}?lang=zh"
+            for page in (r, r_zh):
+                assert page.text.count('id="notice-input"') == 1
+                assert page.text.index('/static/rejection.js') < page.text.index('/static/app.js')
+                assert 'id="notice-review"' in page.text
+                assert 'id="report-next"' in page.text and 'id="report-jump"' in page.text
+            assert "Check my rejection message" in r.text and "Check my PDF" in r.text
+            assert "免费分析退稿通知" in r_zh.text and "检查我的 PDF" in r_zh.text
+        assert client.get("/static/rejection.js").status_code == 200
         assert client.get("/robots.txt").status_code == 200
         llms = client.get("/llms.txt")
         assert llms.status_code == 200 and "PDF/X-1a:2001" in llms.text and "inkcap-vs-adobe-acrobat-preflight" in llms.text
@@ -419,13 +426,13 @@ def test_bilingual_en_default_and_zh_switch_with_cookie(tmp_path):
         r_en = client.get("/")
         assert r_en.status_code == 200
         assert '<html lang="en">' in r_en.text
-        assert "Canva PDF rejected by IngramSpark or KDP?" in r_en.text
+        assert "KDP or IngramSpark rejected your PDF?" in r_en.text
 
         # Switching to ?lang=zh renders full Chinese and persists cookie across SEO pages
         r_zh = client.get("/?lang=zh")
         assert r_zh.status_code == 200
         assert '<html lang="zh-CN">' in r_zh.text
-        assert "Canva 书稿被 IngramSpark 或 KDP 退回了？" in r_zh.text
+        assert "书稿 PDF 被 KDP 或 IngramSpark 退回了？" in r_zh.text
         assert r_zh.cookies.get("inkcap_lang") == "zh"
 
         r_seo_zh = client.get("/fix-ingramspark-240-ink-limit")
@@ -813,7 +820,7 @@ def test_probe5_unembedded_custom_font_blocked_before_checkout(tmp_path):
         assert "Montserrat-Bold" in ck.json()["detail"]
         assert len(checkout_calls) == 0
         metrics = app.state.db.experiment_metrics()
-        assert metrics["totals"]["blocked"] == 1
+        assert metrics["totals"]["manual"] == 1
         assert metrics["unique_eligible_ips"] == 0
 
 
@@ -878,8 +885,8 @@ def test_dashboard_window_and_channel_boundaries(tmp_path):
                 [(kind, job, "one-ip", json.dumps(meta), date + "+00:00") for kind, job, meta, date in [
                     ("inspect_completed", "old", {"touch": {"source": "google"}}, "2024-01-31T15:59:59"),
                     ("payment_completed", "old", {"source": "sync_fallback"}, "2024-01-31T16:00:00"),
-                    ("inspect_completed", "first", {"passed_strict": False, "can_auto_fix": True}, "2024-02-01T01:00:00"),
-                    ("inspect_completed", "second", {"passed_strict": False, "can_auto_fix": True}, "2024-02-01T02:00:00"),
+                    ("inspect_completed", "first", {"passed_strict": False, "repair_scope": "fixable"}, "2024-02-01T01:00:00"),
+                    ("inspect_completed", "second", {"passed_strict": False, "repair_scope": "fixable"}, "2024-02-01T02:00:00"),
                     ("checkout_started", "first", {}, "2024-02-01T03:00:00"),
                     ("checkout_started", "first", {}, "2024-02-01T04:00:00"),
                     ("inspect_completed", "legacy", {"passed_strict": False}, "2024-02-14T15:59:59"),
@@ -902,7 +909,7 @@ def test_stop_requires_distinct_eligible_ips_and_closed_window(tmp_path):
     with db.connect() as conn:
         conn.executemany(
             "INSERT INTO funnel_events(event_type,job_id,client_ip_hash,meta_json,created_at) VALUES (?,?,?,?,?)",
-            [("inspect_completed", str(i), f"ip{i}", json.dumps({"passed_strict": False, "can_auto_fix": i < 50}),
+            [("inspect_completed", str(i), f"ip{i}", json.dumps({"passed_strict": False, "repair_scope": "fixable" if i < 50 else "manual"}),
               "2024-02-01T00:00:00+00:00") for i in range(51)])
     start = dt.date(2024, 2, 1)
     assert db.experiment_metrics(start)["decision"] == "review_stop"
@@ -915,7 +922,7 @@ def test_current_window_intent_is_not_payment_and_legacy_fonts(tmp_path):
     db = create_app(settings=_make_settings(tmp_path)).state.db
     for i in range(50):
         db.log_event("inspect_completed", job_id=str(i), client_ip_hash=f"ip{i}",
-                     meta={"passed_strict": False, "can_auto_fix": True})
+                     meta={"passed_strict": False, "repair_scope": "fixable"})
     assert db.experiment_metrics()["decision"] == "collecting"
     for i in range(8):
         db.log_event("checkout_started", job_id=str(i))
@@ -931,7 +938,8 @@ def test_current_window_intent_is_not_payment_and_legacy_fonts(tmp_path):
                      meta={"passed_strict": False})
     m = db.experiment_metrics()
     assert m["decision"] == "paid" and m["totals"]["payments"] == 2
-    assert m["totals"]["blocked"] == 1 and m["totals"]["eligible"] == 51
+    assert m["totals"]["blocked"] == 1 and m["totals"]["eligible"] == 50
+    assert m["totals"]["unclassified"] == 1
     assert m["by_channel"][0]["source"] == "unknown"
 
 
@@ -1208,10 +1216,55 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                     assert "pdf contains icc color profiles" in visible.lower()
 
 
+def test_partial_fix_requires_consent_and_stays_out_of_eligible_metrics(tmp_path):
+    def inspect(path, **kw):
+        return dict(_fake_inspect_fail(path), low_dpi_images=[
+            {"page": 2, "effective_dpi": 200, "severity": "warning"}])
+
+    calls = []
+
+    async def checkout(**kwargs):
+        calls.append(kwargs["preset"])
+        return CheckoutSession(checkout_id="fixture", checkout_url="https://example.test/fix")
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=inspect, checkout_fn=checkout)
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes())}).json()
+        pre = job["pre_inspect"]
+        assert set(pre["guidance"].values()) == {"partial"}
+        assert not pre["can_auto_fix"] and not pre["critical_dpi"]
+        url = f"/api/jobs/{job['job_id']}/checkout"
+        headers = {"X-Job-Token": job["token"]}
+        body = {"preset": "no_bleed_cmyk", "confirmed": True, "optional_conversion": True}
+        assert client.post(url, headers=headers, json=body).status_code == 422
+        assert not calls
+        body["acknowledged_low_dpi"] = True
+        assert client.post(url, headers=headers, json=body).status_code == 200
+        app.state.db.log_event("inspect_completed", job_id="pre-upgrade", client_ip_hash="legacy",
+                               meta={"passed_strict": False, "can_auto_fix": True})
+        metrics = app.state.db.experiment_metrics()
+        assert metrics["totals"]["partial"] == metrics["totals"]["partial_checkouts"] == 1
+        assert metrics["totals"]["unclassified"] == 1
+        assert metrics["unique_eligible_ips"] == metrics["unique_checkout_ips"] == 0
+
+
+def test_source_and_optional_are_not_repair_candidates():
+    from app.service import summarize_issues
+
+    photo = [{"page": 1, "effective_dpi": 100}]
+    for extra, expected in [({}, "manual"), ({"object_icc_count": 1}, "partial"),
+                            ({"max_tac_pct": 320}, "partial"),
+                            ({"unembedded_nonstandard_fonts": ["X"], "object_icc_count": 1}, "manual")]:
+        pre = summarize_issues(dict(pdfx_checks_passed=True, low_dpi_images=photo, **extra))
+        assert pre["guidance"]["ingram"] == expected
+        assert not pre["can_auto_fix"]
+    assert not summarize_issues({"pdfx_checks_passed": False})["can_auto_fix"]
+
+
 def test_checkout_requires_separate_consent_for_critical_dpi_beyond_summary(tmp_path):
     def inspect(path, **kwargs):
         report = _fake_inspect_fail(path)
-        report["low_dpi_images"] *= 10
+        report["low_dpi_images"] = [{"page": 2, "effective_dpi": 200, "severity": "warning"}] * 10
         report["low_dpi_images"].append({"page": 1, "effective_dpi": 25, "severity": "critical"})
         return report
 
@@ -1409,3 +1462,286 @@ def test_no_cross_job_or_cross_view_funnel(tmp_path):
     assert result["view_funnel"]["checkout_started"] == 2
     assert not result["view_funnel"].get("payment_completed")
     assert result["totals"]["payments"] == 1
+
+
+def test_layout_uploaded_job_and_page_image(tmp_path):
+    import base64
+    import io
+
+    from PIL import Image
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_pass)
+    with TestClient(app) as client:
+        original = _make_valid_pdf_bytes()
+        job = client.post("/api/inspect", files={"file": ("book.pdf", original, "application/pdf")}).json()
+        url = f"/api/jobs/{job['job_id']}/layout"
+        headers = {"X-Job-Token": job["token"]}
+        spec = dict(width=6, height=9, bleed=False)
+        assert client.post(url, json=spec).status_code == 403
+        for invalid in (dict(page=0), dict(page=3), dict(width=-1), dict(bleed="no")):
+            assert client.post(url, headers=headers, json=spec | invalid).status_code == 422
+        result = client.post(url, headers=headers, json=spec)
+        assert result.headers["cache-control"] == "no-store"
+        assert result.json()["pages"][1]["safe"] == [18, 18, 405, 630]
+        assert result.json()["pages"][0]["issues"] == [{"kind": "manual"}]
+        preview = client.post(url, headers=headers, json=dict(spec, page=2))
+        assert preview.headers["cache-control"] == "no-store"
+        with Image.open(io.BytesIO(base64.b64decode(preview.json()["image"]))) as image:
+            assert image.size == (700, 1050)
+            image.verify()
+        path = app.state.service.input_pdf_path(job["job_id"])
+        assert path.read_bytes() == original
+        assert not app.state.service.output_pdf_path(job["job_id"]).exists()
+
+
+def test_layout_same_canvas_different_art_and_text(tmp_path):
+    import pymupdf as fitz
+
+    from app.layout import check, gutter_points
+
+    assert [gutter_points(n) for n in (24, 150, 151, 300, 301, 500, 501, 700, 701, 828)] == [
+        27, 27, 36, 36, 45, 45, 54, 54, 63, 63]
+    path = tmp_path / "book.pdf"
+    with fitz.open() as doc:
+        for n in range(4):
+            p = doc.new_page(width=441, height=666)
+            if n == 0:
+                p.draw_rect((0, 9, 432, 657), color=None, fill=(0, 0.5, 0.5))
+            elif n in (1, 2):
+                p.draw_rect(p.rect, color=None, fill=(0, 0.5, 0.5))
+            p.insert_text(([10, 404, 80, 80][n], 120), "Book")
+        doc.save(path)
+    result = check(path, 6, 9, True)
+    assert "Book" not in json.dumps(result)
+    a, b, c, d = result["pages"]
+    assert a["trim"] == [0, 9, 432, 657] and b["trim"] == [9, 9, 441, 657]
+    assert {(i["kind"], i["edge"]) for i in a["issues"]} == {
+        ("gutter", "left"), ("bleed", "top"), ("bleed", "bottom"), ("bleed", "right")}
+    assert a["issues"][0]["mm"] == 6 and a["issues"][0]["box"][0] == 10
+    assert [(i["kind"], i["edge"]) for i in b["issues"]] == [("gutter", "right")]
+    assert not c["issues"] and not d["issues"]
+    assert all(r["issues"] == [{"kind": "size"}] and "safe" not in r
+               for r in check(path, 6, 9, False)["pages"])
+
+
+def test_layout_no_bleed_and_unsupported_geometry(tmp_path):
+    import pymupdf as fitz
+
+    from app.layout import check
+
+    path = tmp_path / "no-bleed.pdf"
+    with fitz.open() as doc:
+        p = doc.new_page(width=432, height=648)
+        p.insert_text((64, 15), "Heading")
+        p.draw_rect((402, 250, 432, 400), color=None, fill=(0, 0, 0))
+        doc.new_page(width=432, height=648).set_rotation(180)
+        doc.save(path)
+    first, second = check(path, 6, 9, False)["pages"]
+    assert [(i["kind"], i["edge"]) for i in first["issues"]] == [("margin", "top"), ("edge", "right")]
+    assert second["issues"] == [{"kind": "geometry"}] and "safe" not in second
+
+
+def test_layout_white_padding_inside_full_page_image(tmp_path):
+    import io
+
+    import pymupdf as fitz
+    from PIL import Image
+
+    from app.layout import check
+
+    path = tmp_path / "pictures.pdf"
+    with fitz.open() as doc:
+        for n in range(2):
+            p = doc.new_page(width=441, height=666)
+            art = Image.new("RGB", (441, 666), "#294868")
+            if n:
+                art.paste("white", (0, 0, 9, 666))
+            buffer = io.BytesIO()
+            art.save(buffer, format="PNG")
+            p.insert_image(p.rect, stream=buffer.getvalue())
+        doc.save(path)
+    full, padded = check(path, 6, 9, True)["pages"]
+    assert full["issues"] == [{"kind": "manual"}]
+    assert [(i["kind"], i.get("edge")) for i in padded["issues"]] == [
+        ("manual", None), ("bleed", "left")]
+
+
+def test_checked_layout_controls_preview_and_checkout(tmp_path):
+    orders = []
+
+    async def checkout(**kwargs):
+        orders.append(kwargs["preset"])
+        return CheckoutSession(checkout_id="local", checkout_url="https://example.test/fix")
+
+    async def preview(path, page, preset):
+        assert preset == "no_bleed_cmyk"
+        return dict(page=page, passed=True, size=[6, 9])
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail, checkout_fn=checkout)
+    app.state.service.preview = preview
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(), "application/pdf")}).json()
+        url = f"/api/jobs/{job['job_id']}"
+        headers = {"X-Job-Token": job["token"]}
+
+        def post(action, **body):
+            return client.post(url + "/" + action, headers=headers, json=body)
+
+        body = dict(preset="no_bleed_cmyk", platform="kdp", confirmed=True)
+        spec = dict(width=6, height=9, bleed=False)
+        first = post("layout", **spec).json()["review"]
+        assert not first["blocked"] and first["flagged"] == 2
+        assert client.get(url, headers=headers).json()["layout_review"] == first
+        assert post("checkout", **body).status_code == 409
+        body["layout_id"] = first["id"]
+        assert post("checkout", **body).status_code == 422
+        body["acknowledged_layout"] = True
+        assert post("preview", **body).status_code == 200
+        for action in ["preview", "checkout"]:
+            assert post(action, **dict(body, preset="kdp_color_interior")).status_code == 422
+
+        wrong = post("layout", **dict(spec, width=5)).json()["review"]
+        assert wrong["blocked"]
+        assert post("checkout", **body).status_code == 409
+        assert not app.state.db.reserve_checkout(job["job_id"], body["preset"], first["id"])
+        body["layout_id"] = wrong["id"]
+        for action in ["preview", "checkout"]:
+            assert post(action, **body).status_code == 422
+        assert not orders
+        body["layout_id"] = post("layout", **spec).json()["review"]["id"]
+        assert post("checkout", **body).status_code == 200
+        assert post("checkout", **body).status_code == 200
+        assert orders == ["no_bleed_cmyk"]
+
+
+def test_layout_blocks_wrong_render_and_wrong_last_page(tmp_path):
+    import pymupdf as fitz
+
+    from app.service import _output_matches_layout
+
+    async def preview(path, page, preset):
+        return dict(page=page, passed=True, size=[6.125, 9.25])
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail)
+    app.state.service.preview = preview
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(), "application/pdf")}).json()
+        url = f"/api/jobs/{job['job_id']}"
+        headers = {"X-Job-Token": job["token"]}
+        review = client.post(url + "/layout", headers=headers, json=dict(width=6, height=9, bleed=False)).json()["review"]
+        body = dict(preset="no_bleed_gray", confirmed=True, layout_id=review["id"], acknowledged_layout=True)
+        assert client.post(url + "/preview", headers=headers, json=body).status_code == 422
+        assert client.get(url, headers=headers).json()["layout_review"]["blocked"]
+        assert client.post(url + "/checkout", headers=headers, json=body).status_code == 409
+        path = tmp_path / "output.pdf"
+        with fitz.open() as doc:
+            doc.new_page(width=432, height=648)
+            doc.new_page(width=441, height=666)
+            doc.save(path)
+        assert not _output_matches_layout(path, review, 2)
+        assert not _output_matches_layout(path, review, 1)
+        assert _output_matches_layout(app.state.service.input_pdf_path(job["job_id"]), review, 2)
+
+
+def test_kdp_add_requires_target_and_matching_preview(tmp_path):
+    orders = []
+
+    async def checkout(**kwargs):
+        orders.append(kwargs["preset"])
+        return CheckoutSession(checkout_id="local", checkout_url="https://example.test/fix")
+
+    async def preview(path, page, preset):
+        return dict(page=page, passed=True, size=[6.125, 9.25])
+
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail, checkout_fn=checkout)
+    app.state.service.preview = preview
+    with TestClient(app) as client:
+        job = client.post("/api/inspect", files={"file": ("book.pdf", _make_valid_pdf_bytes(), "application/pdf")}).json()
+        url = f"/api/jobs/{job['job_id']}"
+        headers = {"X-Job-Token": job["token"]}
+        body = dict(preset="kdp_color_interior", platform="kdp", confirmed=True, acknowledged_layout=True)
+        for action in ["/preview", "/checkout"]:
+            assert client.post(url + action, headers=headers, json=body).status_code == 422
+        review = client.post(url + "/layout", headers=headers, json=dict(width=6, height=9, bleed=True)).json()["review"]
+        assert review["adjust"] and not review["blocked"]
+        body["layout_id"] = review["id"]
+        assert client.post(url + "/checkout", headers=headers, json=body).status_code == 422
+        assert client.post(url + "/preview", headers=headers, json=body).status_code == 200
+        gray = dict(body, preset="kdp_bw_interior")
+        assert client.post(url + "/checkout", headers=headers, json=gray).status_code == 422
+        assert not orders
+        assert client.post(url + "/checkout", headers=headers, json=body).status_code == 200
+        assert orders == ["kdp_color_interior"]
+
+
+def test_manuscript_funnel_deduplicates_and_separates_qa(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path))
+    db = app.state.db
+    with TestClient(app):
+        touch = {"view": "a" * 24, "source": "reddit", "campaign": "bleed"}
+        qa = dict(touch, campaign="qa", view="b" * 24)
+        for origin in (touch, touch, qa):
+            db.log_event("notice_analyzed", meta={"touch": origin})
+        for job, root, origin in [("a", "a", touch), ("b", "a", touch), ("c", "a", touch),
+                                  ("d", "d", qa), ("e", "d", qa), ("f", "outside", touch)]:
+            db.log_event("inspect_completed", job_id=job, meta={
+                "touch": origin, "series": root, "revision": job != root,
+                "after_notice": job == root, "repair_scope": "fixable"})
+            for _ in range(2):
+                db.log_event("layout_completed", job_id=job, meta={"flagged": int(job == root)})
+            if job == root:
+                continue
+            for stage in ("checkout_offered", "checkout_started", "checkout_started"):
+                db.log_event(stage, job_id=job)
+        for stage in ("revision_clear", "revision_clear", "revision_new", "payment_completed"):
+            db.log_event(stage, job_id="b")
+        for stage in ("revision_remaining", "fix_completed", "delivery_sent"):
+            db.log_event(stage, job_id="c")
+        result = db.experiment_metrics()
+        assert result["qa"]["layout_checks"] == 2 and result["qa"]["notice_analyzed"] == 1
+        assert result["manuscripts"] == {
+            "notice_views": 1, "notice_upload_views": 1, "originals": 1, "layout_originals": 1,
+            "review_advised": 1, "revised": 1, "revised_after_advice": 1, "rechecked": 1,
+            "offered": 1, "checkouts": 1, "payments": 1, "deliveries": 0,
+            "revision_files": 2, "checked_files": 2, "comparable_files": 2, "cleared_files": 1,
+            "new_risk_files": 1, "inconclusive_files": 0,
+        }
+        assert result["totals"]["inspections"] == 4  # Existing task-based counter remains independent.
+        db.log_event("fix_completed", job_id="b")
+        db.log_event("delivery_sent", job_id="b")
+        assert db.experiment_metrics()["manuscripts"]["deliveries"] == 1
+        db.log_event("refund_required", job_id="b")
+        assert db.experiment_metrics()["manuscripts"]["deliveries"] == 0
+
+
+def test_revision_link_and_anonymous_events(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path, rate_limit_per_hour=20), inspect_fn=_fake_inspect_fail)
+    with TestClient(app) as client:
+        db = app.state.db
+        view = "a" * 24
+        touch = json.dumps({"view": view, "source": "reddit", "message": "private-marker"})
+        files = {"file": ("manuscript.pdf", _make_valid_pdf_bytes(), "application/pdf")}
+        assert client.post("/api/events", json=dict(event="notice_analyzed", touch=touch)).status_code == 204
+        first = client.post("/api/inspect", files=files, data=dict(touch=touch, after_notice="true")).json()
+        ref = {"revision_of": first["job_id"]}
+        header = {"X-Job-Token": first["token"]}
+        assert client.post("/api/inspect", files=files, data=ref).status_code == 403
+        assert client.post("/api/inspect", files=files, data=ref, headers=header).status_code == 409
+        def check(job):
+            res = client.post(f"/api/jobs/{job['job_id']}/layout", headers={"X-Job-Token":job["token"]},
+                              json={"width":6, "height":9, "bleed":False})
+            assert res.status_code == 200
+        check(first)
+        revised = client.post("/api/inspect", files=files, data=ref, headers=header).json()
+        event = dict(event="revision_inconclusive", job_id=revised["job_id"])
+        auth = {"X-Job-Token": revised["token"]}
+        assert client.post("/api/events", json=event, headers=auth).status_code == 422
+        check(revised)
+        assert client.post("/api/events", json=event, headers=auth).status_code == 204
+        metrics = db.experiment_metrics()
+        assert metrics["manuscripts"]["notice_upload_views"] == 1
+        assert metrics["manuscripts"]["inconclusive_files"] == 1
+        assert metrics["by_channel"][0]["source"] == "reddit"
+        assert metrics["by_channel"][0]["revision_layout_checks"] == 1
+        with db.connect() as conn:
+            assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%' OR meta_json LIKE '%manuscript.pdf%'").fetchone()

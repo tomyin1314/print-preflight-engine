@@ -193,6 +193,7 @@
   const pagePlatform = cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
   let previewFailed = false;
+  let verifiedSizePreset = null;
   function selectedPreset() {
     if (currentJob?.status !== "inspected") return currentJob?.preset || cfg.defaultPreset;
     if (edge.value === "keep") return "no_bleed_" + colour.value;
@@ -252,10 +253,77 @@
   const previewStatus = document.getElementById("preview-status");
   const pageList = document.getElementById("page-guide");
   const zh = (en, cn) => isZh ? cn : en;
+  const offered = new Set();
+  const layoutConsent = byId("confirm-layout");
+  const layout = window.inkCapLayout(zh, handleFile, () => {
+    clearPreview();
+    layoutConsent.checked = optional.checked = dpiConsent.checked = consent.checked = false;
+    if (layout.review) {
+      if (platform.value === "other") platform.value = "kdp";
+      part.value = "interior";
+      edge.value = layout.review.adjust ? "add" : "keep";
+    }
+    guidance();
+  }, record);
   let previewSequence = 0;
+  const noticeInput = byId("notice-input"), noticePlatform = byId("notice-platform");
+  const noticeResult = byId("notice-result"), noticeReview = byId("notice-review");
+  const noticeMode = byId("notice-mode"), noticeFile = byId("notice-file");
+  function readNotice() {
+    return noticeInput.value.trim() ? InkCapNotice.parse(noticeInput.value, noticePlatform.value, noticeFile.value, noticeMode.value) : null;
+  }
+  const noticeUpload = byId("notice-upload");
+  noticeUpload.onclick = () => fileInput.click();
+  let reportedAnalysis = false;
+  function markAnalysis() {
+    if (reportedAnalysis) return;
+    reportedAnalysis = true;
+    record("notice_analyzed");
+  }
+  function clearResult() {
+    hide(noticeUpload);
+    noticeResult.replaceChildren();
+    hide(noticeResult);
+  }
+  function clearNotice() {
+    clearResult();
+    noticeInput.value = "";
+    noticePlatform.value = "auto";
+    noticeMode.value = "notice";
+    noticeFile.value = "unknown";
+  }
+  function analyzeNotice() {
+    const notice = readNotice();
+    if (notice) {
+      if (noticeMode.value === "notice") markAnalysis();
+      InkCapNotice.render(noticeResult, notice, zh);
+      show(noticeUpload);
+    }
+    else {
+      clearResult();
+      noticeInput.focus();
+    }
+  }
+  noticeInput.addEventListener("input", clearResult);
+  for (const field of [noticeMode, noticePlatform, noticeFile]) {
+    field.addEventListener("change", () => {
+      if (noticeInput.value.trim()) analyzeNotice();
+      else clearResult();
+    });
+  }
+  byId("notice-analyze").addEventListener("click", analyzeNotice);
+  byId("notice-clear").addEventListener("click", clearNotice);
+  byId("notice-example").addEventListener("click", () => {
+    hide(noticeUpload);
+    const sample = "KDP\nCover: Reduce the size of your spine text.\nInterior: Your file contains insufficient bleed. See examples PDF page(s) 3, 8.";
+    InkCapNotice.render(noticeResult, InkCapNotice.parse(sample), zh, sample);
+  });
+  window.addEventListener("pagehide", clearNotice);
+
   function clearPreview() {
     previewSequence++;
     previewFailed = false;
+    verifiedSizePreset = null;
     previewStatus.dataset.busy = "";
     comparison.replaceChildren();
     hide(comparison);
@@ -274,9 +342,9 @@
     const rows = problem.map(row => '<li><b>' + zh('Page ', '页码 ') + row.page +
       '</b><span>' + row.flags.map(k=>esc(names[k] || k)).join(' · ') + '</span><strong>' +
       row.max_tac_pct.toFixed(1) + '%</strong></li>').join('');
-    pageList.innerHTML = '<summary>' + zh('Ink scan · ', '墨量检测 · ') + pages.length + '/' + pre.page_count +
+    pageList.innerHTML = '<summary>' + zh('Technical scan · ', '技术检测 · ') + pages.length + '/' + pre.page_count +
       zh(' pages at 100 DPI · ', ' 页，100 DPI · ') + problem.length +
-      zh(problem.length===1?' flagged page':' flagged pages', ' 页有提示') + '</summary>' +
+      zh(problem.length===1?' page with notes':' pages with notes', ' 页有提示') + '</summary>' +
       '<p>' + zh("Page findings and peak ink. Shared resources and document-wide issues may only appear in the summary.",
       "逐页列出问题与峰值墨量。共享资源和文档级问题请同时查看汇总。") + '</p><ul>' + rows + '</ul>';
     pageList.open = false;
@@ -382,29 +450,39 @@
     try {
       const res = await fetch("/api/jobs/"+currentJob.job_id+"/preview",{
         method:"POST", headers:{"Content-Type":"application/json","X-Job-Token":currentToken},
-        body:JSON.stringify({preset:selectedPreset()})});
+        body:JSON.stringify({preset:selectedPreset(), platform:platform.value, layout_id:layout.review?.id})});
       if (!res.ok) throw new Error();
       const data = await res.json();
       if (seq !== previewSequence) return;
       previewStatus.textContent = "";
       showComparison(data,currentJob.pre_inspect);
       previewFailed = !data.passed;
+      verifiedSizePreset = data.passed ? selectedPreset() : null;
       guidance();
     } catch (_) {
       if (seq === previewSequence) previewStatus.textContent = zh("Preview unavailable. Retry or contact support before paying.","预览暂不可用，请重试或先联系支持。");
     } finally { if(seq===previewSequence) { previewStatus.dataset.busy = ""; guidance(); } }
   });
   function explainPreset() {
+    if (!part.value) {
+      colour.disabled = false;
+      byId("preset-hint").textContent = byId("preview-setting").textContent =
+        zh("Select the PDF file type below before previewing.", "请先在下方选择 PDF 文件类型，再预览。");
+      byId("confirm-summary").textContent = "";
+      return;
+    }
     const pre = currentJob.pre_inspect;
     const keep = edge.value === "keep", cover = part.value === "cover";
     colour.disabled = cover;
     if (cover) colour.value = "cmyk";
     const size = keep ? pre.first_page_mediabox_in : (pre.first_page_trimbox_in || pre.first_page_mediabox_in);
-    const dims = size && (keep ? size : [+(size[0]+(cover ? .25 : .125)).toFixed(3), +(size[1]+.25).toFixed(3)]);
+    const dims = layout.review && !layout.review.blocked && !cover ? layout.review.expected.map(v => +(v/72).toFixed(3)) : size && (keep ? size : [+(size[0]+(cover ? .25 : .125)).toFixed(3), +(size[1]+.25).toFixed(3)]);
     const summary = [part.selectedOptions[0].text, colour.selectedOptions[0].text,
       keep ? zh("Keep size","保持尺寸") : cover ? zh("Four-sided bleed","四边出血") : zh("Outside, top & bottom bleed","外侧及上下出血"),
       dims ? zh("Page 1 ≈ ","第 1 页约 ")+dims.join(" × ")+" in" : zh("Check size in preview","请在预览核对尺寸")].join(" · ");
-    const note = cover ? zh("Supply a complete spread with the correct spine width.","请提供书脊宽度正确的完整封面。") :
+    const note = layout.review && !layout.review.blocked && !cover
+      ? zh("Verified target size. Check artwork separately.","已核对目标尺寸，请另行核对画面。")
+      : cover ? zh("Supply a complete spread with the correct spine width.","请提供书脊宽度正确的完整封面。") :
       zh("Keep size if there is no edge artwork or bleed is already correct.","画面不到边或出血已经正确时，请保持尺寸。");
     byId("preset-hint").textContent = edge.value === "unknown"
       ? zh("Check your printer’s template first. Use bleed for artwork reaching the cut edge.","请先核对印刷模板。画面延伸至裁切边时需要出血。")
@@ -448,13 +526,66 @@
       add(zh("This file does not meet InkCap’s PDF/X-1a declaration checks.","此文件不符合 InkCap 的 PDF/X-1a 声明要求。"));
   }
 
+  const reportNav = byId("report-nav"), nextAction = byId("report-next"), jump = byId("report-jump");
+  function goToSection(id) {
+    const target = byId(id);
+    if (!target || target.classList.contains("hidden")) return;
+    const details = target.closest("details");
+    if (details) details.open = true;
+    target.tabIndex = -1;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"start"});
+  }
+  jump.onchange = () => { goToSection(jump.value); jump.value = ""; };
+  nextAction.onclick = () => goToSection(nextAction.dataset.target);
+
+  function reportActions({held, blocked, needsChoice, needsProof, level}) {
+    const sections = [
+      ["guidance",zh("Summary","检查结论")], ["notice-review",zh("Message","退稿通知")],
+      ["layout-panel",zh("KDP layout","KDP 版面")], ["proof-area",zh("Preview","修复预览")],
+      ["output-options",zh("Print settings","印刷设置")], ["layout-line",zh("Layout review","核对版面")],
+      ["optional-line",zh("Optional conversion","可选转换")], ["dpi-line",zh("Image quality","图片质量")],
+      ["checkout-panel",zh("Order summary","订单确认")], ["page-guide",zh("Page guide","页码指引")],
+      ["technical",zh("Technical details","技术明细")]
+    ];
+    while (jump.options.length > 1) jump.remove(1);
+    const visible = id => !byId(id).classList.contains("hidden");
+    for (const [id,label] of sections) if (visible(id)) jump.add(new Option(label,id));
+    function action(id,en,cn) {
+      nextAction.dataset.target = id;
+      nextAction.textContent = zh(en,cn);
+    }
+    const layoutIssue = currentJob.notice?.issues.some(i =>
+      i.part !== "cover" && ["margin","gutter","bleed"].includes(i.kind));
+    if (layout.review && part.value !== "interior" && visible("output-options"))
+      return action("output-options","Check file type","核对文件类型");
+    if (blocked || (held && layoutIssue && platform.value === "kdp"))
+      return action("layout-panel","Check trim & margins","检查开本和边距");
+    if (held) return action("notice-review","Review the message","核对退稿通知");
+    if (level === "manual") return action("technical","Check source issues","查看源稿问题");
+    if (level === "clear") {
+      if (platform.value === "kdp" && part.value === "interior") return action("layout-panel","Check layout","检查版面");
+      return action("technical","Read the report","查看检查明细");
+    }
+    if (needsChoice) return action("output-options","Set print options","选择印刷设置");
+    if (needsProof || previewFailed) return action("proof-area","Review preview","查看修复预览");
+    if (visible("layout-line") && !layoutConsent.checked)
+      return action("layout-decision",layout.review.flagged ? "Review layout risks" : "Confirm layout",
+                    layout.review.flagged ? "核对版面风险" : "确认版面");
+    if (visible("optional-line") && !optional.checked) return action("optional-line","Review optional fix","查看可选转换");
+    if (visible("dpi-line") && !dpiConsent.checked) return action("dpi-line","Review image quality","核对图片质量");
+    if (!verifiedSizePreset && !consent.checked) return action("proof-area","Preview a page","预览一页效果");
+    return action("checkout-panel","Review your order","核对订单");
+  }
+
   function guidance() {
     const pre = currentJob.pre_inspect;
     const level = pre.guidance[platform.value];
     const labels = {
       clear: zh("No critical issues detected","未发现关键问题"),
       optional: zh("Optional improvements","可选改进"),
-      fixable: zh("Fixable issues found","发现可修复的问题"),
+      fixable: zh("Technical fixes available","可修复已检出的技术问题"),
+      partial: zh("Some issues need the original file","仅部分可修复，需先修改源稿"),
       manual: zh("Check your source file","请检查源文件")
     };
     verdictBadge.textContent = labels[level];
@@ -464,7 +595,8 @@
       clear: zh("No purchase needed. Check layout and margins in your printer’s preview.","无需购买。请使用平台预览核对排版和页边距。"),
       manual: zh("Edit the original and export again. No payment needed.","请修改源文件后重新导出，无需付款。"),
       optional: zh("Conversion is optional. These findings alone do not predict rejection.","转换可选。仅凭这些检查结果不能判断平台会拒稿。"),
-      fixable: zh("Review the affected pages and try a free preview before deciding.","请核对问题页，免费预览后再决定是否修复。")
+      partial: zh("Replace low-resolution images in the original first, then export and check again for free. You can preview the technical fixes below.","建议先在源稿中替换低清图片，重新导出后免费复检。下方可免费预览技术修复效果。"),
+      fixable: zh("Preview the fixes below. Check margins, spine and final layout separately.","请先预览修复效果。页边距、书脊及最终版面仍需另行核对。")
     };
     const context = {
       kdp: zh("KDP prefers PDF/X-1a. Other PDFs may also be accepted.","KDP 优先推荐 PDF/X-1a，也可能接受其他 PDF。"),
@@ -476,7 +608,87 @@
     byId("source-warning").textContent = zh("Low-resolution images need sharper originals. Conversion cannot restore detail.","低清图片需要替换原图，格式转换无法恢复细节。");
     const editing = currentJob.status === "inspected";
     const pending = currentJob.status === "checkout_pending";
-    const available = editing && ["fixable","optional"].includes(level);
+    const available = editing && ["fixable","optional","partial"].includes(level);
+    const source = editing && currentJob.notice;
+    // Fill gaps using the user's choices. Never relabel explicit findings to make a file match.
+    const notice = source && {
+      ...source,
+      platform: source.platform === "other" ? platform.value : source.platform,
+      issues: source.issues.map(i => i.part === "unknown" && part.value ? {...i, part:part.value} : i),
+    };
+    const review = layout.review;
+    const checkedPages = layout.comparable ? layout.pages : null;
+    const held = notice && !InkCapNotice.matches(notice, pre, platform.value, part.value, checkedPages);
+    const layoutMatched = notice && !held && notice.issues.some(i => ["margin","gutter","bleed"].includes(i.kind));
+    const needsTarget = available && !review && platform.value === "kdp" && part.value === "interior" && edge.value === "add";
+    const wrongTarget = review && (part.value !== "interior" || edge.value !== (review.adjust ? "add" : "keep"));
+    const blocked = layout.dirty || review?.blocked || wrongTarget || needsTarget;
+    const needsProof = review?.adjust && verifiedSizePreset !== selectedPreset();
+    const canBuy = available && !held && !blocked && !needsProof && (!review || layoutConsent.checked);
+    const optIn = level === "optional" || Boolean(notice?.optional);
+    if (notice && noticeReview.dataset.selection !== [platform.value,part.value].join("/")) {
+      InkCapNotice.render(noticeReview, notice, zh);
+      noticeReview.dataset.selection = [platform.value,part.value].join("/");
+    }
+    if (held) {
+      verdictBadge.textContent = zh("Review the message first","请先核对退稿通知");
+      verdictBadge.className = "verdict-badge verdict-review";
+      byId("decision").textContent = notice.tentative
+        ? zh("This is a possible cause. Check the original message before buying.", "这是推测的原因，请先核对平台通知原文，暂缓购买。")
+        : notice.platform === "other" || !part.value
+        ? zh("Confirm the publishing platform and file type. Review any remaining issues before buying.", "请确认出版平台和文件类型，再核对其余问题，暂缓购买。")
+        : zh(
+        "Hold off on payment. Check the platform and file type. The PDF check cannot account for every point in this message.",
+        "建议暂缓付款。请核对平台及文件类型，本次 PDF 检查未能对应通知中的全部问题。");
+    } else if (notice?.optional && available) {
+      verdictBadge.textContent = zh("Conversion is optional","转换可选");
+      verdictBadge.className = "verdict-badge verdict-review";
+      byId("decision").textContent = zh(
+        "The file check found a matching issue. Check whether you can proceed and review a proof first. Only opt in if you want a converted PDF.",
+        "文件检查发现了对应问题。请先确认能否继续提交并核对样张，确需转换时再主动选择购买。");
+    } else if (layoutMatched) {
+      byId("decision").textContent = zh("The reported layout risk was not detected on the checked pages. Verify them before choosing the remaining technical fixes.",
+        "通知中的版面风险在所核对的页面上未再检出。请人工确认后再决定是否购买其余技术修复。");
+    } else if (notice) {
+      byId("decision").textContent += zh(" The issue types match. Verify the actual pages separately."," 问题类型一致，仍需另行核对实际页面。");
+    }
+    let layoutMessage = "";
+    if (needsTarget && !layout.dirty) {
+      byId("layout-panel").open = true;
+      layoutMessage = zh("Before adding bleed, confirm the finished trim size and run Check all pages above.",
+        "添加出血前，请先确认成品开本并点击「检查全部页面」。");
+    } else if (layout.dirty) {
+      layoutMessage = zh("Complete the layout check with the current dimensions before preview or checkout.",
+        "请按当前开本完成逐页检查，再预览或结算。");
+    } else if (review?.blocked) {
+      layoutMessage = zh("Check trim, bleed and rotated or cropped pages. Correct the source or recheck the settings before ordering.",
+        "页面尺寸或页面框不符。请核对开本、出血、旋转和裁剪设置，修正后重新检测。");
+    } else if (wrongTarget) {
+      layoutMessage = zh("Choose book interior and use the checked size.","请选用书籍内页并使用核对后的尺寸。");
+    } else if (review?.adjust) {
+      layoutMessage = zh("The page size needs adjustment. Preview the new dimensions and check the artwork manually. Conversion cannot extend artwork.",
+        "需要调整页面尺寸。请先预览新尺寸并人工核对画面，技术转换无法补绘出血区域。");
+    } else if (review?.flagged) {
+      layoutMessage = zh("Review " + review.flagged + " page(s) first. Correct the source and upload a revision. Technical conversion cannot move text or extend artwork.",
+        "请先核对 " + review.flagged + " 页，修改源稿后上传复核。技术转换不能移动文字或延伸画面。");
+    } else if (review) {
+      layoutMessage = zh("Keep the checked PDF size. Review layout in KDP Previewer before ordering.",
+        "将保留已核对的 PDF 尺寸。购买前请在 KDP 预览器核对版面。");
+    }
+    if (blocked || review?.flagged) {
+      verdictBadge.textContent = zh("Check the layout first","请先核对版面");
+      verdictBadge.className = "verdict-badge verdict-review";
+      byId("decision").textContent = layoutMessage + (held ? " " + byId("decision").textContent : "");
+    }
+    byId("layout-decision").textContent = layoutMessage;
+    byId("layout-decision").classList.toggle("hidden", !layoutMessage || !available);
+    byId("layout-line").classList.toggle("hidden", !review || !available || held || blocked || needsProof);
+    byId("layout-summary").textContent = review?.flagged
+      ? zh("I have reviewed the flagged pages. I want only technical conversion and accept that layout risks remain.",
+           "我已核对标记页，只购买技术转换，了解仍有版面风险需要自行处理。")
+      : zh("I checked the layout and page order. I only want the remaining technical conversion.",
+           "我已核对版面和页序，只购买其余技术转换。");
+    edge.disabled = Boolean(review);
     const demo = currentJob.status === "demo";
     platform.disabled = !editing;
     byId("guidance").classList.toggle("hidden", !editing);
@@ -492,22 +704,31 @@
     output.classList.toggle("hidden", !available);
     byId("proof-area").classList.toggle("hidden", !demo && !available);
     previewButton.classList.toggle("hidden", !available);
-    byId("optional-line").classList.toggle("hidden", !(available && level === "optional"));
-    byId("confirm-line").classList.toggle("hidden", !available);
+    byId("optional-line").classList.toggle("hidden", !(canBuy && optIn));
+    byId("confirm-line").classList.toggle("hidden", !canBuy);
+    const partial = level === "partial";
     const risk = pre.critical_dpi;
-    byId("dpi-line").classList.toggle("hidden", !available || !risk);
+    byId("dpi-line").classList.toggle("hidden", !canBuy || !partial);
     byId("dpi-summary").textContent = risk ? zh(
       "I understand that " + risk.count + " low-resolution image(s) may still print blurry. The lowest is " + risk.dpi + " DPI on page " + risk.page + ". This purchase won’t restore detail.",
-      "我了解有 " + risk.count + " 处严重低清图片，最低为第 " + risk.page + " 页的 " + risk.dpi + " DPI。付费转换无法恢复细节，印刷仍可能模糊。") : "";
-    dpiConsent.disabled = consent.disabled = previewStatus.dataset.busy === "yes";
-    const needsChoice = edge.value === "unknown";
+      "我了解有 " + risk.count + " 处严重低清图片，最低为第 " + risk.page + " 页的 " + risk.dpi + " DPI。付费转换无法恢复细节，印刷仍可能模糊。") : zh(
+      "I only want the technical fixes. The " + pre.low_dpi_count + " low-resolution image(s) will not gain detail.",
+      "我只购买技术修复，已了解 " + pre.low_dpi_count + " 处低清图片无法补回细节。");
+    layoutConsent.disabled = dpiConsent.disabled = consent.disabled = previewStatus.dataset.busy === "yes";
+    const needsChoice = !part.value || edge.value === "unknown";
     if (editing) {
       explainPreset();
-      checkoutPanel.classList.toggle("hidden", !available || (level==="optional" && !optional.checked));
-      previewButton.disabled = needsChoice || previewStatus.dataset.busy === "yes";
+      checkoutPanel.classList.toggle("hidden", !canBuy || (partial && !dpiConsent.checked) || (optIn && !optional.checked));
+      previewButton.disabled = blocked || needsChoice || previewStatus.dataset.busy === "yes";
+      reportActions({held,blocked,needsChoice,needsProof,level});
+      if (!checkoutPanel.classList.contains("hidden") && !needsChoice && !previewFailed && !offered.has(currentJob.job_id)) {
+        offered.add(currentJob.job_id);
+        record("checkout_offered", currentJob, currentToken);
+      }
     }
-    btnCheckout.disabled = Boolean(currentJob.paid_at) || !(pending || (available && consent.checked &&
-      (!risk || dpiConsent.checked) && !previewFailed && !needsChoice && (level!=="optional" || optional.checked)));
+    reportNav.classList.toggle("hidden", !editing);
+    btnCheckout.disabled = Boolean(currentJob.paid_at) || !(pending || (canBuy && consent.checked &&
+      (!partial || dpiConsent.checked) && !previewFailed && !needsChoice && (!optIn || optional.checked)));
   }
 
   function initGuidance(job) {
@@ -516,14 +737,28 @@
     part.value = job.preset==="ingramspark_cover" ? "cover" : "interior";
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
+    noticeReview.replaceChildren();
+    delete noticeReview.dataset.selection;
+    hide(noticeReview);
+    if (job.notice) {
+      platform.value = job.notice.platform;
+      const files = new Set(job.notice.issues.map(i => i.part));
+      part.value = files.size === 1 && !files.has("unknown") ? job.notice.issues[0].part : "";
+      edge.value = "unknown";
+    }
     const draft = job.status === "inspected" &&
       loadRecentJobs().find(x => x.jobId === job.job_id && x.token === currentToken)?.draft;
-    if (draft && draftFields.every(el => Array.from(el.options).some(opt => opt.value === draft[el.id]))) {
+    if (!job.notice && draft && draftFields.every(el => Array.from(el.options).some(opt => opt.value === draft[el.id]))) {
       draftFields.forEach(el => { el.value = draft[el.id]; });
       previewStatus.textContent = zh("Saved settings restored. Review them before checkout.",
         "已恢复本次任务保存的设置，请在结算前重新核对。");
     }
-    optional.checked = dpiConsent.checked = consent.checked = false;
+    if (layout.review) {
+      part.value = "interior";
+      edge.value = layout.review.adjust ? "add" : "keep";
+      if (platform.value === "other") platform.value = "kdp";
+    }
+    layoutConsent.checked = optional.checked = dpiConsent.checked = consent.checked = false;
     guidance();
     if (job.status==="checkout_pending") {
       explainPreset();
@@ -539,23 +774,31 @@
   for (const el of draftFields) {
     el.addEventListener("change", () => {
       clearPreview();
-      optional.checked = dpiConsent.checked = consent.checked = false;
+      layoutConsent.checked = optional.checked = dpiConsent.checked = consent.checked = false;
       guidance();
       if (currentJob.status === "inspected")
         saveRecentJob(currentJob.job_id, currentToken, currentJob.filename,
           Object.fromEntries(draftFields.map(field => [field.id, field.value])));
     });
   }
+  layoutConsent.addEventListener("change", () => {
+    optional.checked = dpiConsent.checked = consent.checked = false;
+    guidance();
+  });
   optional.addEventListener("change", () => { dpiConsent.checked = consent.checked = false; guidance(); });
-  dpiConsent.addEventListener("change", guidance);
+  dpiConsent.addEventListener("change", () => { consent.checked = false; guidance(); });
   consent.addEventListener("change", guidance);
 
   function resetToUpload() {
+    layout.reset();
     clearPreview();
     hide(waitBack);
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     currentJob = null;
     currentToken = null;
+    noticeReview.replaceChildren();
+    clearNotice();
+    byId("notice-panel").open = false;
     awaitingPaymentConfirm = false;
     fileInput.value = "";
     hide(loadingPanel);
@@ -600,7 +843,8 @@
     `).join("");
   }
 
-  function renderJob(job, token) {
+  function renderJob(job, token, baseline = null) {
+    layout.bind(job, token, baseline);
     const newReport = job.job_id && job.job_id !== currentJob?.job_id;
     currentJob = job;
     currentToken = token;
@@ -842,12 +1086,13 @@
     pollTimer = timer;
   }
 
-  async function handleFile(file) {
+  async function handleFile(file, baseline = null) {
     if (!file) return;
     record("file_selected");
     if (cfg.maxUploadMb && file.size > cfg.maxUploadMb * 1024 * 1024) {
       record("file_too_large");
-      showError(fmt(t.err_size_tpl || "File is {mb} MB, over the {max} MB limit.", {
+      const displaySizeError = baseline ? layout.uploadError : showError;
+      displaySizeError(fmt(t.err_size_tpl || "File is {mb} MB, over the {max} MB limit.", {
         mb: (file.size / (1024 * 1024)).toFixed(1),
         max: cfg.maxUploadMb,
       }));
@@ -862,21 +1107,35 @@
     show(loadingPanel);
 
     const form = new FormData();
+    const notice = baseline ? currentJob.notice : readNotice();
     form.append("file", file);
     form.append("preset", cfg.defaultPreset || "ingramspark_cover");
     form.append("touch", JSON.stringify(firstTouch()));
     if (viewedSample) form.append("after_sample", viewedSample);
+    if (baseline) form.append("revision_of", currentJob.job_id);
+    else if (notice && noticeMode.value === "notice" && !noticeUpload.classList.contains("hidden")) {
+      form.append("after_notice", "true");
+    }
 
     try {
-      const resp = await fetch("/api/inspect", { method: "POST", body: form });
+      const headers = baseline ? {"X-Job-Token":currentToken} : {};
+      const resp = await fetch("/api/inspect", { method: "POST", headers, body: form });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         throw new Error(data.detail || fmt(t.err_inspect_fallback || "Inspection failed (HTTP {status})", { status: resp.status }));
       }
       viewedSample = "";
-      // Recent files are saved by renderJob when local storage is available.
-      renderJob(data, data.token);
+      // Local only. Never include notice text in the upload or saved job settings.
+      if (notice) data.notice = notice;
+      clearNotice();
+      renderJob(data, data.token, baseline);
     } catch (err) {
+      if (baseline) {
+        hide(loadingPanel);
+        show(reportPanel);
+        layout.uploadError(err.message);
+        return;
+      }
       show(uploadPanel);
       show(recoveryArea);
       showError(err.message);
@@ -968,7 +1227,8 @@
   if (btnCheckout) {
     btnCheckout.addEventListener("click", async () => {
       if (!currentJob || !currentToken || currentJob.paid_at || btnCheckout.disabled) return;
-      output.disabled = platform.disabled = optional.disabled = dpiConsent.disabled = consent.disabled = true;
+      output.disabled = platform.disabled = optional.disabled = dpiConsent.disabled = consent.disabled = layoutConsent.disabled = true;
+      byId("layout-panel").inert = true;
       previewButton.disabled = btnNewFile.disabled = true;
       record("checkout_clicked", currentJob, currentToken);
       btnCheckout.disabled = true;
@@ -979,7 +1239,8 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ preset: selectedPreset(), platform: platform.value,
-            confirmed: consent.checked, acknowledged_low_dpi: dpiConsent.checked, optional_conversion: optional.checked }),
+            confirmed: consent.checked, acknowledged_low_dpi: dpiConsent.checked, optional_conversion: optional.checked,
+            layout_id: layout.review?.id, acknowledged_layout: layoutConsent.checked }),
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) throw new Error(data.detail || fmt(t.err_checkout_fallback || "Checkout error (HTTP {status})", { status: resp.status }));
@@ -989,6 +1250,7 @@
         }
         window.location.href = data.checkout_url;
       } catch (err) {
+        byId("layout-panel").inert = false;
         output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
         guidance();
         btnCheckout.textContent = currentJob?.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;

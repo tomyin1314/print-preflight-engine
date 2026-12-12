@@ -29,6 +29,12 @@ def main() -> None:
     sample_pages = int(req.get("tac_sample_pages", 0))
     tac_dpi = int(req.get("tac_dpi", 100))
 
+    if mode == "layout":
+        from app.layout import check
+        result = check(req["input_pdf"], **req["spec"])
+        result_path.write_text(json.dumps(result), encoding="utf-8")
+        return
+
     if mode == "preview":
         from app.preview import compare
         result = compare(Path(req["input_pdf"]), req["page"], req["preset"], req["gs_exe"], result_path.parent)

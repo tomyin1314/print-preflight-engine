@@ -1,0 +1,985 @@
+[
+  {
+    "id": 1,
+    "source": "https://www.reddit.com/r/IngramSpark/comments/1xnxfyc/hello_i_am_a_new_author_and_keep_getting_rejected/",
+    "platform": "ingram",
+    "group": "mixed",
+    "messages": [
+      {
+        "text": "The latest rejection is as follows though I mainly get rejected for being outside of margins on cover uploads Thanks in advance.",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "cover"
+          }
+        ]
+      },
+      {
+        "text": "Title Processing Error\nWe have encountered an error while processing your title submission and are unable to continue without further information.\nPlease review the information provided by our file technicians:\nCOVER: BIND TYPE/TRIM SIZE OF THE COVER FILE SUBMITTED DOES NOT MATCH THE METADATA Cover art was submitted at a bind type/trim size that does not match the metadata. Verify which bind type and trim size are correct. If the metadata is correct, we will need a new cover file submitted. COVER LAYOUT SUBMITTED IS NOT BUILT TO THE CORRECT SPECIFICATIONS We recommend using a cover template, the template contains all the correct guides and measurements for your specific cover.\nA template can be downloaded from the Resources section of the website.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "source": "https://www.reddit.com/r/writers/comments/1t3t5al/first_time_self_publishing_ingramspark_keeps/",
+    "platform": "ingram",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I'm so frustrated. I'm trying to get it into Barnes & Noble through IngramSpark.\nMy cover keeps getting rejected — I've tried about 8 times now. I've used their cover template generator and tried rebuilding it multiple ways but something is still off with the specifications.\nIt might be wrong width or heigh.\nthat was one of the errors, which i believed i fixed, then it was the spine, and then it was the barcode... idk anymore ... i feel so stupid not being able to figure it out.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          },
+          {
+            "kind": "spine",
+            "part": "cover"
+          },
+          {
+            "kind": "barcode",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1h0eptc",
+    "platform": "ingram",
+    "group": "description",
+    "messages": [
+      {
+        "text": "What's the solution to this recurring problem? I'm using the IngramSpark self-publishing platform, and have downloaded a cover template, 198 x 129 mm. I've created my cover, applying all the elements to the 198 x 129 mm template, right to the template edge, so there are no pink or blue lines visible. The cover has been knocked back because my PDF doesn't match the 'document size' specified in the template - 305 x 381 mm.\nHow do I resolve the fact I have created my template according to the cover size (198 x 129 mm) as opposed to the document size (305 x 381 mm)? Is it a scale issue?",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1kz7flz",
+    "platform": "ingram",
+    "group": "description",
+    "messages": [
+      {
+        "text": "This is the second time that Ingram Sparks rejected my cover for size issues… but I’m working with a cover designer and they’ve worked on it twice to try to comply with what they are asking and it still gets rejected. I’ve heard they don’t have customer service. Is this a common issue? I’m two weeks for release day so I’m nervous.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1l9ozaa",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "TITLE PROCESSING ERROR—UNSUPPORTED COVER FILE SUBMITTED. The PDF was created in CANVA which is not acceptable application for creating compliant PDF files for press and is known to create unreliable results. Canva is only useful for creating ?eBooks? but not printed books. Please create your submitted PDF file using Acrobat Distiller, exported from InDesign as a compliant PDF/X-1a:2001 or PDF/X-3:2002.\nIf this is not an option then we would recommend the ?Book Building Tool? available from IngramSpark available",
+        "expected": [
+          {
+            "kind": "format",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1sbrruu/update_ingramspark_awaiting_updates/",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Your book interior file dimensions are too big. Hope this helps.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "source": "https://www.reddit.com/r/selfpublish/comments/15nli87",
+    "platform": "ingram",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I can't seem to figure out what's wrong with Ingram. I did the steps necessary to embed my fonts in pdf and IngramSpark still won't accept it. B&N accepted it without issue.",
+        "expected": [
+          {
+            "kind": "font"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "source": "https://www.reddit.com/r/selfpublish/comments/bv24hy",
+    "platform": "ingram",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I'm trying to upload a PDF to IngramSpark so I can get a book into the world. IngramSpark tells me all the fonts need to be embedded and keeps rejecting my submissions.\nI only use three fonts and Adobe Acrobat tells me they're embedded. However, it lists two fonts I don't use (Times New Roman and Arial) as not embedded. I've literally checked the entire document, line by line, and these fonts are NOT in it. How can I get them out of the properties so that I can upload everything?",
+        "expected": [
+          {
+            "kind": "font",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "source": "https://www.reddit.com/r/selfpublishing/comments/tw9usl",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Your fonts are not properly embedded",
+        "expected": [
+          {
+            "kind": "font",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "source": "https://www.reddit.com/r/selfpublishing/comments/cqm6me",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We have encountered an error while processing your title submission and are unable to continue without further information.\nPlease review the following information provided by our file technicians:\nReason: cover : REVISED COVER SUBMISSION DID NOT FIX ALL ISSUES\nPlease address the uncorrected issues and submit a revised cover file.\nBIND TYPE/TRIM SIZE OF THE COVER FILE SUBMITTED DOES NOT MATCH THE METADATA\nCover art was submitted at a bind type/trim size that does not match the metadata. Verify which bind type and trim size are correct. If the metadata is correct, we will need a new cover file submitted.\nCover is not correctly formatted as a casebound. Please correct and resubmit.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "source": "https://www.reddit.com/r/selfpublish/comments/wrsvsy",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "TEMPLATE BOXES VISIBLE ON COVER FILE Pink and blue template boxes are visible on the final artwork. These should be removed or covered up, however all black template elements should remain visible.",
+        "expected": [
+          {
+            "kind": "template",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1gbfyms",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "text is covering other text on the spine.",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1ky0vjc",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "We had an artist design my book cover. It was my debut novel, so I wasn’t quite sure how it worked with the dimensions, but she never asked about book sizing or page count.\nNow, I’ve had my cover rejected by KDP at least four times due to this problem. I’ve tried to fix it, but the spine is far too small for a 5x8 inch book, and I’m honestly just not sure what to do, because again, I am not an artist!!",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "source": "https://www.reddit.com/r/KDP/comments/1nbwc3i",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Your file contains insufficient bleed",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "source": "https://www.reddit.com/r/KDP/comments/1daww02",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "> Interior Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "source": "https://www.reddit.com/r/KDP/comments/1t1oj9t/seeking_paid_help_childrens_book_formatting/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Your file contains insufficient bleed. See examples PDF page(s) 1 - 9.\n  1. Ensure the page(s) are sized correctly for bleed. Interiors with bleed should have 0.125\" (3.2 mm) added to the width and 0.25\" (6.4 mm) to the page height.\n  2. If the pages are already sized for bleed, make sure you extend any images and backgrounds that you want to reach all the way to the edge of the page at least 0.125” (3.2 mm) beyond the trim line. This prevents white gaps along the outside edge(s) when the file is trimmed to size.\n  3. If there is content that is not intended to bleed, please ensure it stops within the margins, 0.375\" (9.5 mm) or more from any outside edge of the page.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "1–9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1jptwza/problems_with_bleed_in_kdp/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "insufficient bleed",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "source": "https://www.reddit.com/r/KDP/comments/12vqeov",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nInterior Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 57.\nIncrease your inside margins so that content isn't obscured when the book is bound. See examples on PDF page(s) 56. Learn how to calculate margins. Increase your outside margins so that content isn't trimmed when your book is printed. The outside, top, and bottom margin requirements are 0.25\" (6.35mm) for books without bleed and 0.375\" (9.52mm) for books with bleed. See examples on PDF page(s) 2, 27 - 29, 55 - 56. Learn how to calculate margins.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "57"
+            ]
+          },
+          {
+            "kind": "gutter",
+            "part": "interior",
+            "pages": [
+              "56"
+            ]
+          },
+          {
+            "kind": "margin",
+            "part": "interior",
+            "pages": [
+              "2",
+              "27–29",
+              "55–56"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1icdyil",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "insufficient margins",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "source": "https://www.reddit.com/r/KDP/comments/1nxx22k",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "Hi everyone! My sister and I have spent the last few months creating and, in her case, hand drawing our first art book. I’m having a hard time getting KDP to accept my trim margins and thought someone here might have experience in the matter!\nIt’s going to be an 8.5x8.5 book, full bleed. I originally set my inner and outer margins to .75 and had it rejected. I’m resubmitting it today with .75 on the outside and 1.25 on the inside, still full bleed.\nFor reference, the rejected attempt used the suggested margins KDP gave me.",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1wcj9nk/kdp_rejected_my_cover_11_times_over_a_rule_that/",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "For context: my cover has text that wraps from the back, across the spine, onto the front. It was a deliberate design choice (it splits two sentences and tells a fun joke), done by a professional designer from Reedsy and it looked great. Every letter sat inside the safe zones: on the spine, between the fold lines; on the front and back, just clear of them.\nThe first few rejections were fair enough. Some letters were actually over the fold lines despite the robot saying otherwise, as they'd been re-rasterised on the file. So I kept asking the designer to nudge letters a tiny bit each round, which mostly felt like just me torturing myself and him.\nBy round ten I got my act together and pushed support hard for a specific answer, because by their own published specs it should have passed. One person agreed it was fine, understood the design choice, and sent it to a special review. It came back rejected again, but this time with an actual reason: whole words can't cross between panels, full stop, regardless of where the letters sit.",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "source": "https://www.reddit.com/r/KDP/comments/1tr16n4/need_advicehelp_with_cover_formatting_for/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "The background or image on your book cover needs to extend slightly beyond the page edges (what we call \"bleed area\"). To fix this, please make your cover image 0.125 inches (or 3.2 mm) larger on all sides - top, bottom, left, and right. This extra space ensures your final printed book will look professional without any white edges showing after trimming.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1uh34em/used_their_provided_template_all_3_proofs_were/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "The text on the spine of your book is too close to the edges, which could cause it to wrap onto the front or back cover during printing.\nTo fix this, please move your spine text inward so there's at least 0.0625 inches (about the width of a penny) of empty space on both sides of the text.",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "source": "https://www.reddit.com/r/selfpublish/comments/13bh5d2",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I am in the process of publishing my first book. Amazon keeps rejecting my cover saying that the text on the back cover is not far from the edge. I have edited the text several times and it is very far apart. Do you have any suggestions? Thanks",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1m78hfj",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I run a (very small) press. We have 30-ish books out, give or take. One of my authors pays for his own covers and does all the formatting. I cannot for the life of me get his latest title to work right. The main thing is that he wants a graphic to wrap around the spine from front to back, but KDP says it can't be done. I'm also getting a bunch more error messages on bleed, even though the proof copy came up completely fine.\nI'm mostly just ranting, but is there any way to wrap a graphic on the spine or do I just have to request that he change it? He is not high-maintenance at all--he just wants this to work as much as I do.",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          },
+          {
+            "kind": "bleed",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "source": "https://www.reddit.com/r/KDP/comments/1knbbiq/format_help/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Cover Reduce the size of your spine text in your cover file. Spine text needs at least 0.0625\" (1.6 mm) space on either side so that it doesn't wrap onto the front or back cover Make sure all text on your front cover is at least 0.375\" (9.6 mm) from the cover's edge. Watch our video, which explains trim size, margins, and bleed. Interior Your file contains insufficient bleed. See examples PDF page(s) 3, 8, 102 - 103, 105, 107, 109, 209.\n  1. Ensure the page(s) are sized correctly for bleed. Interiors with bleed should have 0.125\" (3.2 mm) added to the width and 0.25\" (6.4 mm) to the page height.\n  2. If the pages are already sized for bleed, make sure you extend any images and backgrounds that you want to reach all the way to the edge of the page at least 0.125” (3.2 mm) beyond the trim line. This prevents white gaps along the outside edge(s) when the file is trimmed to size.\n  3. If there is content that is not intended to bleed, please ensure it stops within the margins, 0.375\" (9.5 mm) or more from any outside edge of the page.",
+        "expected": [
+          {
+            "kind": "spine",
+            "part": "cover"
+          },
+          {
+            "kind": "margin",
+            "part": "cover"
+          },
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "3",
+              "8",
+              "102–103",
+              "105",
+              "107",
+              "109",
+              "209"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "source": "https://www.reddit.com/r/KDP/comments/1lhsi8m",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "As a result, we will not be making the book(s) available for sale on Amazon. Examples that may violate our guidelines include: Unauthorized references to a trademarked brand, term, or phrases Unauthorized usage of a trademarked art, image, logo or monogram • Unauthorized usage of trademarked characters including their silhouette",
+        "expected": [
+          {
+            "kind": "policy"
+          }
+        ]
+      },
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP: Cover • Make sure all text on your cover is at least 0.375\" (9.5 mm) from the cover's edge. This helps to ensure the text isn't cut during manufacturing.",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "source": "https://www.reddit.com/r/KDP/comments/1mt3rjc",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nCover Resize the background or image on your cover so that it extends 0.125” (3.2 mm) beyond the trim line. All covers must be sized for bleed, which means you need to add an extra 0.125\" (3.2 mm) along the top, bottom, and sides of your cover file. Once you have increased the size of your cover, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the cover is trimmed to size.\nLearn more about bleed . Interior Increase your outside margins so that content isn't trimmed when your book is printed. The outside, top, and bottom margin requirements are 0.25\" (6.35mm) for books without bleed and 0.375\" (9.52mm) for books with bleed.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "cover"
+          },
+          {
+            "kind": "margin",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "source": "https://www.reddit.com/r/KDP/comments/17reykq",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nInterior\n- Increase your outside margins so that content isn't trimmed when your book is printed. The outside, top, and bottom margin requirements are 0.25\" (6.35mm) for books without bleed and 0.375\" (9.52mm) for books with bleed. See examples on PDF page(s) 34, 36.\nWatch our video, which explains trim size, margins, and bleed",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "interior",
+            "pages": [
+              "34",
+              "36"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "source": "https://www.reddit.com/r/selfpublish/comments/108akrr",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nCover\nThe back cover contains text/graphics that extend beyond the trim line and may be cut off during production. Please ensure all elements intended to be viewable appear at least 0.716in (18.175mm) away from outside edges. All back cover text must also stop at least 0.4in (10mm) away from the edge of the spine.\nInterior\nAdd 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 1, 3 - 4, 54 - 55, 57, 119 - 120, 122.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.\"",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "cover"
+          },
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "1",
+              "3–4",
+              "54–55",
+              "57",
+              "119–120",
+              "122"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 31,
+    "source": "https://www.reddit.com/r/KDP/comments/19fgmuv",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nInterior\nAdd 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 1. Watch our video, which explains trim size, margins, and bleed.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.\"",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "1"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 32,
+    "source": "https://www.reddit.com/r/KDP/comments/112c00r",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\n### Interior\n  * Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 13, 15.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.\nTo update book details, go to your KDP Bookshelf. If you update your manuscript or cover, you'll have to upload the revised file to KDP. We'll review your book again to ensure it meets our requirements.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "13",
+              "15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 33,
+    "source": "https://www.reddit.com/r/KDP/comments/tjbsdk",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\n### Cover\n  * The cover must have 0.59” (15 mm) of wrap on all sides. Resize your cover so that the image or background extends 0.59” (15 mm) beyond the edge of the printed area.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.\nTo update book details, go to your KDP Bookshelf. If you update your manuscript or cover, you'll have to upload the revised file to KDP. We'll review your book again to ensure it meets our requirements.",
+        "expected": [
+          {
+            "kind": "wrap",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 34,
+    "source": "https://www.reddit.com/r/KDP/comments/1akh3j7/sizing_for_85x85_book/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nInterior Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 2 - 4, 10 - 12, 16 - 17, 24.\nWatch our video, which explains trim size, margins, and bleed.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.\nTo update book details, go to your KDP Bookshelf. If you update your manuscript or cover, you'll have to upload the revised file to KDP. We'll review your book again to ensure it meets our requirements.”",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "2–4",
+              "10–12",
+              "16–17",
+              "24"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 35,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1cdguij",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\n\"Interior: Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 1. Watch our video, which explains trim size, margins, and bleed.\"",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "1"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 36,
+    "source": "https://www.reddit.com/r/KDP/comments/1eqm6nr/amazon_kdp_book_rejected/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nInterior Your file contains insufficient bleed. See examples PDF page(s) 49.\n  1. Ensure the page(s) are sized correctly for bleed. Interiors with bleed should have 0.125\" (3.2 mm) added to the width and 0.25\" (6.4 mm) to the page height.\n  2. If the pages are already sized for bleed, make sure you extend any images and backgrounds that you want to reach all the way to the edge of the page at least 0.125” (3.2 mm) beyond the trim line. This prevents white gaps along the outside edge(s) when the file is trimmed to size.\n  3. If there is content that is not intended to bleed, please ensure it stops within the margins, 0.375\" (9.5 mm) or more from any outside edge of the page",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "49"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "source": "https://www.reddit.com/r/KDP/comments/18ig4jd",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nCover\nThe cover references an accompanying disc, audio, book, eBook, or video bundled set. If this ISBN was previously used for the publication of a bundled item, then please provide a new ISBN and files.\nWhere possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.",
+        "expected": [
+          {
+            "kind": "policy",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 38,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1m178ws",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Cover\n  * Correct the misspelled author or contributor name on your front cover or spine.\n  * Reduce the size of your spine text in your cover file. Spine text needs at least 0.0625\" (1.6 mm) space on either side so that it doesn't wrap onto the front or back cover\nInterior\n  * Correct the misspelled author or contributor name in your manuscript file.",
+        "expected": [
+          {
+            "kind": "metadata",
+            "part": "cover"
+          },
+          {
+            "kind": "spine",
+            "part": "cover"
+          },
+          {
+            "kind": "metadata",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 39,
+    "source": "https://www.reddit.com/r/KDP/comments/1y9d16f/need_help_with_a_chronic_approval_problem/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Your manuscript file contains illegible text. See example(s) on page(s) 8 - 9. Check all body and image text in your manuscript to ensure it's large and clear enough for your readers. Check for these common errors, text is at least 7-point font, other elements don't cut off or overlap text, text color doesn't blend into background colors, and text is not blurry, pixelated, jagged, or faded (images should be at least 300 dpi).\nFix the errors in your manuscript and then re-upload your file on the Paperback Content tab in title setup on kdp.com. Learn more about illegible text.",
+        "expected": [
+          {
+            "kind": "legibility",
+            "part": "interior",
+            "pages": [
+              "8–9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "source": "https://www.reddit.com/r/KDP/comments/1vyknyx/kdp_keeps_sending_emails_abt_book_bleed_issues/",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "nterior\nYour file contains insufficient bleed. See examples PDF page(s) 2 - 3, 6, 13, 284, 560.1. Ensure the page(s) are sized correctly for bleed. Interiors with bleed should have 0.125\" (3.2 mm) added to the width and 0.25\" (6.4 mm) to the page height.\n2. If the pages are already sized for bleed, make sure you extend any images and backgrounds that you want to reach all the way to the edge of the page at least 0.125” (3.2 mm) beyond the trim line. This prevents white gaps along the outside edge(s) when the file is trimmed to size.\n3. If there is content that is not intended to bleed, please ensure it stops within the margins, 0.375\" (9.5 mm) or more from any outside edge of the page.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "2–3",
+              "6",
+              "13",
+              "284",
+              "560"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 41,
+    "source": "https://www.reddit.com/r/KDP/comments/1i3ta3g",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I still have not been able to list my book on Amazon. It is driving me crazy. The system keeps rejecting my book because of a so-called design error. When I talk to the consultants, they tell me that it’s because of a number being cut off on that page. I then show them that this number is cut off for every chapter, and that this is a part of the design of the book. It is on purpose. But then there is no way for me to get it approved other than them promising that it will be passed.",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 42,
+    "source": "https://www.reddit.com/r/KDP/comments/1m18iy7",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "So I set the book to publish yesterday. I used a PDF and set it to have no bleed so that a map I have can stretch to the edge of the page. This morning I got an email saying that there's an issue with the bleed. On the kdp page it says \"scheduled for release - draft\" if I ignore this, will it release as is? Because in the preview it looks fine to me and I already ordered my proof copy",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 43,
+    "source": "https://www.reddit.com/r/KDP/comments/1mgn1ss",
+    "platform": "kdp",
+    "group": "unspecified",
+    "messages": [
+      {
+        "text": "I use Atticus for formatting and uploaded my ebook and paperback manuscripts with basically no issues. But with hardcover, it keeps rejecting it without an actionable explanation. Has this happened to anyone else?",
+        "expected": []
+      }
+    ]
+  },
+  {
+    "id": 44,
+    "source": "https://www.reddit.com/r/selfpublish/comments/11p8gkb",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "Interior Add 0.125\" (3.2 mm) to your book's page width and 0.25\" (6.4 mm) to the page height to ensure that the images in your manuscript extend beyond the edge of the page. Once you have added the size, extend any images or backgrounds that you want to reach all the way to the edge of the page 0.125” (3.2 mm) beyond the trim line. This prevents manufacturing issues when the file is trimmed to size. See examples PDF page(s) 9.\nIncrease your outside margins so that content isn't trimmed when your book is printed. The outside, top, and bottom margin requirements are 0.25\" (6.35mm) for books without bleed and 0.375\" (9.52mm) for books with bleed. See examples on PDF page(s) 15.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior",
+            "pages": [
+              "9"
+            ]
+          },
+          {
+            "kind": "margin",
+            "part": "interior",
+            "pages": [
+              "15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 45,
+    "source": "https://www.reddit.com/r/KDPLowContent/comments/oi1pyf",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "> We checked your files and found issues you need to fix before your book can be published on KDP:\n>\n> Interior\n>\n> Remove excessive blank pages from your manuscript file. Too many blank pages can look like printing mistakes, which can cause production delays. We allow no more than two consecutive blank pages at the beginning or middle of a manuscript file and/or 10 consecutive blank pages at the end.\n>\n> Where possible, we give pages numbers with examples. To make sure your entire book meets our guidelines, please review your entire manuscript file and fix all issues.",
+        "expected": [
+          {
+            "kind": "blank",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 46,
+    "source": "https://www.reddit.com/r/selfpublish/comments/1niuoha",
+    "platform": "ingram",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "COVER: PDF DOCUMENT SIZE IS INCORRECT The template was used, however the PDF document size does not match the source template document size. The PDF document size is noted in the lower left corner of the template. The PDF has been resized. Please do not scale up or down. Please submit a new file to the correct dimensions. The file submissions template document size is 17.36 x 11.25 “. The correct templates document size should be 23 x 14.5 “. The file has been reduced in size. Please submit a new file.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 47,
+    "source": "https://www.reddit.com/r/KDP/comments/1sooznl/kdp_rejected_my_cover_for_text_being_too_close_to/",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I recently uploaded a kids’ book to KDP and got a rejection saying that my text is too close to the edges and might get cut off during printing.\nMy cover design uses a stylistic choice where some text slightly goes out of the frame to create a dynamic, breaking the boundary effect. It’s not accidental or poor formatting. It’s part of the visual concept.",
+        "expected": [
+          {
+            "kind": "margin",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 48,
+    "source": "https://www.reddit.com/r/KDP/comments/1m1ngzt",
+    "platform": "kdp",
+    "group": "notice",
+    "messages": [
+      {
+        "text": "We checked your files and found issues you need to fix before your book can be published on KDP:\nCover\n  * During our review, we found that the book format is not supported. KDP offers paperback and hardcover print formats. Content designed for other formats, such as wall-hanging calendars, magazines, periodicals, or spiral-bound books are not allowed.",
+        "expected": [
+          {
+            "kind": "policy",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 49,
+    "source": "https://www.reddit.com/r/KDP/comments/1lb8z5f/book_rejected_based_on_bleed/",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "Hello! So I’ve been working on a children’s book to be published on KDP and yesterday I finally hit publish. However, I got an email today regarding the review of my book and it says that my file contains insufficient bleed. I did the illustrations for my book using procreate and I followed the bleed guidelines from KDP. The book I made is an 8.5x8.5 so I made all of my pages 8.625x8.75 (with the bleed).\nI even took the extra steps to do the research to make sure my bleed guidelines were 100% correct to avoid any issues. I even got my proof back and it was perfect but when I published it said my bleed was insufficient.",
+        "expected": [
+          {
+            "kind": "bleed",
+            "part": "interior"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 50,
+    "source": "https://www.reddit.com/r/selfpublish/comments/18npvdf",
+    "platform": "kdp",
+    "group": "description",
+    "messages": [
+      {
+        "text": "I uploaded my book on Amazon KPD 2 days ago. It was live as an eBook and even was bought by my friend. I was told that there were size issues with the cover of the paperback. I changed it and then uploaded it again but there was still an issue with the spine. But today when I opened my bookshelf to upload the revised cover it was showing that my books are blocked. After 6 hours I received an email saying that Amazon can't publish my books. IDK what to do now.",
+        "expected": [
+          {
+            "kind": "size",
+            "part": "cover"
+          },
+          {
+            "kind": "spine",
+            "part": "cover"
+          }
+        ]
+      }
+    ]
+  }
+]

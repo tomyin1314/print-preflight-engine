@@ -156,13 +156,23 @@ class Database:
             conn.execute(f"UPDATE jobs SET {', '.join(cols)} WHERE id = ?", vals)
         return self.get_job(job_id)
 
-    def reserve_checkout(self, job_id: str, preset: str) -> bool:
+    def save_layout_review(self, job_id: str, review: dict, previous_id: str | None) -> bool:
+        # Keep the checked target with the immutable upload, never the author's message.
+        with self.connect() as conn:
+            return conn.execute("""
+                UPDATE jobs SET inspect_json=json_set(inspect_json,'$.layout_review',json(?)), updated_at=?
+                 WHERE id=? AND status='inspected' AND paid_at IS NULL AND expires_at > ?
+                   AND json_extract(inspect_json,'$.layout_review.id') IS ?
+            """, (json.dumps(review), utcnow_iso(), job_id, utcnow_iso(), previous_id)).rowcount == 1
+
+    def reserve_checkout(self, job_id: str, preset: str, review_id: str | None = None) -> bool:
         with self.connect() as conn:
             return conn.execute("""
                 UPDATE jobs SET status='creating_checkout', preset=?, updated_at=?
                  WHERE id=? AND status IN ('inspected','failed') AND paid_at IS NULL
                    AND creem_checkout_id IS NULL AND expires_at > ?
-            """, (preset, utcnow_iso(), job_id, utcnow_iso())).rowcount == 1
+                   AND json_extract(inspect_json,'$.layout_review.id') IS ?
+            """, (preset, utcnow_iso(), job_id, utcnow_iso(), review_id)).rowcount == 1
 
     def finish_checkout(self, job_id, checkout_id=None, url=None, *, previous=None):
         with self.connect() as conn:
