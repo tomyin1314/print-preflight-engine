@@ -48,8 +48,8 @@
   <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-label="{{ '检查我的 PDF' if cn else 'Check my PDF' }}">
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5"/></svg>
-    <p class="dropzone-title">{{ '检查我的 PDF' if cn else 'Check my PDF' }}</p>
-    <small>{{ '拖入文件或点击选择，无需注册' if cn else 'Drop a file or choose one. No account needed.' }}</small>
+    <p class="dropzone-title">{{ '免费检查我的 PDF' if cn else 'Check my PDF for free' }}</p>
+    <small>{{ '点击选择或拖入文件，无需注册' if cn else 'Choose or drop a PDF. No sign-up.' }}</small>
     <p class="dropzone-sub">
       {{ t.drop_sub_2 }}
     </p>
@@ -58,7 +58,7 @@
   </div>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
-    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复示例 · 无需上传' if lang == 'zh' else 'See a sample fix · No upload needed' }}</button>
+    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
     <details class="recover-drawer">
       <summary>{{ '选择其他修复示例' if lang == 'zh' else 'Explore all three sample fixes' }}</summary>
       <div class="proof-controls">
@@ -90,6 +90,7 @@
     <div>
       <strong id="loading-title">{{ t.loading_title_init }}</strong>
       <p id="loading-sub" class="muted">{{ t.loading_sub_init }}</p>
+      <button type="button" id="sample-back" class="btn-ghost hidden">{{ '返回免费检查' if cn else 'Back to free check' }}</button>
       <button type="button" id="wait-back" class="btn-ghost hidden">{{ '返回最近任务，稍后查看' if lang == 'zh' else 'Return to recent files' }}</button>
     </div>
   </div>
@@ -191,13 +192,6 @@
       <p class="muted">{{ t.unfixable_help }}</p>
     </div>
 
-    <div id="proof-area" class="hidden">
-      <button type="button" class="btn-ghost" id="preview-button">{{ '免费预览一页修复效果' if lang == 'zh' else 'Preview a corrected page for free' }}</button>
-      <span class="muted" id="preview-setting"></span>
-      <span class="muted" role="status" id="preview-status"></span>
-      <section id="comparison" class="hidden" aria-live="polite"></section>
-      <button id="demo-upload" type="button" class="btn-primary hidden">{{ "免费检查我的 PDF" if cn else "Check my PDF for free" }}</button>
-    </div>
     <fieldset id="output-options" class="output-options hidden">
       <legend>{{ '确认印刷文件设置' if cn else 'Choose your print settings' }}</legend>
       <div>
@@ -222,6 +216,13 @@
       </div>
       <p class="muted" id="preset-hint"></p>
     </fieldset>
+    <div id="proof-area" class="hidden">
+      <button type="button" class="btn-ghost" id="preview-button">{{ '免费预览一页修复效果' if lang == 'zh' else 'Preview a corrected page for free' }}</button>
+      <span class="muted" id="preview-setting"></span>
+      <span class="muted" role="status" id="preview-status"></span>
+      <section id="comparison" class="hidden" aria-live="polite"></section>
+      <button id="demo-upload" type="button" class="btn-primary hidden">{{ "免费检查我的 PDF" if cn else "Check my PDF for free" }}</button>
+    </div>
     <p id="layout-decision" role="status" class="hidden"></p>
     <label class="choice-line hidden" id="layout-line">
       <input id="confirm-layout" type="checkbox" autocomplete="off">

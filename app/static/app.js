@@ -517,7 +517,14 @@
   }
   let viewedSample = "";
   const example = cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
-    /icc-profile|flatten-pdf-transparency|inkcap-vs-printpdfx/.test(location.pathname) ? "colour" : "cover";
+    /icc-profile|canva-to-pdf-x|flatten-pdf-transparency|inkcap-vs-printpdfx/.test(location.pathname) ? "colour" : "cover";
+  const sampleTitles = {
+    cover: zh("See an ink fix · No upload", "查看降墨效果 · 无需上传"),
+    colour: zh("Compare ICC & transparency · No upload", "查看 ICC 和透明层对比 · 无需上传"),
+    interior: zh("See KDP bleed before & after · No upload", "查看 KDP 出血对比 · 无需上传")
+  };
+  demoButton.textContent = sampleTitles[example];
+  const sampleBack = byId("sample-back");
   demoButton.addEventListener("click", () => showSample(example));
   document.querySelectorAll("[data-sample]").forEach(button => {
     button.addEventListener("click", () => showSample(button.dataset.sample));
@@ -526,16 +533,30 @@
     record("sample_clicked");
     hide(errorPanel); hide(uploadPanel); hide(recoveryArea); show(loadingPanel);
     loadingTitle.textContent = zh("Checking the two-page sample…","正在检查两页示例…");
-    loadingSub.textContent = zh("No upload or payment required.","无需上传或付款。");
+    loadingSub.textContent = zh("Preparing a before-and-after view. This example uses test artwork. No upload needed.", "正在准备示例对比，无需上传你的文件。");
+    const controller = new AbortController();
+    sampleBack.onclick = () => controller.abort();
+    show(sampleBack);
+    const timeout = setTimeout(() => controller.abort("timeout"), 30000);
     try {
-      const resp=await fetch("/api/sample?scenario="+scenario);
+      const resp = await fetch("/api/sample?scenario=" + scenario, {signal: controller.signal});
       if (!resp.ok) throw new Error();
-      renderJob(await resp.json(), null);
+      const sample = await resp.json();
+      controller.signal.throwIfAborted();
+      renderJob(sample, null);
       viewedSample = scenario;
       record("sample_viewed");
     } catch (_) {
-      show(uploadPanel); show(recoveryArea);
-      showError(zh("Sample unavailable. Please try later.", "示例暂时不可用，请稍后重试。"));
+      hide(loadingPanel); show(uploadPanel); show(recoveryArea);
+      if (controller.signal.aborted && controller.signal.reason !== "timeout") {
+        demoButton.focus();
+      } else {
+        showError(zh("Sample unavailable. Retry or check your own PDF for free.", "示例暂不可用。可重试或免费检查自己的 PDF。"));
+      }
+    } finally {
+      clearTimeout(timeout);
+      sampleBack.onclick = null;
+      hide(sampleBack);
     }
   }
   previewButton.addEventListener("click", async () => {
@@ -544,6 +565,7 @@
     const seq = previewSequence;
     previewButton.disabled = true;
     previewFailed = true;
+    hide(checkoutPanel);
     previewStatus.dataset.busy = "yes";
     dpiConsent.checked = consent.checked = false;
     dpiConsent.disabled = consent.disabled = true;
@@ -569,7 +591,7 @@
     if (!part.value) {
       colour.disabled = false;
       byId("preset-hint").textContent = byId("preview-setting").textContent =
-        zh("Select the PDF file type below before previewing.", "请先在下方选择 PDF 文件类型，再预览。");
+        zh("Choose the file type above to preview a page.", "请先在上方选择文件类型，再预览。");
       byId("confirm-summary").textContent = "";
       return;
     }
@@ -589,7 +611,7 @@
     byId("preset-hint").textContent = edge.value === "unknown"
       ? zh("Check your printer’s template first. Use bleed for artwork reaching the cut edge.","请先核对印刷模板。画面延伸至裁切边时需要出血。")
       : summary+" · "+note;
-    byId("preview-setting").textContent = edge.value === "unknown" ? zh("Choose bleed below to preview.","请先选择出血方式。") : summary;
+    byId("preview-setting").textContent = edge.value === "unknown" ? zh("Choose a bleed setting above to preview.","请先在上方选择出血方式。") : summary;
     byId("confirm-summary").textContent = zh("I confirm these settings. ","我确认以下设置。")+summary;
   }
 
@@ -644,8 +666,8 @@
   function reportActions({held, blocked, needsChoice, needsProof, level}) {
     const sections = [
       ["guidance",zh("Summary","检查结论")], ["notice-review",zh("Message","退稿通知")],
-      ["layout-panel",zh("KDP layout","KDP 版面")], ["proof-area",zh("Preview","修复预览")],
-      ["output-options",zh("Print settings","印刷设置")], ["layout-line",zh("Layout review","核对版面")],
+      ["layout-panel",zh("KDP layout","KDP 版面")], ["output-options",zh("Print settings","印刷设置")],
+      ["proof-area",zh("Preview","修复预览")], ["layout-line",zh("Layout review","核对版面")],
       ["optional-line",zh("Optional conversion","可选转换")], ["dpi-line",zh("Image quality","图片质量")],
       ["checkout-panel",zh("Order summary","订单确认")], ["page-guide",zh("Page guide","页码指引")],
       ["technical",zh("Technical details","技术明细")]
@@ -820,10 +842,10 @@
     const needsChoice = !part.value || edge.value === "unknown";
     if (editing) {
       explainPreset();
-      checkoutPanel.classList.toggle("hidden", !canBuy || (partial && !dpiConsent.checked) || (optIn && !optional.checked));
+      checkoutPanel.classList.toggle("hidden", !canBuy || needsChoice || previewFailed || (partial && !dpiConsent.checked) || (optIn && !optional.checked));
       previewButton.disabled = blocked || needsChoice || previewStatus.dataset.busy === "yes";
       reportActions({held,blocked,needsChoice,needsProof,level});
-      if (!checkoutPanel.classList.contains("hidden") && !needsChoice && !previewFailed && !offered.has(currentJob.job_id)) {
+      if (!checkoutPanel.classList.contains("hidden") && !offered.has(currentJob.job_id)) {
         offered.add(currentJob.job_id);
         record("checkout_offered", currentJob, currentToken);
       }
