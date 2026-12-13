@@ -116,7 +116,8 @@
     noticePanel?.addEventListener("toggle", () => {
       if (noticePanel.open) record("notice_opened");
     });
-    for (const link of document.querySelectorAll('a[href^="/privacy"]')) {
+    for (const link of document.querySelectorAll("a[href]")) {
+      if (link.origin !== location.origin || link.pathname !== "/privacy") continue;
       link.addEventListener("click", () => record("privacy_clicked"));
     }
     if ("IntersectionObserver" in window) {
