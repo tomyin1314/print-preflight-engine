@@ -87,6 +87,7 @@
       sent = true;
       clearTimeout(timer);
       record("view_engaged");
+      record(event ? "engaged_input" : "engaged_timer");
       document.removeEventListener("visibilitychange", watch);
       for (const type of ["pointerdown","keydown"]) document.removeEventListener(type, engaged);
     }
@@ -97,6 +98,42 @@
     document.addEventListener("visibilitychange", watch);
     for (const type of ["pointerdown","keydown"]) document.addEventListener(type, engaged);
     watch();
+  }
+
+  // Passive visibility and picker intent are separate from the existing engagement metric.
+  if (view) {
+    for (const input of [fileInput, document.getElementById("layout-file")].filter(Boolean)) {
+      input.addEventListener("click", () => {
+        input.value = ""; // A repeat selection is a selection, not a cancel.
+        record("picker_opened");
+      });
+      input.addEventListener("cancel", () => record("picker_cancelled"));
+      input.addEventListener("change", () => {
+        if (input.files.length) record("picker_selected");
+      });
+    }
+    const noticePanel = document.getElementById("notice-panel");
+    noticePanel?.addEventListener("toggle", () => {
+      if (noticePanel.open) record("notice_opened");
+    });
+    for (const link of document.querySelectorAll('a[href^="/privacy"]')) {
+      link.addEventListener("click", () => record("privacy_clicked"));
+    }
+    if ("IntersectionObserver" in window) {
+      let inView = false;
+      const reportVisibility = () => {
+        if (!inView || document.visibilityState !== "visible") return;
+        observer.disconnect();
+        document.removeEventListener("visibilitychange", reportVisibility);
+        record("upload_visible");
+      };
+      const observer = new IntersectionObserver(([entry]) => {
+        inView = entry.intersectionRatio >= 0.5;
+        reportVisibility();
+      }, {threshold: 0.5});
+      document.addEventListener("visibilitychange", reportVisibility);
+      observer.observe(uploadPanel);
+    }
   }
 
   let currentJob = null;
@@ -485,6 +522,7 @@
     button.addEventListener("click", () => showSample(button.dataset.sample));
   });
   async function showSample(scenario) {
+    record("sample_clicked");
     hide(errorPanel); hide(uploadPanel); hide(recoveryArea); show(loadingPanel);
     loadingTitle.textContent = zh("Checking the two-page sample…","正在检查两页示例…");
     loadingSub.textContent = zh("No upload or payment required.","无需上传或付款。");
@@ -1180,10 +1218,12 @@
       form.append("after_notice", "true");
     }
 
+    let failureStage = "upload_network_error";
     try {
       const headers = baseline ? {"X-Job-Token":currentToken} : {};
       const resp = await fetch("/api/inspect", { method: "POST", headers, body: form });
-      const data = await resp.json().catch(() => ({}));
+      failureStage = resp.ok ? "upload_response_error" : "upload_http_error";
+      const data = resp.ok ? await resp.json() : await resp.json().catch(() => ({}));
       if (!resp.ok) {
         throw new Error(data.detail || fmt(t.err_inspect_fallback || "Inspection failed (HTTP {status})", { status: resp.status }));
       }
@@ -1193,6 +1233,7 @@
       clearNotice();
       renderJob(data, data.token, baseline);
     } catch (err) {
+      record(failureStage);
       if (baseline) {
         hide(loadingPanel);
         show(reportPanel);
@@ -1205,7 +1246,9 @@
     }
   }
 
-  uploadPanel.addEventListener("click", () => fileInput.click());
+  uploadPanel.addEventListener("click", event => {
+    if (event.target !== fileInput) fileInput.click();
+  });
   uploadPanel.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
   });
@@ -1215,7 +1258,10 @@
   uploadPanel.addEventListener("drop", (e) => {
     e.preventDefault();
     uploadPanel.classList.remove("drag-over");
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      record("file_dropped");
+      handleFile(e.dataTransfer.files[0]);
+    }
   });
 
   byId("demo-upload").addEventListener("click", () => {
@@ -1223,6 +1269,7 @@
     uploadPanel.focus();
     fileInput.click();
   });
+  if (view) record("script_ready");
   if (btnNewFile) btnNewFile.addEventListener("click", resetToUpload);
   if (btnRetryUpload) btnRetryUpload.addEventListener("click", resetToUpload);
 

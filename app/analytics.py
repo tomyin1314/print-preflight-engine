@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import re
 from collections import Counter, defaultdict, deque
+from typing import Literal, get_args
 from urllib.parse import urlsplit
 
 from app.i18n import SEO_COPY
@@ -86,11 +87,20 @@ def rapid_views(pages):
     return hits
 
 
-def view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days):
+EntryEvent = Literal[
+    "script_ready", "upload_visible", "engaged_timer", "engaged_input",
+    "picker_opened", "picker_cancelled", "picker_selected", "file_dropped",
+    "notice_opened", "sample_clicked", "privacy_clicked",
+    "upload_network_error", "upload_http_error", "upload_response_error",
+]
+ENTRY_EVENTS = frozenset(get_args(EntryEvent))
+
+
+def view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days, entry_actions):
     """One observation per page render. Only count a purchase on its originating job."""
     quality, funnel = Counter(), Counter()
     rapid = rapid_views(pages)
-    for index, (stamp, ip, path, view, bot, channel, day) in enumerate(pages):
+    for index, (stamp, ip, path, view, bot, channel, day, tracked) in enumerate(pages):
         events = actions.get(view, set())
         if ip and ip in qa_ips:
             quality["qa_network_overlap"] += 1
@@ -105,7 +115,20 @@ def view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings
         else:
             bucket = "unconfirmed"
         quality[bucket] += 1
+        # These observations never qualify a view as engaged. Attribute to the
+        # current page, not the previous tab landing carried by first-touch.
+        entry = []
+        if tracked and view and bucket in {"effective", "unconfirmed"}:
+            signals = entry_actions.get(view, set())
+            entry = ["entry_pages", *("entry_" + name for name in signals)]
+            entry.extend("entry_" + k for k in events if k in {
+                "file_selected", "sample_viewed", "notice_analyzed", "file_too_large",
+                "inspect_attempt", "inspect_completed", "inspect_failed"})
+            if {"picker_cancelled", "picker_opened"} <= signals and "file_selected" not in events and not (
+                    {"picker_selected", "file_dropped"} & signals):
+                entry.append("entry_cancel_only")
         for target in (totals, channels[channel], landings[path], days[day]):
+            target.update(entry)
             target[bucket] += 1
             if bucket in {"declared_bot", "rapid"}:
                 target["suspected"] += 1
@@ -225,6 +248,7 @@ def experiment(conn, start=None):
     eligible, seen = {}, set()
     uploads, notice_views, flagged = {}, set(), set()
     pages, qa_ips = [], set()
+    entry_actions = defaultdict(set)
     actions, tasks = defaultdict(set), defaultdict(set)
     # Attribute later events to the original inspection, even across midnight
     # or a window boundary. Never treat the payment transport as a channel.
@@ -247,7 +271,7 @@ def experiment(conn, start=None):
     for row in rows:
         kind, job, ip = row["event_type"], row["job_id"], row["client_ip_hash"]
         counts[kind] += 1
-        if kind not in STAGES and kind not in VISIT_EVENTS:
+        if kind not in STAGES and kind not in VISIT_EVENTS and kind not in ENTRY_EVENTS:
             continue
         if row["flagged"]:
             flagged.add(job)
@@ -283,13 +307,17 @@ def experiment(conn, start=None):
                 qa_ips.add(ip)
             continue
         view = touch.get("view")
+        if kind in ENTRY_EVENTS:
+            if view:
+                entry_actions[view].add(kind)
+            continue
         if kind == "notice_analyzed" and view:
             notice_views.add(view)
         if kind == "inspect_completed" and meta.get("series"):
             uploads[job] = meta
         if kind == "page_view":
             pages.append((dt.datetime.fromisoformat(row["created_at"]), ip, landing,
-                          view, meta.get("suspected_agent"), channel, day))
+                          view, meta.get("suspected_agent"), channel, day, meta.get("entry_tracking")))
         elif view and kind in VISIT_EVENTS:
             actions[view].add(kind)
         elif view and kind == "inspect_completed":
@@ -318,7 +346,7 @@ def experiment(conn, start=None):
                 intent_ips.add(eligible[job])
         for bucket in (totals, channels[channel], landings[landing], days[day]):
             bucket.update(stages)
-    traffic, funnel = view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days)
+    traffic, funnel = view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days, entry_actions)
     # Count only same-window tasks with all three server milestones.
     # Neither refund review nor the customer's receipt can be inferred from a download request.
     delivered = sum(

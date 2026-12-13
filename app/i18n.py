@@ -706,7 +706,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                         "heading": "2. 技术日志与防滥用限流",
                         "paragraphs": [
                             "为防止恶意刷量与服务器过载，我们会使用服务端随机加盐后的单向 SHA-256 哈希处理来访 IP 地址用于小时频控与匿名漏斗统计，不存储明文 IP 地址。",
-                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。仅记录是否有交互或连续可见 10 秒，以及是否疑似自动访问，不记录按键内容、点击位置或完整浏览器标识。",
+                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。我们记录疑似自动访问、页面初始化、首次交互或连续可见 10 秒、上传区可见、选择或取消文件、拖放、打开通知分析、示例和隐私链接，以及上传错误类别。行为统计不记录文件名、通知原文、错误正文、按键内容、点击位置或完整浏览器标识。",
                             "浏览器使用 inkcap_lang 记住语言偏好，localStorage 保留 24 小时内的任务恢复记录。sessionStorage 在当前标签页最多保留 24 小时的来源、媒介、活动及入口页标签，用于汇总访问和转化。你可随时清除这些记录。",
                         ],
                     },
@@ -933,7 +933,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "heading": "2. Technical Data, Rate Limiting & Cookies",
                     "paragraphs": [
                         "To prevent server abuse, we store a salted one-way SHA-256 hash of request IP addresses solely for hourly rate limiting and aggregate funnel counts; raw IP addresses are not stored in our database.",
-                        "Each tool page gets a random view ID to connect that page with checks started there. We record a single signal for interaction or 10 seconds of continuous visibility and a suspected automation flag. We do not log keystrokes, click coordinates or full browser identifiers.",
+                        "Each tool page gets a random view ID to connect that page with checks started there. We count suspected automated visits, tool initialization, first interaction or 10 seconds of visibility, upload area visibility, file picker opens, selections, cancellations, drops, use of the message checker, samples and privacy link, and upload error categories. These events exclude filenames, rejection text, error messages, keystrokes, click coordinates and full browser identifiers.",
                         "We use an optional language cookie (inkcap_lang) and localStorage for 24-hour job recovery. For aggregate conversion statistics, sessionStorage remembers source, medium, campaign and landing page labels in this tab for up to 24 hours. You can clear these entries at any time.",
                     ],
                 },

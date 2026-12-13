@@ -68,6 +68,12 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 <small>按本期发起的页面去重，各步须满足上一步。体检后只串联同一任务，预览可跳过。跨期任务、未上报选文件或无法关联页面的订单仍计入下方业务统计。</small></section>
 </div>
 <div class="split">
+<section><h2>上传前的行为</h2><div id="entry-actions"></div>
+<small>按本期新版页面去重，排除 QA 和疑似自动访问。上传区至少一半进入可见页面时记一次。首次互动和停留计时按最先触发的信号区分。未收到事件也可能是网络、缓存或拦截所致。</small></section>
+<section><h2>选择文件与上传结果</h2><div id="entry-outcomes"></div>
+<small>按页面统计，行为可以重叠，不能相加。取消仅统计浏览器明确上报且同页未选文件的情况。拖放可跳过选择器。网络错误表示浏览器未取得响应，HTTP 错误可能与服务端检查失败重叠。</small></section>
+</div>
+<div class="split">
 <section><h2>退稿分析与回源修改</h2><div id="diagnosis"></div>
 <small>通知按展示原文分析结果的页面去重，示例和自行描述不计。分析后上传要求同页保留该结果并成功检查原稿。稿件以本期首次上传的原稿为准，只有从「上传修改稿并对比」进入才会关联。重新独立上传将另算一份。建议核对包括技术检查提示回源或版面存在需核对的页面。</small></section>
 <section><h2>修改稿复核与付费交付</h2><div id="revision-flow"></div>
@@ -101,11 +107,14 @@ function table(id,rows,label,name) {
   root.replaceChildren();
   if (!rows.length) {add(root,"p","本期暂无数据"); return;}
   const t = add(root,"table"), head = add(t,"tr");
-  for (const s of [label,"访问","有效浏览","疑似自动","示例","选文件","上传尝试","体检","查看报告","技术可修任务","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率","原稿","逐页检查","修改稿","复核","复核后实付"]) add(head,"th",s);
+  for (const s of [label,"访问","有效浏览","疑似自动","新版页面","上传区可见","打开选择器","取消且未选","示例","选文件","上传尝试","体检","查看报告","技术可修任务","预览","点击付款","结算","实付","修复成功","下载请求","完整发送","缺陷结算率","原稿","逐页检查","修改稿","复核","复核后实付"]) add(head,"th",s);
   for (const r of rows.sort((a,b)=>(b.eligible||0)-(a.eligible||0)||(b.inspections||0)-(a.inspections||0))) {
     const tr = add(t,"tr");
     add(tr,"td",name(r));
-    for (const k of ["page_view","effective","suspected","sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
+    for (const k of ["page_view","effective","suspected"]) add(tr,"td",r[k]||0);
+    for (const k of ["entry_pages","entry_upload_visible","entry_picker_opened","entry_cancel_only"])
+      add(tr,"td",r.entry_pages ? r[k]||0 : "—");
+    for (const k of ["sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
     add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
     for (const k of ["original_uploads","layout_checks","revision_uploads","revision_layout_checks","revision_payments"]) add(tr,"td",r[k]||0);
   }
@@ -140,6 +149,26 @@ function render(m) {
       add(line,"b",denominator === undefined ? count : count+" / "+denominator+" · "+share(count,denominator));
     }
   }
+  const entryCount = v.entry_pages || 0;
+  function entryLines(id, pairs) {
+    const rows = pairs.map(([label,key]) => [label, entryCount ? v["entry_"+key]||0 : "—"]);
+    metricLines(id,rows);
+    if (!entryCount) add(el(id),"p","本期没有可统计的新版页面，旧版未采集。","detail");
+  }
+  entryLines("entry-actions",[
+    ["新版页面","pages"],["上传功能已初始化","script_ready"],["上传区可见","upload_visible"],
+    ["首次信号为点击或按键","engaged_input"],["首次信号为可见 10 秒","engaged_timer"],
+    ["展开退稿分析","notice_opened"],["分析退稿原文","notice_analyzed"],
+    ["点击示例","sample_clicked"],["示例已展示","sample_viewed"],["点击隐私说明","privacy_clicked"]
+  ]);
+  entryLines("entry-outcomes",[
+    ["打开选择器","picker_opened"],["取消且同页未选文件","cancel_only"],
+    ["通过选择器选定","picker_selected"],["拖入文件","file_dropped"],
+    ["选定文件（含拖放）","file_selected"],["文件超限","file_too_large"],
+    ["服务端记录上传尝试","inspect_attempt"],["体检完成","inspect_completed"],
+    ["网络请求失败","upload_network_error"],["HTTP 错误","upload_http_error"],
+    ["响应解析或展示失败","upload_response_error"],["服务端检查失败","inspect_failed"]
+  ]);
   metricLines("diagnosis",[
     ["分析通知的页面",book.notice_views],
     ["分析后成功上传",book.notice_upload_views,book.notice_views],
@@ -174,6 +203,7 @@ function render(m) {
   }
   add(traffic,"p","疑似自动访问合计 "+q.suspected+" 次，占非 QA 浏览 "+share(q.suspected,total),"detail");
   el("qa").textContent="另列 QA 浏览 "+(m.qa.page_view||0)+"，体检 "+(m.qa.inspections||0)+"，结算 "+(m.qa.checkouts||0)+"，实付 "+(m.qa.payments||0)+"。非 QA 中有 "+(q.qa_network_overlap||0)+" 次与 QA 共用网络标识，保留在原分类。";
+  el("qa").textContent += " QA 事件次数另计，上传区可见 "+(m.qa.upload_visible||0)+"，打开选择器 "+(m.qa.picker_opened||0)+"，取消 "+(m.qa.picker_cancelled||0)+"。";
   const root=el("funnel");
   root.replaceChildren();
   const flow=add(root,"table"), head=add(flow,"tr");
@@ -226,7 +256,7 @@ let pending;
 function clearReport() {
   pending?.abort();
   el("report").hidden = true;
-  for (const id of ["title","period","status","cards","traffic","qa","funnel","bars","channels","landings","progress","criteria","journey","quality"]) el(id).replaceChildren();
+  for (const id of ["title","period","status","cards","traffic","qa","funnel","bars","channels","landings","progress","criteria","journey","quality","entry-actions","entry-outcomes","diagnosis","revision-flow"]) el(id).replaceChildren();
 }
 el("clearButton").onclick = () => {
   clearReport();el("controls").reset();el("message").textContent = "已清除查询结果。";

@@ -30,7 +30,7 @@ from app.creem import (
     verify_creem_signature,
 )
 from app.db import Database
-from app.analytics import page_touch, suspected_agent, upload_touch
+from app.analytics import ENTRY_EVENTS, EntryEvent, page_touch, suspected_agent, upload_touch
 from app.i18n import SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
 from app.service import (
     PreflightService,
@@ -71,7 +71,7 @@ class CheckoutRequest(BaseModel):
 
 
 class Interaction(BaseModel):
-    event: Literal["view_engaged", "sample_viewed", "file_selected", "file_too_large", "report_viewed",
+    event: EntryEvent | Literal["view_engaged", "sample_viewed", "file_selected", "file_too_large", "report_viewed",
                    "checkout_clicked", "download_clicked", "notice_analyzed", "checkout_offered",
                    "revision_clear", "revision_remaining", "revision_inconclusive", "revision_new"]
     job_id: str | None = None
@@ -292,7 +292,7 @@ def create_app(
         path = request.url.path
         touch = {**page_touch(request, path), "view": secrets.token_hex(12)}
         db.log_event("page_view", client_ip_hash=_req_ip_hash(request),
-                     meta={"path": path, "lang": lang, "touch": touch,
+                     meta={"path": path, "lang": lang, "touch": touch, "entry_tracking": True,
                            "suspected_agent": suspected_agent(request.headers.get("user-agent", ""))})
         return touch
 
@@ -444,7 +444,7 @@ def create_app(
         ip = _req_ip_hash(request)
         if db.count_recent_events(body.event, ip, 3600) >= max(60, cfg.rate_limit_per_hour * 5):
             raise HTTPException(429, "Event limit reached.")
-        if body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large", "notice_analyzed"}:
+        if body.event in ENTRY_EVENTS or body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large", "notice_analyzed"}:
             db.log_event(body.event, client_ip_hash=ip, meta={"touch": upload_touch(body.touch)})
         else:
             job = _require_job_token(db.get_job(body.job_id or ""), x_job_token)

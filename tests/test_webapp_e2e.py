@@ -1435,6 +1435,53 @@ def test_view_quality_and_job_funnel(tmp_path):
             assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%'").fetchone()
 
 
+def test_upload_entry_separates_exposure_cancellation_and_qa(tmp_path):
+    import re
+
+    app = create_app(settings=_make_settings(tmp_path))
+    db = app.state.db
+    with TestClient(app) as client:
+        def visit(agent="Mozilla", path="/"):
+            html = client.get(path, headers={"User-Agent": agent}).text
+            return json.loads(re.search(r"touch: (\{.*?\}),", html)[1])
+
+        def send(touch, *names):
+            for name in names:
+                body = {"event": name, "touch": json.dumps(dict(touch, filename="private-marker"))}
+                assert client.post("/api/events", json=body).status_code == 204
+
+        idle = visit()
+        send(idle, "script_ready", "upload_visible", "upload_visible")
+        assert not db.experiment_metrics()["traffic"].get("effective")
+        cancel = visit()
+        send(cancel, "view_engaged", "engaged_input", "picker_opened", "picker_cancelled", "privacy_clicked")
+        retry = visit()
+        send(retry, "view_engaged", "engaged_timer", "picker_opened", "picker_cancelled",
+             "picker_opened", "picker_selected", "file_selected", "upload_network_error",
+             "notice_opened", "sample_clicked", "sample_viewed")
+        send(visit(), "file_dropped", "file_selected", "upload_http_error", "upload_response_error")
+        send(visit("Googlebot/2.1"), "upload_visible", "picker_opened")
+        send(visit(path="/?utm_campaign=qa"), "upload_visible", "picker_opened", "picker_cancelled")
+        db.log_event("page_view", meta={"touch": {"view": "e" * 24}})
+        send(dict(idle, view="e" * 24), "picker_opened")
+        result = db.experiment_metrics()
+        totals = result["totals"]
+        assert totals["entry_pages"] == 4 and totals["entry_upload_visible"] == 1
+        assert totals["entry_picker_opened"] == 2 and totals["entry_cancel_only"] == 1
+        assert totals["entry_picker_selected"] == totals["entry_file_dropped"] == 1
+        assert totals["entry_file_selected"] == 2 and totals["entry_sample_viewed"] == 1
+        assert totals["entry_upload_network_error"] == totals["entry_upload_http_error"] == 1
+        assert totals["entry_upload_response_error"] == totals["entry_privacy_clicked"] == 1
+        assert totals["entry_notice_opened"] == totals["entry_sample_clicked"] == 1
+        assert totals["entry_engaged_input"] == totals["entry_engaged_timer"] == 1
+        assert result["qa"]["picker_cancelled"] == 1
+        assert sum(x.get("entry_picker_opened", 0) for x in result["by_landing"]) == 2
+        assert sum(x.get("entry_cancel_only", 0) for x in result["by_channel"]) == 1
+        assert idle["view"] not in json.dumps(result)
+        with db.connect() as conn:
+            assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%'").fetchone()
+
+
 def test_rapid_views_and_legacy_boundaries(tmp_path):
     db = create_app(settings=_make_settings(tmp_path)).state.db
     for i in range(5):
