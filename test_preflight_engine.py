@@ -27,6 +27,51 @@ def gs_bin() -> str:
     return find_ghostscript()
 
 
+def test_icc_simulation_keeps_file_verdict_and_peak_page(tmp_path, gs_bin):
+    from app.service import summarize_issues, serialize_report
+
+    src, fixed = tmp_path / "source.pdf", tmp_path / "fixed.pdf"
+    doc = canvas.Canvas(str(src), pagesize=(144, 144))
+    for fill in [(0, 0, 0, 1), (.9, .85, .75, .9)]:
+        doc.setFillColor(CMYKColor(*fill))
+        doc.rect(12, 12, 120, 120, stroke=0, fill=1)
+        doc.showPage()
+    doc.save()
+    pre = inspect_pdf(src, gs_exe=gs_bin, tac_dpi=72)
+    assert pre.max_tac_pct > 330
+    assert pre.ink_comparison["page"] == 2 and pre.ink_comparison["dpi"] == 72
+    assert pre.ink_comparison["source"] == "assumed"
+    assert pre.ink_comparison["crpc1"] < 240 < pre.ink_comparison["gracol"]
+    fix_pdf(src, fixed, ICC_CRPC1, ICC_GRACOL, bleed_mode="none", gs_exe=gs_bin, workers=1)
+    post = inspect_pdf(fixed, gs_exe=gs_bin)
+    sim = summarize_issues(serialize_report(post))["ink_comparison"]
+    assert sim["source"] == "embedded" and "CRPC1" in sim["profile"]
+    assert sim["page"] == 2 and sim["dpi"] == 100
+    assert sim["crpc1"] == pytest.approx(post.max_tac_pct, abs=1)
+    assert sim["crpc1"] < 240 < sim["gracol"]
+    assert post.passed_strict_ingramspark and not post.errors
+    assert "ink" not in post.tac_pages[1]["flags"]
+
+    from app.preview import compare
+    proof = compare(fixed, 2, "no_bleed_cmyk", gs_bin, tmp_path)
+    for item in (proof["before_ink"], proof["after_ink"]):
+        assert item["page"] == 2 and item["source"] == "embedded"
+        assert item["crpc1"] < 240 < item["gracol"]
+
+
+def test_ink_simulation_unavailable_is_not_zero(tmp_path, gs_bin, monkeypatch):
+    import subprocess
+    import preflight_engine as pe
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired("gs", 6)
+
+    monkeypatch.setattr(pe.subprocess, "run", timeout)
+    for source in ("assumed", "invalid"):
+        data = pe._compare_ink_profiles(tmp_path / "test.pdf", gs_bin, 1, 100, source, None)
+        assert data["crpc1"] is None and data["gracol"] is None
+
+
 def test_baseline_hell_5p_catches_all_injected_defects(gs_bin: str) -> None:
     rep = inspect_pdf(HELL_5P, gs_exe=gs_bin)
     assert rep.passed_strict_ingramspark is False
@@ -287,7 +332,10 @@ def test_50_page_color_book_under_30s(tmp_path: Path, gs_bin: str) -> None:
     )
     assert meta["timings_sec"]["total"] < 30.0, meta["timings_sec"]
     assert meta["output_size_kb"] < 15_000.0  # Well under 15 MB for 50 full-color 300 DPI pages
-    rep = inspect_pdf(out, gs_exe=gs_bin, tac_sample_pages=10)
+    sampled = inspect_pdf(out, gs_exe=gs_bin, tac_sample_pages=10)
+    assert len(sampled.tac_pages) == 10 and not sampled.passed_strict_ingramspark
+    rep = inspect_pdf(out, gs_exe=gs_bin)
+    assert len(rep.tac_pages) == 50
     assert rep.passed_strict_ingramspark is True, rep.errors
     assert rep.page_count == 50
     assert rep.max_tac_pct <= 240.0

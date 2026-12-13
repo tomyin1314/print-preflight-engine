@@ -83,13 +83,20 @@ def compare(path, number, preset_name, gs, workdir):
             if index:
                 subset.add_blank_page(page_size=(144, 144))
             subset.pages.append(pdf.pages[number-1])
+            intents = pdf.Root.get("/OutputIntents")
+            if isinstance(intents, pikepdf.Array) and len(intents):
+                # Copy the document's colour reference as well as its page resources.
+                subset.Root.OutputIntents = subset.copy_foreign(pdf.make_indirect(intents))
             subset.save(src)
         pe.fix_pdf(src, out, PROFILES_DIR / preset.target_icc, PROFILES_DIR / preset.source_cmyk_icc,
                    condition_id=preset.condition_id, condition_desc=preset.condition_desc,
                    color_mode=preset.color_mode, bleed_mode=preset.bleed_mode, gs_exe=gs, workers=1)
-        post = pe.inspect_pdf(out, gs_exe=gs)
+        post = pe.inspect_pdf(out, gs_exe=gs, comparison_page=index + 1)
         masks = {}
-        pre = pe.inspect_pdf(src, gs_exe=gs, ink_masks=masks)
+        pre = pe.inspect_pdf(src, gs_exe=gs, ink_masks=masks, comparison_page=index + 1)
+        for report in (pre, post):
+            if report.ink_comparison:
+                report.ink_comparison["page"] = number
         mask = masks.get(index + 1)
         spine = ("right" if index else "left") if preset.bleed_mode == "kdp_interior" else None
         with fitz.open(src) as original:
@@ -108,5 +115,6 @@ def compare(path, number, preset_name, gs, workdir):
                     spine=spine,
                     spine_before=thumbnail(src, index, spine=spine) if spine else None,
                     spine_after=thumbnail(out, index, spine=spine) if spine else None,
+                    before_ink=pre.ink_comparison, after_ink=post.ink_comparison,
                     after_tac=post.tac_pages[index]["max_tac_pct"], size=size,
                     passed=post.passed_strict_ingramspark)

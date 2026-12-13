@@ -177,6 +177,7 @@ class PreflightReport:
     p999_tac_pct: float = 0.0
     pct_pixels_over_240: float = 0.0
     tac_method: str = ""
+    ink_comparison: dict[str, Any] | None = None
     tac_pages: list[dict] = field(default_factory=list)
     pdfx_checks_passed: bool = False
     pure_black_text_sample: dict[str, float] | None = None
@@ -514,6 +515,40 @@ def _measure_tac_and_swatches(
     )
 
 
+def _compare_ink_profiles(pdf_path: Path, gs: str, page: int, dpi: int,
+                          source: str, profile: str | None) -> dict[str, Any]:
+    """Re-separate just the peak page. Never use simulated values for delivery checks."""
+    result = dict(page=page, dpi=dpi, source=source, profile=profile, crpc1=None, gracol=None)
+    if source == "invalid":
+        return result
+
+    profiles = Path(__file__).resolve().parent / "profiles"
+    gracol = profiles / "GRACoL2006_Coated1v2.icc"
+    source_arg = "-dUsePDFX3Profile" if source == "embedded" else f"-sDefaultCMYKProfile={gracol}"
+    with tempfile.TemporaryDirectory() as td:
+        for key, target in (("crpc1", profiles / "CGATS21_CRPC1.icc"), ("gracol", gracol)):
+            if not target.is_file() or (source == "assumed" and not gracol.is_file()):
+                continue
+            raster = Path(td) / f"{key}.tif"
+            try:
+                subprocess.run(
+                    [gs, "-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=tiff32nc",
+                     "-dUseCropBox", f"-r{dpi}", f"-dFirstPage={page}", f"-dLastPage={page}",
+                     source_arg, f"-sOutputICCProfile={target}", f"-sOutputFile={raster}", str(pdf_path)],
+                    check=True, timeout=6, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                with Image.open(raster) as im:
+                    if im.mode != "CMYK":
+                        continue
+                    # Sum in integer units before scaling to avoid 8-bit overflow.
+                    peak = np.asarray(im).sum(axis=-1, dtype=np.uint16).max()
+                    result[key] = round(int(peak) * 100 / 255, 1)
+            except (OSError, subprocess.SubprocessError, Image.DecompressionBombError):
+                # An unavailable simulation is not a zero-ink result.
+                continue
+    return result
+
+
 def inspect_pdf(
     pdf_path: Path,
     gs_exe: str | None = None,
@@ -521,6 +556,7 @@ def inspect_pdf(
     tac_sample_pages: int = 0,
     tac_dpi: int = 100,
     ink_masks: dict[int, Image.Image] | None = None,
+    comparison_page: int | None = None,
 ) -> PreflightReport:
     pdf_path = Path(pdf_path)
     icc_hits: list[str] = []
@@ -544,6 +580,7 @@ def inspect_pdf(
         has_pdfx_oi = False
         oi_id = None
         ois = pdf.Root.get("/OutputIntents")
+        ink_profile = None
         checks = []
         if pdf_version != "1.3":
             checks.append(f"Expected PDF 1.3 for PDF/X-1a:2001, found PDF {pdf_version}.")
@@ -562,8 +599,11 @@ def inspect_pdf(
                     from io import BytesIO
                     icc = ImageCms.getOpenProfile(BytesIO(profile.read_bytes())).profile
                     has_pdfx_oi = icc.xcolor_space.strip() == "CMYK"
+                    if has_pdfx_oi:
+                        ink_profile = (icc.profile_description or oi_id).strip()[:96]
             except (OSError, ValueError, ImageCms.PyCMSError, pikepdf.PdfError):
                 has_pdfx_oi = False
+        ink_source = "embedded" if has_pdfx_oi else ("invalid" if ois else "assumed")
         if not has_pdfx_oi:
             checks.append("InkCap requires a single /GTS_PDFX output intent with an identifier and readable CMYK profile.")
 
@@ -688,6 +728,13 @@ def inspect_pdf(
         trim_offset_y_pt=trim_offset_y_pt,
     )
 
+    comparison = None
+    if gs_exe and measurements:
+        peak = max(measurements, key=lambda row: row["max_tac_pct"])
+        comparison = _compare_ink_profiles(
+            pdf_path, gs_exe, comparison_page or peak["page"], tac_dpi, ink_source, ink_profile,
+        )
+
     low_pages = {x.page for x in low_dpi}
     for m in measurements:
         flags = page_flags[m["page"]]
@@ -772,6 +819,7 @@ def inspect_pdf(
         p999_tac_pct=p999_tac,
         pct_pixels_over_240=pct_over,
         tac_method=tac_method,
+        ink_comparison=comparison,
         tac_pages=measurements,
         pdfx_checks_passed=not checks,
         pure_black_text_sample=blk_txt,

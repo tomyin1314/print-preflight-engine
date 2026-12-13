@@ -330,7 +330,60 @@
     previewStatus.textContent = "";
     previewButton.disabled = false;
   }
-  function renderGuide(pre) {
+  function profileComparison(scans) {
+    const available = scans.filter(item => item.scan);
+    if (!available.length) return null;
+    const box = document.createElement("details");
+    box.className = "page-guide ink-comparison";
+    const heading = document.createElement("summary");
+    const first = available[0].scan;
+    heading.textContent = zh("ICC output comparison", "ICC 输出对比") +
+      (available.length === 1 ? zh(" · Page ", " · 第 ") + first.page + zh("", " 页") : "");
+    box.append(heading);
+    const note = text => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      box.append(p);
+    };
+    for (const {label, scan, peak} of available) {
+      const source = scan.source === "embedded"
+        ? zh("Embedded profile · ", "内嵌输出配置 · ") + scan.profile
+        : scan.source === "assumed"
+        ? zh("Untagged CMYK assumed to be GRACoL 2006", "未标记的 CMYK 按 GRACoL 2006 模拟")
+        : zh("No usable PDF/X output profile", "无法读取 PDF/X 输出配置");
+      note(label + zh(" · Page ", " · 第 ") + scan.page + zh(" · ", " 页 · ") +
+        scan.dpi + " DPI · Ghostscript · " + source);
+      const list = document.createElement("ul");
+      for (const [name, value] of [
+        [zh("File scan", "文件实测"), peak],
+        [zh("Simulated", "模拟输出") + " · CGATS21 CRPC1", scan.crpc1],
+        [zh("Simulated", "模拟输出") + " · GRACoL 2006 Coated1v2", scan.gracol]
+      ]) {
+        const row = document.createElement("li");
+        const title = document.createElement("span");
+        title.textContent = name;
+        const reading = document.createElement("strong");
+        reading.textContent = Number.isFinite(value) ? value.toFixed(1) + "%" : zh("Unavailable", "未测得");
+        row.append(title, reading);
+        list.append(row);
+      }
+      box.append(list);
+    }
+    note(zh("Only the page shown for each file is simulated. Changing output profiles can raise ink above 240%. Confirm the profile with your printer. Simulations do not change the file verdict.",
+      "每份文件仅模拟所示页面。更换输出配置可能使墨量超过 240%，请与印厂确认目标配置。模拟值不改变文件检测结论。"));
+    return box;
+  }
+
+  function renderGuide(pre, post) {
+    byId("report-ink-comparison")?.remove();
+    const profiles = profileComparison([
+      {label: zh("Original", "原稿"), scan: pre.ink_comparison, peak: pre.max_tac_pct},
+      {label: zh("Converted", "转换稿"), scan: post?.ink_comparison, peak: post?.max_tac_pct}
+    ]);
+    if (profiles) {
+      profiles.id = "report-ink-comparison";
+      pageList.before(profiles);
+    }
     const pages = pre.tac_pages || [];
     const names = {
       TrimBox: zh("Missing trim box", "缺少裁切框"), BleedBox: zh("Missing bleed box", "缺少出血框"),
@@ -343,10 +396,15 @@
       '</b><span>' + row.flags.map(k=>esc(names[k] || k)).join(' · ') + '</span><strong>' +
       row.max_tac_pct.toFixed(1) + '%</strong></li>').join('');
     pageList.innerHTML = '<summary>' + zh('Technical scan · ', '技术检测 · ') + pages.length + '/' + pre.page_count +
-      zh(' pages at 100 DPI · ', ' 页，100 DPI · ') + problem.length +
+      zh(' pages · ', ' 页 · ') + problem.length +
       zh(problem.length===1?' page with notes':' pages with notes', ' 页有提示') + '</summary>' +
       '<p>' + zh("Page findings and peak ink. Shared resources and document-wide issues may only appear in the summary.",
       "逐页列出问题与峰值墨量。共享资源和文档级问题请同时查看汇总。") + '</p><ul>' + rows + '</ul>';
+    if (pre.tac_method) {
+      const method = document.createElement("p");
+      method.textContent = zh("File scan · ", "文件实测 · ") + pre.tac_method;
+      pageList.querySelector("summary").after(method);
+    }
     pageList.open = false;
     show(pageList);
   }
@@ -381,6 +439,11 @@
     }
     addFindings(before, data.findings_before);
     addFindings(after, data.findings_after);
+    const profiles = profileComparison([
+      {label: original, scan: data.before_ink, peak: ink},
+      {label: corrected, scan: data.after_ink, peak: data.after_tac}
+    ]);
+    if (profiles) comparison.append(profiles);
     const range = comparison.querySelector(".proof-range");
     const slider = range.querySelector("input");
     const split = byId("split-proof"), mark = byId("ink-proof"), spine = byId("spine-proof");
@@ -873,7 +936,7 @@
 
     renderFindings(pre);
     renderMetrics(pre);
-    renderGuide(pre);
+    renderGuide(pre, job.post_inspect);
     clearPreview();
     const demo = job.status === "demo";
     initGuidance(job);

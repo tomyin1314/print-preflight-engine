@@ -165,6 +165,8 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "pdfx_version": report.get("pdfx_version"),
         "pdfx_checks_passed": bool(report.get("pdfx_checks_passed")),
         "tac_pages": report.get("tac_pages", []),
+        "tac_method": report.get("tac_method"),
+        "ink_comparison": report.get("ink_comparison"),
         "has_pdfx_output_intent": bool(report.get("has_pdfx_output_intent")),
         "object_icc_count": int(report.get("object_icc_count") or 0),
         "device_rgb_object_count": int(report.get("device_rgb_object_count") or 0),
