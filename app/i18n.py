@@ -264,6 +264,29 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "ingramspark-pdf-rejection-checker": {
+            "slug": "ingramspark-pdf-rejection-checker",
+            "title": "IngramSpark PDF Rejected? Check the Error for Free | InkCap",
+            "meta_description": "Paste an IngramSpark rejection message to find out what to fix in your cover or interior. Check ICC profiles, ink limits and trim errors. No PDF needed to start.",
+            "eyebrow": "BOOK COVERS & INTERIORS · NO SIGN-UP",
+            "h1": "Why did IngramSpark reject my PDF?",
+            "lead": "Find out what to fix before you resubmit.",
+            "default_preset": "ingramspark_cover",
+            "guide_heading": "What to fix before resubmitting your book",
+            "why_rejected": [
+                "Read the file label first. If the notice names the cover and the interior, check each PDF separately. Keep page numbers in the message so you can find the affected pages.",
+                "For “PDF contains ICC color profiles”, inspect placed images even if you exported in CMYK. For ink above 240%, check the darkest areas in the PDF preview. A warning may still allow you to order a proof.",
+                "For a trim or binding mismatch, compare your title settings with the cover template for the final page count. Fix misplaced text, missing artwork and low-resolution images in the source before exporting again."
+            ],
+            "faqs": [
+                {"q": "Does a title processing error mean I need a PDF conversion?",
+                 "a": "The heading alone does not identify the cause. Paste the lines below it, including COVER or INTERIOR. If no issue is recognized, read the unmatched text and ask IngramSpark for the specific file requirement before paying."},
+                {"q": "Can I check my rejection without sharing a manuscript?",
+                 "a": "Yes. Remove names, email addresses, ISBNs and order numbers before pasting. Only selecting or dropping a PDF starts a file upload. You can export one non-sensitive page to check a color issue. A sample cannot verify the whole book or its gutter."},
+                {"q": "What does the optional fix cover?",
+                 "a": "For eligible PDFs you can preview a converted page before paying. Color conversion and transparency flattening cannot move text, redraw missing bleed or guarantee approval. Review a proof before printing."}
+            ]
+        },
         "free-ingramspark-pdf-preflight-checker": {
             "slug": "free-ingramspark-pdf-preflight-checker",
             "title": "Free IngramSpark PDF Preflight Checker for Books | InkCap",
@@ -540,6 +563,29 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "ingramspark-pdf-rejection-checker": {
+            "slug": "ingramspark-pdf-rejection-checker",
+            "title": "IngramSpark PDF 退稿原因免费诊断 | InkCap",
+            "meta_description": "粘贴 IngramSpark 英文退稿通知，区分封面与内页问题，核对 ICC、总墨量和开本错误。无需先上传 PDF。",
+            "eyebrow": "封面与内页 · 无需注册",
+            "h1": "IngramSpark 为什么退回我的 PDF？",
+            "lead": "查看重新提交前需要修改的项目。",
+            "default_preset": "ingramspark_cover",
+            "guide_heading": "重新提交前如何处理退稿问题",
+            "why_rejected": [
+                "先看文件标记。若同时提到封面和内页，请分开检查两份 PDF。粘贴时保留页码，便于定位。",
+                "若提示 PDF 包含 ICC 配置，导出 CMYK 后仍需检查置入的图片。总墨量超过 240% 时，查看预览中最暗的区域。部分警告仍允许继续打样。",
+                "如果开本或装订不匹配，请按最终页数生成封面模板，对照出版设置。文字位置、缺失的画面和低清图片需要在源文件中修改后重新导出。"
+            ],
+            "faqs": [
+                {"q": "出现 Title Processing Error 就需要转换 PDF 吗？",
+                 "a": "仅凭标题无法判断。请粘贴标题下方的具体原因，保留 COVER 或 INTERIOR 标记。若没有识别到问题，请核对未匹配原文，先向 IngramSpark 确认文件要求再决定是否付费。"},
+                {"q": "可以不上传书稿就检查退稿原因吗？",
+                 "a": "可以。粘贴前请删除姓名、邮箱、ISBN 和订单号。选择或拖入 PDF 才会上传文件。检查颜色时可单独导出一页非敏感样稿，无法据此验证整本书或装订边距。"},
+                {"q": "可选修复能处理哪些问题？",
+                 "a": "符合条件的 PDF 可以在付费前预览一页转换效果。颜色转换和透明层拼合无法移动文字、补绘出血或保证通过审核。建议印刷前核对样书。"}
+            ]
+        },
         "free-ingramspark-pdf-preflight-checker": {
             "slug": "free-ingramspark-pdf-preflight-checker",
             "title": "免费在线 IngramSpark PDF 印前预检工具（总墨量 / ICC / DPI）— InkCap",
@@ -688,6 +734,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_support": "技术支持：",
             "footer_disclaimer": f"透明定价：免费印前检测；仅在你需要下载转换后的 PDF/X-1a 成品时收取 {price_display} 一次性费用（无订阅）。{brand} 是独立印前工具，与 Canva、IngramSpark 或 Amazon KDP 无任何隶属或授权关系。",
             "footer_links": [
+                ("/ingramspark-pdf-rejection-checker", "IngramSpark 退稿诊断"),
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
                 ("/inkcap-vs-printpdfx", "InkCap 与 PrintPDFX 实测"),
                 ("/flatten-pdf-transparency-keep-text", "透明图层与文字保留"),
@@ -915,6 +962,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_support": "Support: ",
         "footer_disclaimer": f"Simple pricing: Free instant preflight check; {price_display} USD one-time only when you choose to fix and download a PDF/X-1a file (no subscriptions). {brand} is an independent prepress tool and is not affiliated with, endorsed by, or sponsored by Canva, IngramSpark, or Amazon KDP.",
         "footer_links": [
+            ("/ingramspark-pdf-rejection-checker", "IngramSpark rejection checker"),
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
             ("/inkcap-vs-printpdfx", "InkCap vs PrintPDFX"),
             ("/flatten-pdf-transparency-keep-text", "Flatten PDF transparency and keep text"),

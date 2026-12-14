@@ -324,6 +324,7 @@ def create_app(
     @app.get("/inkcap-vs-adobe-acrobat-preflight", response_class=HTMLResponse)
     @app.get("/canva-kdp-alternating-bleed-zero-gutter", response_class=HTMLResponse)
     @app.get("/free-ingramspark-pdf-preflight-checker", response_class=HTMLResponse)
+    @app.get("/ingramspark-pdf-rejection-checker", response_class=HTMLResponse)
     async def seo_landing(request: Request):
         lang = resolve_lang(request)
         slug = request.url.path.lstrip("/")
@@ -395,6 +396,7 @@ def create_app(
             f"- Home & Free Preflight Tool: {cfg.public_base_url}/\n"
             f"- InkCap vs PrintPDFX, seven-file study: {cfg.public_base_url}/inkcap-vs-printpdfx\n"
             f"- Flatten transparency and test selectable text with two sample PDFs: {cfg.public_base_url}/flatten-pdf-transparency-keep-text\n"
+            f"- IngramSpark PDF rejection message checker: {cfg.public_base_url}/ingramspark-pdf-rejection-checker\n"
             f"- Free Online IngramSpark Preflight Checker: {cfg.public_base_url}/free-ingramspark-pdf-preflight-checker\n"
             f"- InkCap vs Adobe Acrobat Pro Preflight (per file vs subscription): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
             f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"

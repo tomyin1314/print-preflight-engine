@@ -11,7 +11,9 @@
   </div>
   <div id="tool-controls" hidden>
   {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
+  {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   <div class="check-choices">
+  {% set file_entry %}
   <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-labelledby="upload-title" aria-describedby="upload-help upload-limits upload-privacy">
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
     <span class="dropzone-title" id="upload-title">
@@ -29,12 +31,21 @@
   </div>
   <p class="upload-trust" id="upload-privacy">{{ '选中文件后自动上传检查，无需注册。文件不会用于 AI 训练。' if cn else 'Your file uploads on selection. No sign-up. No AI training.' }}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
-  <details id="notice-panel">
+  {% endset %}
+  {% if not diagnosis %}{{ file_entry }}{% endif %}
+  <details id="notice-panel"{% if diagnosis %} open data-ingram{% endif %}>
     <summary>
       <span>{{ '只检查退稿通知' if cn else 'Check a rejection message' }}</span>
-      <small>{{ '无需 PDF，通知仅在本页分析' if cn else 'No PDF needed. The message stays in this tab.' }}</small>
+      <small>{{ '无需 PDF，通知仅在本页分析' if cn else ('No PDF. Text stays in this tab.' if diagnosis else 'No PDF needed. The message stays in this tab.') }}</small>
     </summary>
-    <p id="notice-help">{{ '请输入英文并去掉个人信息。内容仅在本页分析，无需上传 PDF。' if cn else 'Use English and remove personal details. Your text stays on this page. No PDF needed.' }}</p>
+    <p id="notice-help">
+      {% if diagnosis %}
+        {{ '请先删除个人信息。' if cn else 'Remove personal details first.' }}
+      {% else %}
+        {{ '请输入英文并去掉个人信息。内容仅在本页分析，无需上传 PDF。' if cn else 'Use English and remove personal details. Your text stays on this page. No PDF needed.' }}
+      {% endif %}
+    </p>
+    {% set notice_options %}
     <label for="notice-mode">{{ '输入内容' if cn else 'What do you have?' }}</label>
     <select id="notice-mode">
       <option value="notice">{{ '平台拒稿原文' if cn else 'A rejection message' }}</option>
@@ -44,7 +55,7 @@
     <select id="notice-platform">
       <option value="auto">{{ '自动识别' if cn else 'Detect automatically' }}</option>
       <option value="kdp">Amazon KDP</option>
-      <option value="ingram">IngramSpark</option>
+      <option value="ingram"{% if diagnosis %} selected{% endif %}>IngramSpark</option>
     </select>
     <label for="notice-file">{{ '原文未指明文件时' if cn else 'If the file is unspecified' }}</label>
     <select id="notice-file">
@@ -52,16 +63,29 @@
       <option value="cover">{{ '封面' if cn else 'Cover' }}</option>
       <option value="interior">{{ '内页' if cn else 'Interior' }}</option>
     </select>
-    <label for="notice-input">{{ '英文通知或问题描述' if cn else 'Message or description' }}</label>
-    <textarea id="notice-input" aria-describedby="notice-help" rows="5" spellcheck="false" autocomplete="off" placeholder="Interior: Your file contains insufficient bleed…"></textarea>
+    {% endset %}
+    {% if not diagnosis %}{{ notice_options }}{% endif %}
+    <label for="notice-input">
+      {% if diagnosis %}{{ '粘贴英文退稿通知' if cn else 'Paste the English error message' }}
+      {% else %}{{ '英文通知或问题描述' if cn else 'Message or description' }}{% endif %}
+    </label>
+    <textarea id="notice-input" aria-describedby="notice-help" rows="{{ 3 if diagnosis else 5 }}" spellcheck="false" autocomplete="off"
+              placeholder="{{ 'COVER: PDF contains ICC color profiles…' if diagnosis else 'Interior: Your file contains insufficient bleed…' }}"></textarea>
     <div class="notice-actions">
-      <button type="button" class="btn-primary" id="notice-analyze">{{ '分析通知' if cn else 'Check message' }}</button>
-      <button type="button" class="btn-ghost" id="notice-example">{{ '查看示例' if cn else 'See example' }}</button>
+      <button type="button" class="btn-primary" id="notice-analyze">{{ '分析通知' if cn else ('Analyze' if diagnosis else 'Check message') }}</button>
+      <button type="button" class="btn-ghost" id="notice-example">{{ '查看示例' if cn else ('Example' if diagnosis else 'See example') }}</button>
       <button type="button" class="btn-ghost" id="notice-clear">{{ '清空' if cn else 'Clear' }}</button>
     </div>
+    {% if diagnosis %}
+    <details id="notice-settings">
+      <summary>{{ '调整平台、文件类型或输入方式' if cn else 'Change platform, file or message type' }}</summary>
+      {{ notice_options }}
+    </details>
+    {% endif %}
     <div id="notice-result" class="notice-results hidden" aria-live="polite"></div>
-    <button type="button" class="btn-ghost hidden" id="notice-upload">{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}</button>
+    <button type="button" class="btn-ghost hidden" id="notice-upload">{% if diagnosis %}{{ '选择 PDF 并上传免费检查' if cn else 'Choose PDF to upload and check free' }}{% else %}{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}{% endif %}</button>
   </details>
+  {% if diagnosis %}{{ file_entry }}{% endif %}
   <script src="/static/rejection.js"></script>
   <script src="/static/layout.js"></script>
 

@@ -101,6 +101,8 @@
     watch();
   }
 
+  const noticePanel = document.getElementById("notice-panel");
+  const ingramGuide = noticePanel.hasAttribute("data-ingram");
   // Passive visibility and picker intent are separate from the existing engagement metric.
   if (view) {
     for (const input of [fileInput, document.getElementById("layout-file")].filter(Boolean)) {
@@ -113,9 +115,8 @@
         if (input.files.length) record("picker_selected");
       });
     }
-    const noticePanel = document.getElementById("notice-panel");
-    noticePanel?.addEventListener("toggle", () => {
-      if (noticePanel.open) record("notice_opened");
+    noticePanel.addEventListener("toggle", () => {
+      if (noticePanel.open && !ingramGuide) record("notice_opened");
     });
     for (const link of document.querySelectorAll("a[href]")) {
       if (link.origin !== location.origin || link.pathname !== "/privacy") continue;
@@ -327,7 +328,8 @@
   function clearNotice() {
     clearResult();
     noticeInput.value = "";
-    noticePlatform.value = "auto";
+    noticePlatform.value = ingramGuide ? "ingram" : "auto";
+    if (ingramGuide) byId("notice-settings").open = false;
     noticeMode.value = "notice";
     noticeFile.value = "unknown";
   }
@@ -354,7 +356,9 @@
   byId("notice-clear").addEventListener("click", clearNotice);
   byId("notice-example").addEventListener("click", () => {
     hide(noticeUpload);
-    const sample = "KDP\nCover: Reduce the size of your spine text.\nInterior: Your file contains insufficient bleed. See examples PDF page(s) 3, 8.";
+    const sample = ingramGuide
+      ? "IngramSpark\nCOVER: PDF CONTAINS ICC COLOR PROFILES\nINTERIOR: Total ink coverage exceeds 240%."
+      : "KDP\nCover: Reduce the size of your spine text.\nInterior: Your file contains insufficient bleed. See examples PDF page(s) 3, 8.";
     InkCapNotice.render(noticeResult, InkCapNotice.parse(sample), zh, sample);
   });
   window.addEventListener("pagehide", clearNotice);
@@ -923,7 +927,7 @@
     currentToken = null;
     noticeReview.replaceChildren();
     clearNotice();
-    byId("notice-panel").open = false;
+    noticePanel.open = ingramGuide;
     awaitingPaymentConfirm = false;
     fileInput.value = "";
     hide(loadingPanel);
@@ -936,7 +940,7 @@
     show(uploadPanel);
     show(recoveryArea);
     renderRecentJobs();
-    uploadPanel.scrollIntoView({block:"center"});
+    (ingramGuide ? noticePanel : uploadPanel).scrollIntoView({block:"center"});
     if (window.location.search) {
       const keepLang = new URLSearchParams(window.location.search).get("lang");
       const nextUrl = keepLang ? `${window.location.pathname}?lang=${encodeURIComponent(keepLang)}` : window.location.pathname;

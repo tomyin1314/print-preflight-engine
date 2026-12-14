@@ -155,7 +155,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
     app = create_app(settings=settings, inspect_fn=fake_inspect, fix_fn=fake_fix, checkout_fn=fake_checkout)
 
     with TestClient(app) as client:
-        # 1. Landing page + all 6 SEO/comparison pages + robots/llms/sitemap all render cleanly with AGPL footer & JSON-LD
+        # 1. Check the landing pages, AGPL footer, structured data and discovery files.
         seo_paths = (
             "/",
             "/fix-ingramspark-240-ink-limit",
@@ -164,6 +164,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
             "/inkcap-vs-adobe-acrobat-preflight",
             "/canva-kdp-alternating-bleed-zero-gutter",
             "/free-ingramspark-pdf-preflight-checker",
+            "/ingramspark-pdf-rejection-checker",
         )
         for path in seo_paths:
             r = client.get(f"{path}?lang=en")
@@ -1189,6 +1190,25 @@ def test_print_studies_and_downloadable_evidence(tmp_path):
             assert (image.width, image.height) == (720, 200)
 
 
+def test_ingram_rejection_checker_starts_with_notice_and_keeps_attribution(tmp_path):
+    path = "/ingramspark-pdf-rejection-checker"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        assert path in client.get("/sitemap.xml").text
+        assert path in client.get("/llms.txt").text
+        home = client.get("/").text
+        assert f'href="{path}"' in home
+        assert home.index('id="upload-panel"') < home.index('id="notice-panel"')
+        assert 'open data-ingram' not in home
+        for lang in ("en", "zh"):
+            page = client.get(f"{path}?lang={lang}").text
+            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            assert 'id="notice-panel" open data-ingram' in page
+            assert page.count('id="notice-input"') == page.count('id="pdf-input"') == 1
+            assert page.index('id="notice-input"') < page.index('id="upload-panel"')
+            assert 'value="ingram" selected' in page
+        assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+
+
 def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
     import html
     import re
@@ -1197,7 +1217,7 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
              "fix-ingramspark-icc-profile-rejected", "free-ingramspark-pdf-preflight-checker"]
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
         for lang in ("en", "zh"):
-            for slug in [*paths, "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
+            for slug in [*paths, "ingramspark-pdf-rejection-checker", "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
                 response = client.get(f"/{slug}?lang={lang}")
                 assert response.status_code == 200
                 page = response.text
