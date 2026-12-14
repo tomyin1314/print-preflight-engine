@@ -16,6 +16,10 @@
   {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
   {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
+  {% set home = canonical_path == '/' %}
+  {% set sample_button %}
+    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
+  {% endset %}
   <div class="check-choices">
   {% set file_entry %}
   <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-labelledby="upload-title" aria-describedby="upload-help upload-limits upload-privacy">
@@ -35,6 +39,8 @@
         {{ '拖入一页有权上传的非敏感地图、封面或内页 PDF。' if cn else 'Drop a map, cover or interior PDF here. One non-sensitive page you can share is enough.' }}
       {% elif ink_check %}
         {{ '拖入封面 PDF 核对尺寸。确认上传后可查看墨量超过 240% 的区域。' if cn else 'Drop a cover PDF to check its size. Upload only if you want to see areas over 240% ink.' }}
+      {% elif home %}
+        {{ '可先用一页不含敏感信息的封面或内页 PDF 试查。' if cn else 'Try one non-sensitive PDF page, such as a cover or an interior page.' }}
       {% else %}
         {{ '也可将 PDF 拖到这里，查看页数、页面尺寸和尺寸不一致的页码。' if cn else 'Or drop it here to check page count, dimensions and mixed page sizes.' }}
       {% endif %}
@@ -45,7 +51,9 @@
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
   {% endset %}
   {% if not diagnosis %}{{ file_entry }}{% endif %}
-  {% if canonical_path == '/' %}
+  {% if home %}
+  {{ sample_button }}
+  <p class="upload-trust">{{ '检查免费。可选技术转换每份 ' if cn else 'Free checks. Optional conversion costs ' }}{{ price_display }}{{ '，无订阅。' if cn else ' per file. No subscription.' }}</p>
   <a class="upload-trust" href="/kdp-cover-size-checker">{{ 'KDP 封面尺寸不符？核对整封与书脊宽度' if cn else 'KDP cover size error? Check your full cover and spine width' }}</a>
   {% endif %}
   <details id="notice-panel"{% if diagnosis %} open data-ingram{% endif %}>
@@ -119,7 +127,7 @@
   </dialog>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
-    <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
+    {% if not home %}{{ sample_button }}{% endif %}
     {% if rpg_check %}
     <p class="upload-trust">{{ '大幅地图可按原比例导出局部。每页最长边 24 英寸，面积上限 320 平方英寸。' if cn else 'Large map? Export a section at its original scale. Each page can be up to 24 inches on its longest side and 320 square inches in area.' }}</p>
     {% elif mixam %}
@@ -128,6 +136,8 @@
     <p class="upload-trust">{{ '请在源文件修改尺寸。技术转换不会重新排版或调整封面大小。' if cn else 'Resize the cover in your design file. Technical conversion cannot correct the layout.' }}</p>
     {% elif lulu %}
     <p class="upload-trust">{{ '修正白边请编辑源文件。可选转换无法补画背景。' if cn else 'Fix white borders in your source file. Optional conversion cannot extend your artwork.' }}</p>
+    {% elif home %}
+    <p class="upload-trust">{{ '检查装订边距须使用完整内页。' if cn else 'For gutter checks, use the full interior.' }}</p>
     {% elif not ink_check %}
     <p class="upload-trust">{{ '可先用几页不含敏感信息的样稿试查。检查装订边距须使用完整内页。' if cn else 'Try a few non-sensitive pages first. For gutter checks, use the full interior.' }}</p>
     {% endif %}
