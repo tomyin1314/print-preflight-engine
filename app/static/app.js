@@ -790,7 +790,27 @@
     if (visible("optional-line") && !optional.checked) return action("optional-line","Review optional fix","查看可选转换");
     if (visible("dpi-line") && !dpiConsent.checked) return action("dpi-line","Review image quality","核对图片质量");
     if (!verifiedSizePreset && !consent.checked) return action("proof-area","Preview a page","预览一页效果");
+    if (level === "partial" && visible("checkout-panel") && !consent.checked)
+      return action("confirm-line","Confirm print settings","确认印刷设置");
     return action("checkout-panel","Review your order","核对订单");
+  }
+
+  function describePartialFix(pre) {
+    const risk = pre.critical_dpi;
+    byId("dpi-advice").textContent = (risk
+      ? zh(risk.count+(risk.count === 1 ? " image may" : " images may")+" print blurry. The lowest resolution is "+risk.dpi+" DPI on page "+risk.page+". ",
+           "有 "+risk.count+" 处严重低清图片，最低为第 "+risk.page+" 页的 "+risk.dpi+" DPI。")
+      : zh("The file has "+pre.low_dpi_count+(pre.low_dpi_count === 1 ? " low-resolution image. " : " low-resolution images. "), "检测到 "+pre.low_dpi_count+" 处低清图片。")) +
+      zh("For sharper prints, replace the images in your source file and export again.",
+         "如需提高印刷清晰度，请在源稿中更换高清原图并重新导出。");
+    const fixes = [];
+    if (pre.max_tac_pct > 240) fixes.push(zh("limit total ink to 240%", "将总墨量控制在 240% 以内"));
+    if (pre.device_rgb_object_count || pre.object_icc_count) fixes.push(zh("convert colours for print", "转换印刷色彩"));
+    if (pre.transparency_issue_count) fixes.push(zh("flatten transparency", "拼合透明图层"));
+    if (pre.unembedded_fonts.length) fixes.push(zh("embed standard fonts", "嵌入标准字体"));
+    byId("conversion-scope").textContent = fixes.join(zh(", ", "、"));
+    byId("dpi-summary").textContent = zh("I want the technical fixes only. I understand that conversion cannot restore image detail.",
+      "我只需要技术转换，已了解转换无法恢复图片细节。");
   }
 
   function guidance() {
@@ -922,13 +942,11 @@
     byId("optional-line").classList.toggle("hidden", !(canBuy && optIn));
     byId("confirm-line").classList.toggle("hidden", !canBuy);
     const partial = level === "partial";
-    const risk = pre.critical_dpi;
     byId("dpi-line").classList.toggle("hidden", !canBuy || !partial);
-    byId("dpi-summary").textContent = risk ? zh(
-      "I understand that " + risk.count + " low-resolution image(s) may still print blurry. The lowest is " + risk.dpi + " DPI on page " + risk.page + ". This purchase won’t restore detail.",
-      "我了解有 " + risk.count + " 处严重低清图片，最低为第 " + risk.page + " 页的 " + risk.dpi + " DPI。付费转换无法恢复细节，印刷仍可能模糊。") : zh(
-      "I only want the technical fixes. The " + pre.low_dpi_count + " low-resolution image(s) will not gain detail.",
-      "我只购买技术修复，已了解 " + pre.low_dpi_count + " 处低清图片无法补回细节。");
+    if (canBuy && partial) describePartialFix(pre);
+    byId("standard-offer").classList.toggle("hidden", partial);
+    byId("partial-offer").classList.toggle("hidden", !partial);
+    byId("confirm-hint").classList.toggle("hidden", !canBuy || !partial || consent.checked);
     layoutConsent.disabled = dpiConsent.disabled = consent.disabled = previewStatus.dataset.busy === "yes";
     const needsChoice = !part.value || edge.value === "unknown";
     if (editing) {
@@ -1500,6 +1518,10 @@
   }
   if (view) record("script_ready");
   if (btnNewFile) btnNewFile.addEventListener("click", resetToUpload);
+  byId("dpi-recheck").addEventListener("click", () => {
+    resetToUpload();
+    uploadPanel.focus({preventScroll:true});
+  });
   if (btnRetryUpload) btnRetryUpload.addEventListener("click", resetToUpload);
 
   if (recentJobsList) {
@@ -1568,7 +1590,7 @@
       if (!currentJob || !currentToken || currentJob.paid_at || btnCheckout.disabled) return;
       output.disabled = platform.disabled = optional.disabled = dpiConsent.disabled = consent.disabled = layoutConsent.disabled = true;
       byId("layout-panel").inert = true;
-      previewButton.disabled = btnNewFile.disabled = true;
+      previewButton.disabled = btnNewFile.disabled = byId("dpi-recheck").disabled = true;
       record("checkout_clicked", currentJob, currentToken);
       btnCheckout.disabled = true;
       btnCheckout.textContent = t.btn_creating_checkout || "Creating secure Creem checkout…";
@@ -1590,7 +1612,7 @@
         window.location.href = data.checkout_url;
       } catch (err) {
         byId("layout-panel").inert = false;
-        output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
+        output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = byId("dpi-recheck").disabled = false;
         guidance();
         btnCheckout.textContent = currentJob?.status === "checkout_pending" ? zh("Resume existing checkout","继续原结算") : originalCheckoutText;
         showError(err.message);

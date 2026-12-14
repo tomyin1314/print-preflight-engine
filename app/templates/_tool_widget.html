@@ -332,17 +332,29 @@
       {{ '我仍想购买可选的 PDF/X-1a 转换' if cn else 'I want the optional PDF/X-1a conversion' }}
       · {{ price_display }} {{ '每份' if cn else 'per file' }}
     </label>
-    <label class="choice-line hidden" id="dpi-line"><input id="confirm-dpi" type="checkbox" autocomplete="off">
-      <span><span id="dpi-summary"></span> · {{ price_display }} {{ '每份' if cn else 'per file' }}</span>
-    </label>
+    <div class="issue-block issue-warn hidden" id="dpi-line">
+      <h3>{{ '先核对图片清晰度' if cn else 'Check image quality before paying' }}</h3>
+      <p id="dpi-advice"></p>
+      <button type="button" class="more-details" id="dpi-recheck">{{ '免费检查修改后的 PDF' if cn else 'Check a revised PDF for free' }}</button>
+      <p><strong>{{ price_display }} {{ '整份 PDF 技术转换' if cn else 'for the full PDF' }}</strong> · <span id="conversion-scope"></span></p>
+      <label class="choice-line"><input id="confirm-dpi" type="checkbox" autocomplete="off" aria-describedby="dpi-advice conversion-scope">
+        <span id="dpi-summary"></span>
+      </label>
+    </div>
     <!-- Step 3: One-Time Fix Checkout -->
     <div id="checkout-panel" class="checkout-box">
       <div id="existing-order" class="pass-notice hidden"></div>
       <div id="offer" class="checkout-head">
         <div>
           <span class="dropzone-badge">{{ t.step2_badge }}</span>
-          <h3>{{ t.checkout_title }}</h3>
-          <p class="muted">{{ t.checkout_desc }}</p>
+          <div id="standard-offer">
+            <h3>{{ t.checkout_title }}</h3>
+            <p class="muted">{{ t.checkout_desc }}</p>
+          </div>
+          <div id="partial-offer" class="hidden">
+            <h3>{{ '整份 PDF/X-1a 转换' if cn else 'Full PDF/X-1a conversion' }}</h3>
+            <p class="muted">{{ '逐页通过技术复检后即可下载。低清图片仍可能模糊。' if cn else 'Download once every page passes technical checks. Low-resolution images may still print blurry.' }}</p>
+          </div>
         </div>
         <div class="price-pill">
           <span class="price-num">{{ price_display }}</span>
@@ -354,6 +366,7 @@
         <span id="confirm-summary"></span>
       </label>
       <div class="checkout-actions">
+        <p class="muted hidden" id="confirm-hint" role="status">{{ '请勾选上方的印刷设置确认框，再前往结算。' if cn else 'Confirm the print settings above to enable checkout.' }}</p>
         <button type="button" id="btn-checkout" class="btn-primary">
           {{ t.btn_checkout }}
         </button>
