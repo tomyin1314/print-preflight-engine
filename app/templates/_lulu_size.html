@@ -1,0 +1,34 @@
+{% set cn = lang == 'zh' %}
+<section id="lulu-size" aria-labelledby="lulu-heading">
+  <div>
+    <h2 id="lulu-heading">{{ '计算内页尺寸 · 无需上传' if cn else 'Calculate bleed without uploading' }}</h2>
+    <p>{{ '输入裁切后的成品尺寸，单位为英寸。' if cn else 'Enter the finished book size in inches.' }}</p>
+    {% macro size_fields(kind, w='', h='') %}
+    <div class="lulu-pair">
+      {% for axis, label, v in [('w', '宽' if cn else 'Width', w), ('h', '高' if cn else 'Height', h)] %}
+      <label>{{ label }} (in)
+        <input id="lulu-{{ kind }}-{{ axis }}" type="number" min="0.001" max="24" step="any" inputmode="decimal" value="{{ v }}">
+      </label>
+      {% endfor %}
+    </div>
+    {% endmacro %}
+    {{ size_fields('trim', '6', '9') }}
+    <p class="lulu-target">{{ '含出血的 PDF 尺寸' if cn else 'PDF size with bleed' }}
+      <output id="lulu-target" for="lulu-trim-w lulu-trim-h">6.25 × 9.25 in</output>
+    </p>
+    <details>
+      <summary>{{ '手动比对 PDF 尺寸' if cn else 'Compare my PDF dimensions manually' }}</summary>
+      <p>{{ '输入导出 PDF 的单页宽高。' if cn else 'Enter the size of one exported PDF page.' }}</p>
+      {{ size_fields('pdf') }}
+      <output id="lulu-manual" for="lulu-pdf-w lulu-pdf-h lulu-trim-w lulu-trim-h"></output>
+    </details>
+  </div>
+  <figure>
+    <div class="lulu-proof" aria-hidden="true">
+      <div class="lulu-sheet padded"></div>
+      <div class="lulu-sheet"></div>
+    </div>
+    <div class="lulu-captions"><span>{{ '白色补边' if cn else 'White padding' }}</span><span>{{ '图像铺满' if cn else 'Full bleed' }}</span></div>
+    <figcaption>{{ '虚线是裁切线。背景要向四边各延伸 0.125 英寸（约 3.18 毫米）。示意图放大了出血区。' if cn else 'Extend artwork 0.125 in (3.18 mm) past the dashed trim line on all four sides. Bleed shown enlarged.' }}</figcaption>
+  </figure>
+</section>

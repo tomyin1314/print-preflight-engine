@@ -12,6 +12,7 @@
   <div id="tool-controls" hidden>
   {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
   {% set rpg_check = canonical_path == '/drivethrurpg-ink-coverage-checker' %}
+  {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   <div class="check-choices">
   {% set file_entry %}
@@ -22,7 +23,9 @@
       {{ '选择 PDF 免费检查' if cn else 'Check my PDF for free' }}
     </span>
     <small id="upload-help">
-      {% if rpg_check %}
+      {% if lulu %}
+        {{ '用一页有权上传的非敏感内页试查。尺寸比对以第 1 页为准。' if cn else 'Compare page 1 with the size above. Try one non-sensitive interior page you can share.' }}
+      {% elif rpg_check %}
         {{ '拖入一页有权上传的非敏感地图、封面或内页 PDF。' if cn else 'Drop a map, cover or interior PDF here. One non-sensitive page you can share is enough.' }}
       {% elif ink_check %}
         {{ '选择或拖入封面 PDF，查看哪些区域的墨量超过 240%。' if cn else 'Choose or drop a cover PDF to find areas over 240% ink.' }}
@@ -98,6 +101,8 @@
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
     {% if rpg_check %}
     <p class="upload-trust">{{ '大幅地图可按原比例导出局部。每页最长边 24 英寸，面积上限 320 平方英寸。' if cn else 'Large map? Export a section at its original scale. Each page can be up to 24 inches on its longest side and 320 square inches in area.' }}</p>
+    {% elif lulu %}
+    <p class="upload-trust">{{ '修正白边请编辑源文件。可选转换无法补画背景。' if cn else 'Fix white borders in your source file. Optional conversion cannot extend your artwork.' }}</p>
     {% elif not ink_check %}
     <p class="upload-trust">{{ '可先用几页不含敏感信息的样稿试查。检查装订边距须使用完整内页。' if cn else 'Try a few non-sensitive pages first. For gutter checks, use the full interior.' }}</p>
     {% endif %}
@@ -150,6 +155,7 @@
         <div id="verdict-badge" class="verdict-badge">{{ t.verdict_default }}</div>
         <h2 id="report-filename" class="report-filename">manuscript.pdf</h2>
         <p id="report-meta" class="muted"></p>
+        {% if lulu %}<p id="lulu-report" aria-live="polite"></p>{% endif %}
       </div>
       {% set demo_cta = '免费检查我的 PDF' if cn else 'Check my PDF for free' %}
       {% set demo_hint = '选择文件即上传。可先试一页有权分享的非敏感内容。' if cn else 'Selecting a PDF uploads it. Try one non-sensitive page you have permission to share.' %}

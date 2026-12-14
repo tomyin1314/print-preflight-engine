@@ -415,3 +415,45 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   .report-head .btn-ghost { padding:6px 10px; }
   #report-panel .choice-line { overflow-wrap:anywhere; }
 }
+
+/* Lulu interior size calculator and print proof */
+#lulu-size {
+  display:grid; grid-template-columns: 1fr 1fr; gap:28px; align-items:center;
+  margin:12px 0 20px; scroll-margin-top:80px;
+}
+#lulu-size h2 { margin:0; font: bold 1.45rem/1.2 var(--serif); }
+#lulu-size p { margin:6px 0 10px; }
+.lulu-pair, .lulu-proof, .lulu-captions { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.lulu-pair label, .lulu-target { font-size:.87rem; color:var(--muted); }
+.lulu-pair input {
+  display:block; width:100%; min-width:0; padding:8px 10px; margin:4px 0;
+  border:1px solid var(--border-strong); border-radius:5px; font:1.08rem var(--mono); color:var(--ink);
+}
+.lulu-pair label, #lulu-size > div {min-width:0}
+#lulu-size output { display:block; overflow-wrap:anywhere; }
+#lulu-target { font:bold 1.32rem/1.4 var(--mono); color:var(--ink); }
+#lulu-size summary { cursor:pointer; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+#lulu-size figure { margin:0; padding:16px; background:#e3eff3; border-radius:8px; }
+.lulu-proof { justify-items:center; }
+.lulu-sheet {
+  width:min(100%,108px); aspect-ratio:3/4; position:relative; background:white;
+  box-shadow:0 3px 5px #14141325;
+}
+.lulu-sheet::before, .lulu-sheet::after { content:""; position:absolute; inset:0; }
+.lulu-sheet::before {
+  background:radial-gradient(circle at 64% 31%, #ffe395 0 13%, transparent 13.5%),
+             linear-gradient(150deg, transparent 60%, #183553 60.5%),
+             linear-gradient(36deg, #295c84 39%, transparent 39.5%), #78d1df;
+}
+.lulu-sheet.padded::before { inset:10%; }
+.lulu-sheet::after { inset:10%; border:1.5px dashed #95134e; outline:1px solid #ffffffaa; }
+.lulu-captions { margin:7px 0; text-align:center; font-size:.88rem; font-weight:650; }
+#lulu-size figcaption { font-size:.87rem; line-height:1.4; }
+#lulu-report { margin:8px 0; padding:10px; border-left:3px solid var(--c-cyan); background:#e3eff3; }
+#lulu-size + .tool-shell #try-sample, #lulu-size + .tool-shell #notice-panel { display:none; }
+@media (max-width:680px) {
+  #lulu-size { grid-template-columns:1fr; gap:14px; }
+  #lulu-size figure { padding:10px; }
+  .lulu-sheet { width:58px; }
+  .lulu-captions { margin:4px 0; }
+}

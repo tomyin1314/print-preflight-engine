@@ -1250,6 +1250,24 @@ def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
     assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
 
 
+def test_lulu_bleed_checker_routes_and_attribution(tmp_path):
+    path = "/lulu-white-bleed-margin-checker"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
+        assert path in client.get("/llms.txt").text
+        for lang, label in (("en", "Compare page 1"), ("zh", "非敏感内页")):
+            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
+            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            assert 'defaultPreset: "no_bleed_cmyk"' in page
+            assert page.index('id="lulu-size"') < page.index('id="upload-panel"')
+            assert 'id="lulu-report"' in page and label in page
+            assert "6.25 × 9.25" in page and "help.lulu.com" in page
+            assert "FAQPage" in page
+        assert 'id="lulu-size"' not in client.get("/").text
+        assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+
+
 def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
     path = "/drivethrurpg-ink-coverage-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:

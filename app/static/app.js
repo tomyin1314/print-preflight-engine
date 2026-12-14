@@ -293,6 +293,47 @@
   const previewStatus = document.getElementById("preview-status");
   const pageList = document.getElementById("page-guide");
   const zh = (en, cn) => isZh ? cn : en;
+  const luluSize = byId("lulu-size");
+  function updateLuluSize() {
+    const read = kind => ["w", "h"].map(axis => {
+      const input = byId("lulu-" + kind + "-" + axis);
+      return input.validity.valid ? input.valueAsNumber : NaN;
+    });
+    const target = read("trim").map(v => +(v + 0.25).toFixed(4));
+    const valid = target.every(Number.isFinite);
+    const expected = target.join(" × ") + " in";
+    const invalid = zh("Enter both trim sizes in inches (0.001–24).", "请填写成品宽高（0.001 至 24 英寸）。");
+    byId("lulu-target").textContent = valid ? expected : invalid;
+
+    function compare(size) {
+      if (!valid) return invalid;
+      if (!size || size.length !== 2 || !size.every(v => Number.isFinite(v) && v > 0))
+        return zh("Check both PDF dimensions in inches.", "请核实 PDF 的宽高，单位为英寸。");
+      const delta = size.map((v, i) => v - target[i]);
+      // Allow for rounding of PDF coordinates, not a printer acceptance tolerance.
+      if (delta.every(d => Math.abs(d) < 0.001))
+        return zh("Matches " + expected + ". Check that artwork reaches all four edges.",
+                  "与目标 " + expected + " 一致。请再检查画面是否铺满四边。");
+      if (delta.every(d => Math.abs(d + 0.25) < 0.001))
+        return zh("Trim size only. Extend artwork by 0.125 in on each side and export at " + expected + ".",
+                  "仅有成品尺寸。四边各延伸 0.125 英寸，再按 " + expected + " 导出。");
+      return zh("Expected " + expected + ". Check page orientation, extra marks and bleed settings.",
+                "目标为 " + expected + "。请核对方向、额外标记和出血设置。");
+    }
+
+    const manual = read("pdf");
+    byId("lulu-manual").textContent = manual.every(Number.isNaN) ? "" : compare(manual);
+    const report = byId("lulu-report");
+    report.hidden = !currentJob || currentJob.status === "demo";
+    if (!report.hidden) {
+      report.textContent = zh("Lulu · Page 1 — ", "Lulu · 第 1 页 — ") +
+        compare(currentJob.pre_inspect?.first_page_mediabox_in);
+    }
+  }
+  if (luluSize) {
+    luluSize.addEventListener("input", updateLuluSize);
+    updateLuluSize();
+  }
   const offered = new Set();
   const layoutConsent = byId("confirm-layout");
   const layout = window.inkCapLayout(zh, handleFile, () => {
@@ -866,6 +907,10 @@
     part.value = job.preset==="ingramspark_cover" ? "cover" : "interior";
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
+    if (luluSize) {
+      const addBleed = edge.querySelector('[value="add"]');
+      addBleed.disabled = job.preset.startsWith("no_bleed");
+    }
     noticeReview.replaceChildren();
     delete noticeReview.dataset.selection;
     hide(noticeReview);
@@ -1002,6 +1047,7 @@
 
     renderFindings(pre);
     renderMetrics(pre);
+    if (luluSize) updateLuluSize();
     renderGuide(pre, job.post_inspect);
     clearPreview();
     const demo = job.status === "demo";

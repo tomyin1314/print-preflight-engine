@@ -94,6 +94,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "lulu-white-bleed-margin-checker": {
+            "slug": "lulu-white-bleed-margin-checker",
+            "title": "Lulu White Bleed Margin | Free PDF Size & Bleed Calculator",
+            "meta_description": "Did Lulu add a white bleed margin? Calculate the full-bleed size for your book interior without uploading, or check page 1 of a PDF for free.",
+            "eyebrow": "LULU · BOOK INTERIORS",
+            "h1": "Why did Lulu add a white border?",
+            "lead": "Lulu can fill missing bleed with white space. Check your PDF size first, then see whether the artwork reaches all four edges.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to fix a white bleed margin in Canva",
+            "why_rejected": [
+                "Use the trim size from your Lulu project. Add 0.125 in on each side, including the binding edge. A 6 × 9 in book needs a 6.25 × 9.25 in interior PDF.",
+                "In Canva, create a document at the full PDF size above. Extend backgrounds to the outer edge. Keep text and faces inside the safe area shown in Lulu’s template.",
+                "Export as PDF Print, with single pages in reading order. Leave crop marks and extra bleed off if you already sized the canvas for bleed. Check the export in Lulu’s preview and order a proof."
+            ],
+            "faqs": [
+                {
+                    "q": "Lulu says a white bleed margin was added. Will it print?",
+                    "a": "It may trim away on pages with white margins. If your pictures reach the trim line, a small shift during cutting can leave a white strip. Extend the original artwork through the bleed area."
+                },
+                {
+                    "q": "My dimensions match. Why is there still a border?",
+                    "a": "A PDF can have the right page size and still contain white padding. Inspect every edge at high zoom. The free comparison reads the first page’s MediaBox. It cannot verify artwork coverage, trim placement or every page."
+                },
+                {
+                    "q": "Can I use this for a Lulu cover or a KDP interior?",
+                    "a": "Use Lulu’s cover template for your binding and page count. KDP interiors use a different bleed pattern. This calculator is for single Lulu interior pages only."
+                },
+                {
+                    "q": "Do I need to pay to remove the border?",
+                    "a": "No. Adjust the artwork in your source file and export again. Optional PDF conversion addresses separate technical issues. It cannot draw missing artwork or guarantee Lulu approval."
+                }
+            ]
+        },
         "drivethrurpg-ink-coverage-checker": {
             "slug": "drivethrurpg-ink-coverage-checker",
             "title": "Free DriveThruRPG PDF Ink Coverage Checker | 240% Limit",
@@ -423,6 +456,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "检查前要先拼合整份 PDF 吗？",
                     "a": "请保留一份文字可编辑的版本。印刷方要求拼合图层时，先比较原稿与转换稿，再决定提交哪一份。"
+                }
+            ]
+        },
+        "lulu-white-bleed-margin-checker": {
+            "slug": "lulu-white-bleed-margin-checker",
+            "title": "Lulu 内页白边诊断与 PDF 出血尺寸计算器 | 免费检查",
+            "meta_description": "Lulu 提示自动添加白色出血边？无需上传即可计算内页 PDF 尺寸，也可以免费比对第 1 页，查看 Canva 导出方法。",
+            "eyebrow": "LULU · 书籍内页",
+            "h1": "Lulu 为什么自动补了白边？",
+            "lead": "出血尺寸不足时，Lulu 可能用白色填补空缺。先核对 PDF 尺寸，再看背景是否铺满四边。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何在 Canva 里修正 Lulu 内页白边",
+            "why_rejected": [
+                "按 Lulu 项目中的成品尺寸计算，含装订侧在内，四边各加 0.125 英寸。6 × 9 英寸的书需要 6.25 × 9.25 英寸的内页 PDF。",
+                "在 Canva 里按含出血的 PDF 尺寸创建画布。背景铺到画布边缘，文字和人物面部保留在 Lulu 模板的安全区内。",
+                "按阅读顺序导出为 PDF 打印版，每张 PDF 页面只放一个内页。画布已含出血时，关闭裁切标记和额外出血。检查 Lulu 预览并订购样书。"
+            ],
+            "faqs": [
+                {
+                    "q": "Lulu 自动补的白边会印出来吗？",
+                    "a": "原本留白的页面通常影响较小。图片贴着裁切线时，裁切的轻微偏移可能露出白条。请将原图延伸到出血区外缘。"
+                },
+                {
+                    "q": "尺寸符合要求，为什么仍有白边？",
+                    "a": "PDF 尺寸正确也可能含有白色填充。请逐页放大检查四边。免费比对只读取第 1 页的 MediaBox，无法验证图像覆盖、裁切位置或全书每页。"
+                },
+                {
+                    "q": "封面或 KDP 内页能用这个算法吗？",
+                    "a": "本计算器只适用于 Lulu 单页内页。封面应根据装订方式和页数使用 Lulu 封面模板。KDP 内页的出血位置不同。"
+                },
+                {
+                    "q": "修正白边需要付费吗？",
+                    "a": "可以免费修改源文件并重新导出。可选的 PDF 转换用于其他技术问题，不能补画缺失图像，也不保证通过 Lulu 审核。"
                 }
             ]
         },
@@ -802,6 +868,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_links": [
                 ("/ingramspark-pdf-rejection-checker", "IngramSpark 退稿诊断"),
                 ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG 免费墨量检测"),
+                ("/lulu-white-bleed-margin-checker", "Lulu 白边与出血尺寸检查"),
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
                 ("/inkcap-vs-printpdfx", "InkCap 与 PrintPDFX 实测"),
                 ("/flatten-pdf-transparency-keep-text", "透明图层与文字保留"),
@@ -1031,6 +1098,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_links": [
             ("/ingramspark-pdf-rejection-checker", "IngramSpark rejection checker"),
             ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG ink coverage checker"),
+            ("/lulu-white-bleed-margin-checker", "Lulu white margin & bleed calculator"),
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
             ("/inkcap-vs-printpdfx", "InkCap vs PrintPDFX"),
             ("/flatten-pdf-transparency-keep-text", "Flatten PDF transparency and keep text"),
