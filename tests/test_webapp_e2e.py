@@ -1191,6 +1191,65 @@ def test_print_studies_and_downloadable_evidence(tmp_path):
             assert (image.width, image.height) == (720, 200)
 
 
+def test_indexnow_proof_requires_opt_in_and_verified_host(tmp_path):
+    from app import indexnow
+
+    cfg = _make_settings(tmp_path, public_base_url=indexnow.ORIGIN)
+    key = "ab" * 16
+    assert indexnow.load_key(cfg) is None
+    cfg.data_dir.mkdir(exist_ok=True)
+    path = cfg.data_dir / "indexnow.key"
+    path.write_text(key, encoding="utf-8")
+    assert indexnow.load_key(_make_settings(tmp_path)) is None
+    with TestClient(create_app(settings=cfg)) as client:
+        proof = client.get(f"/{key}.txt")
+        assert proof.status_code == 200 and proof.text == key
+        assert proof.headers["content-type"].startswith("text/plain")
+        assert client.get("/indexnow.key").status_code == 404
+        assert key not in client.get("/sitemap.xml").text
+
+
+def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
+    import asyncio
+    import httpx
+    from app import indexnow
+
+    cfg = _make_settings(tmp_path, public_base_url=indexnow.ORIGIN)
+    cfg.data_dir.mkdir(exist_ok=True)
+    key = "cd" * 16
+    sent = []
+    status = 202
+    proof = "wrong key"
+
+    def respond(request):
+        if request.method == "GET":
+            assert str(request.url) == f"{indexnow.ORIGIN}/{key}.txt"
+            return httpx.Response(200, text=proof)
+        assert str(request.url) == indexnow.ENDPOINT
+        body = json.loads(request.content)
+        assert body["host"] == "inkcappdf.com" and body["key"] == key
+        sent.append(body["urlList"])
+        return httpx.Response(status)
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    assert not sent
+    proof = key
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    assert len(sent) == 1
+    assert set(sent[0]) == {indexnow.ORIGIN + "/", *(indexnow.ORIGIN + "/" + slug for slug in indexnow.SEO_COPY["en"])}
+    slug = "drivethrurpg-ink-coverage-checker"
+    monkeypatch.setitem(indexnow.SEO_COPY["en"][slug], "title", "Changed title")
+    status = 429
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    status = 200
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    asyncio.run(indexnow.submit_changes(cfg, key))
+    assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
+
+
 def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
     path = "/drivethrurpg-ink-coverage-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:

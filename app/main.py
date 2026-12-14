@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, StrictBool
 
+from app import indexnow
 from app.config import PRESETS, PROFILES_DIR, Settings, load_settings
 from app.creem import (
     CheckoutSession,
@@ -162,6 +163,7 @@ def create_app(
     checkout_status_fn: Callable[..., Any] | None = None,
 ) -> FastAPI:
     cfg = settings or load_settings()
+    index_key = indexnow.load_key(cfg)
     db = Database(cfg.db_path)
     svc_kwargs: dict[str, Any] = {}
     if inspect_fn is not None:
@@ -187,10 +189,15 @@ def create_app(
                 service.cleanup_expired_jobs()
 
         task = asyncio.create_task(_cleanup_loop())
+        notifier = asyncio.create_task(indexnow.notify(cfg, index_key)) if index_key else None
         try:
             yield
         finally:
             task.cancel()
+            if notifier:
+                notifier.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await notifier
             for rt in recovery_tasks:
                 rt.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -366,6 +373,11 @@ def create_app(
             },
         )
         return attach_lang_cookie(resp, request, lang)
+
+    if index_key:
+        @app.get(f"/{index_key}.txt", response_class=PlainTextResponse, include_in_schema=False)
+        async def indexnow_proof():
+            return PlainTextResponse(index_key, headers={"X-Robots-Tag": "noindex"})
 
     @app.get("/robots.txt", response_class=PlainTextResponse)
     async def robots_txt():
