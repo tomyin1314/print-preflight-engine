@@ -94,6 +94,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "drivethrurpg-ink-coverage-checker": {
+            "slug": "drivethrurpg-ink-coverage-checker",
+            "title": "Free DriveThruRPG PDF Ink Coverage Checker | 240% Limit",
+            "meta_description": "Check a DriveThruRPG map, cover or interior PDF for total ink over 240%. See page peaks and preview a dark area before ordering a print proof.",
+            "eyebrow": "DRIVETHRURPG · PRINT ON DEMAND",
+            "h1": "Does your map exceed 240% ink coverage?",
+            "lead": "Try one dark map or illustrated page. Check the total CMYK ink in the exported PDF before ordering a print proof.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Check the shadows before you order a proof",
+            "why_rejected": [
+                "Start with a page where shaded rooms, a textured background and black linework overlap. Use a print PDF exported with the same settings as the book.",
+                "Read the peak ink value for each page. If the preview offers “Highlight ink over 240%”, turn it on to locate heavy ink on the original page.",
+                "Adjust the dark fills or images in your source file, export again and recheck. Inspect fine labels and shadows on a physical proof."
+            ],
+            "faqs": [
+                {
+                    "q": "What does the 240% limit mean for a colour map?",
+                    "a": "Add the cyan, magenta, yellow and black percentages at one spot. A shadow with 70% cyan, 60% magenta, 50% yellow and 80% black totals 260%, even if the rest of the page is white."
+                },
+                {
+                    "q": "Can I check just one page without uploading my whole book?",
+                    "a": "Yes. Export one non-sensitive page you have permission to upload. Only the submitted pages are checked. Check the final cover and interior as separate PDFs, up to 50 MB and 120 pages per file."
+                },
+                {
+                    "q": "Will a full-size battle map fit?",
+                    "a": "Each PDF page must be at most 24 inches on its longest side and at most 320 square inches in area. For a larger poster, export a book-sized section at the original scale. The report covers only that section."
+                },
+                {
+                    "q": "Does a result below 240% guarantee DriveThruRPG approval?",
+                    "a": "No. InkCap independently samples each page at 100 DPI. Tiny details can be missed, and changing the output profile can change the readings. Check the trim, bleed and cover template separately."
+                }
+            ]
+        },
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
             "title": "Fix IngramSpark 240% Ink Coverage Warnings | InkCap",
@@ -390,6 +423,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "检查前要先拼合整份 PDF 吗？",
                     "a": "请保留一份文字可编辑的版本。印刷方要求拼合图层时，先比较原稿与转换稿，再决定提交哪一份。"
+                }
+            ]
+        },
+        "drivethrurpg-ink-coverage-checker": {
+            "slug": "drivethrurpg-ink-coverage-checker",
+            "title": "DriveThruRPG 免费 PDF 墨量检测 | 240% 总墨量上限",
+            "meta_description": "免费检查 DriveThruRPG 地图、封面或插图内页的 CMYK 总墨量。查看每页峰值，在预览中定位超过 240% 的暗部，再决定是否打样。",
+            "eyebrow": "DRIVETHRURPG · 按需印刷",
+            "h1": "地图总墨量超过 240% 了吗？",
+            "lead": "先试一页深色地图或插图。打样前，用导出的印刷 PDF 检查暗部的 CMYK 总墨量。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "打样前，先检查暗部",
+            "why_rejected": [
+                "找一页同时有房间阴影、背景纹理和黑色线条的地图，使用与整书相同的印刷设置导出 PDF。",
+                "查看报告中的每页总墨量峰值。如果预览提供“标出超过 240% 的墨量区域”，打开后即可在原稿上定位超限位置。",
+                "在源文件中调整深色填充或图片，重新导出并复查。拿到纸质样书后，再看小字和阴影细节是否清晰。"
+            ],
+            "faqs": [
+                {
+                    "q": "彩色地图的 240% 上限怎么算？",
+                    "a": "把同一点的青、品红、黄、黑四色墨量相加。即使页面其他部分都是白色，某处阴影使用 70% 青、60% 品红、50% 黄和 80% 黑，该处总墨量仍有 260%。"
+                },
+                {
+                    "q": "可以只试查一页吗？",
+                    "a": "可以。只需导出一页有权上传的非敏感内容，结果仅覆盖提交的页面。定稿后，请分别检查封面和内页 PDF，每份上限 50 MB、120 页。"
+                },
+                {
+                    "q": "整张战斗地图可以上传吗？",
+                    "a": "每页最长边不能超过 24 英寸，面积不能超过 320 平方英寸。大幅海报可以按原比例截取书页大小的区域导出，检测结果仅覆盖该区域。"
+                },
+                {
+                    "q": "低于 240% 就能通过 DriveThruRPG 审核吗？",
+                    "a": "不能保证。InkCap 是独立工具，按 100 DPI 逐页采样，可能漏掉细小区域，更改输出色彩配置也会影响读数。请另外核对成品尺寸、出血和封面模板。"
                 }
             ]
         },
@@ -735,6 +801,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_disclaimer": f"透明定价：免费印前检测；仅在你需要下载转换后的 PDF/X-1a 成品时收取 {price_display} 一次性费用（无订阅）。{brand} 是独立印前工具，与 Canva、IngramSpark 或 Amazon KDP 无任何隶属或授权关系。",
             "footer_links": [
                 ("/ingramspark-pdf-rejection-checker", "IngramSpark 退稿诊断"),
+                ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG 免费墨量检测"),
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
                 ("/inkcap-vs-printpdfx", "InkCap 与 PrintPDFX 实测"),
                 ("/flatten-pdf-transparency-keep-text", "透明图层与文字保留"),
@@ -963,6 +1030,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_disclaimer": f"Simple pricing: Free instant preflight check; {price_display} USD one-time only when you choose to fix and download a PDF/X-1a file (no subscriptions). {brand} is an independent prepress tool and is not affiliated with, endorsed by, or sponsored by Canva, IngramSpark, or Amazon KDP.",
         "footer_links": [
             ("/ingramspark-pdf-rejection-checker", "IngramSpark rejection checker"),
+            ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG ink coverage checker"),
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
             ("/inkcap-vs-printpdfx", "InkCap vs PrintPDFX"),
             ("/flatten-pdf-transparency-keep-text", "Flatten PDF transparency and keep text"),

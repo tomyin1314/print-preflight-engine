@@ -159,6 +159,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
         seo_paths = (
             "/",
             "/fix-ingramspark-240-ink-limit",
+            "/drivethrurpg-ink-coverage-checker",
             "/canva-to-pdf-x-1a-2001",
             "/fix-ingramspark-icc-profile-rejected",
             "/inkcap-vs-adobe-acrobat-preflight",
@@ -1190,6 +1191,22 @@ def test_print_studies_and_downloadable_evidence(tmp_path):
             assert (image.width, image.height) == (720, 200)
 
 
+def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
+    path = "/drivethrurpg-ink-coverage-checker"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
+        assert path in client.get("/llms.txt").text
+        for lang, prompt in (("en", "Drop a map"), ("zh", "拖入一页")):
+            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
+            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            assert 'defaultPreset: "no_bleed_cmyk"' in page
+            assert prompt in page and "240%" in page
+            assert "help.drivethrupartners.com" in page
+            assert page.index('id="upload-panel"') < page.index('id="notice-panel"')
+        assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+
+
 def test_ingram_rejection_checker_starts_with_notice_and_keeps_attribution(tmp_path):
     path = "/ingramspark-pdf-rejection-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
@@ -1217,7 +1234,8 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
              "fix-ingramspark-icc-profile-rejected", "free-ingramspark-pdf-preflight-checker"]
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
         for lang in ("en", "zh"):
-            for slug in [*paths, "ingramspark-pdf-rejection-checker", "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
+            for slug in [*paths, "ingramspark-pdf-rejection-checker", "drivethrurpg-ink-coverage-checker",
+                         "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
                 response = client.get(f"/{slug}?lang={lang}")
                 assert response.status_code == 200
                 page = response.text

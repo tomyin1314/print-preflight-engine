@@ -319,6 +319,7 @@ def create_app(
     @app.get("/inkcap-vs-printpdfx", response_class=HTMLResponse)
     @app.get("/flatten-pdf-transparency-keep-text", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-240-ink-limit", response_class=HTMLResponse)
+    @app.get("/drivethrurpg-ink-coverage-checker", response_class=HTMLResponse)
     @app.get("/canva-to-pdf-x-1a-2001", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-icc-profile-rejected", response_class=HTMLResponse)
     @app.get("/inkcap-vs-adobe-acrobat-preflight", response_class=HTMLResponse)
@@ -401,6 +402,7 @@ def create_app(
             f"- InkCap vs Adobe Acrobat Pro Preflight (per file vs subscription): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
             f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"
             f"- Fix IngramSpark 240% Ink Limit: {cfg.public_base_url}/fix-ingramspark-240-ink-limit\n"
+            f"- Free DriveThruRPG 240% ink coverage check for maps and book PDFs: {cfg.public_base_url}/drivethrurpg-ink-coverage-checker\n"
             f"- Convert Canva PDF to PDF/X-1a:2001: {cfg.public_base_url}/canva-to-pdf-x-1a-2001\n"
             f"- Fix IngramSpark ICC & RGB Rejection: {cfg.public_base_url}/fix-ingramspark-icc-profile-rejected\n"
             f"- Privacy Policy: {cfg.public_base_url}/privacy\n"

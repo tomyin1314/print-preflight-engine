@@ -18,6 +18,7 @@
     {% for slug, en, zh in [
       ('fix-ingramspark-icc-profile-rejected', 'PDF contains ICC color profiles, even after CMYK export', '导出 CMYK 后仍提示 PDF 包含 ICC 配置'),
       ('fix-ingramspark-240-ink-limit', 'Total ink coverage exceeds 240%', '总墨量超过 240%'),
+      ('drivethrurpg-ink-coverage-checker', 'Check a DriveThruRPG map or illustrated page for heavy ink', '检测 DriveThruRPG 地图或插图内页的墨量'),
       ('canva-to-pdf-x-1a-2001', 'Canva PDF needs PDF/X-1a:2001 or flattened transparency', 'Canva PDF 需要转换为 PDF/X-1a:2001 或拼合透明层'),
       ('free-ingramspark-pdf-preflight-checker', 'Check a PDF for missing fonts, low resolution and bleed', '检查缺失字体、低清图片和出血')
     ] if slug != seo.slug %}
@@ -69,7 +70,11 @@
     <li>{{ item }}</li>
     {% endfor %}
   </ol>
-  {% if seo.guide_heading %}
+  {% if seo.slug == 'drivethrurpg-ink-coverage-checker' %}
+  <p class="muted">
+    <a href="https://help.drivethrupartners.com/hc/en-us/articles/12780801434647-Preparing-A-Book-For-Print-with-Affinity-Publisher">{{ 'DriveThru 官方书籍印刷与墨量指南（英文）' if lang == 'zh' else 'DriveThru’s guide to preparing a book and checking ink coverage' }}</a>
+  </p>
+  {% elif seo.guide_heading %}
   <p class="muted">
     <a href="https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf">{{ 'IngramSpark 官方文件制作指南（英文 PDF）' if lang == 'zh' else 'IngramSpark File Creation Guide (PDF)' }}</a>
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
