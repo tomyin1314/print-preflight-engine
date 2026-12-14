@@ -334,7 +334,7 @@
   }
 
   const luluSize = byId("lulu-size");
-  function updateLuluSize() {
+  function updateLuluSize(localSize) {
     const read = kind => ["w", "h"].map(axis => {
       const input = byId("lulu-" + kind + "-" + axis);
       return input.validity.valid ? input.valueAsNumber : NaN;
@@ -361,6 +361,7 @@
                 "目标为 " + expected + "。请核对方向、额外标记和出血设置。");
     }
 
+    if (Array.isArray(localSize)) return compare(localSize);
     const manual = read("pdf");
     byId("lulu-manual").textContent = manual.every(Number.isNaN) ? "" : compare(manual);
     const report = byId("lulu-report");
@@ -1305,18 +1306,111 @@
     pollTimer = timer;
   }
 
-  async function handleFile(file, baseline = null) {
+  // The picker, drop zone, example and revision flow all enter through this gate.
+  function handleFile(file, baseline = null) {
     if (!file) return;
+    const dialog = byId("local-check");
+    if (!dialog || dialog.open || dialog.onclose) return;
+    fileInput.value = "";
     record("file_selected");
-    if (cfg.maxUploadMb && file.size > cfg.maxUploadMb * 1024 * 1024) {
-      record("file_too_large");
-      const displaySizeError = baseline ? layout.uploadError : showError;
-      displaySizeError(fmt(t.err_size_tpl || "File is {mb} MB, over the {max} MB limit.", {
-        mb: (file.size / (1024 * 1024)).toFixed(1),
-        max: cfg.maxUploadMb,
-      }));
+    if (!dialog.showModal) {
+      (baseline ? layout.uploadError : showError)(zh("Use a current browser for local checks. Nothing was uploaded.", "请用新版浏览器进行本机检查。文件未上传。"));
       return;
     }
+    const result = byId("local-result"), offer = byId("local-offer"), upload = byId("local-upload");
+    byId("local-heading").textContent = file.name;
+    offer.hidden = true;
+    result.textContent = zh("Reading page sizes on this device…", "正在本机读取页面尺寸…");
+    let worker, timer, confirmed = false;
+    function stop() {
+      clearTimeout(timer);
+      worker?.terminate();
+      worker = null;
+    }
+    const dismiss = () => dialog.close();
+    byId("local-close").onclick = dismiss;
+    window.addEventListener("pagehide", dismiss);
+    upload.onclick = () => {
+      if (offer.hidden || !dialog.open || confirmed) return;
+      confirmed = true;
+      record("upload_confirmed");
+      dialog.close();
+    };
+    dialog.onclose = () => {
+      stop();
+      window.removeEventListener("pagehide", dismiss);
+      byId("local-close").onclick = upload.onclick = dialog.onclose = null;
+      byId("local-heading").textContent = "";
+      result.replaceChildren();
+      offer.hidden = true;
+      if (!confirmed) return;
+      if (currentJob?.status === "demo") resetToUpload();
+      uploadFile(file, baseline);
+    };
+    dialog.showModal();
+    dialog.scrollTop = 0;
+
+    function display(data) {
+      stop();
+      if (!dialog.open) return;
+      const {count, first, error, mixed, rotated, cropped, oversized} = data;
+      result.replaceChildren();
+      function line(text, type = "") {
+        const p = document.createElement("p");
+        p.textContent = text;
+        p.className = type;
+        result.append(p);
+      }
+      record(error ? "local_failed" : "local_checked");
+      if (error) {
+        const messages = {
+          size: fmt(t.err_size_tpl, {mb:(file.size / 1048576).toFixed(1), max:cfg.maxUploadMb}),
+          pages: zh(count + " pages. Export up to " + cfg.maxPages + " pages at a time.", "共 " + count + " 页。请分段导出，每份最多 " + cfg.maxPages + " 页。"),
+          locked: zh("This PDF is encrypted. Export an unprotected copy first.", "此 PDF 已加密，请先导出无密码保护的副本。"),
+          invalid: zh("No readable PDF pages. Export a new PDF and try again.", "未找到可读的 PDF 页面，请重新导出。"),
+          unreadable: zh("Couldn’t read this PDF locally. Try exporting a new, unprotected PDF.", "本机无法读取这份 PDF，请重新导出无密码保护的副本。"),
+          unavailable: zh("Local check unavailable. Try reloading, or choose a server check below.", "本机预检暂不可用。可重新加载页面，或自行选择下方的服务器检查。")
+        };
+        line(messages[error], "local-warning");
+        offer.hidden = error !== "unavailable";
+        return;
+      }
+      const inches = first.map(v => +v.toFixed(3)).join(" × ");
+      const mm = first.map(v => +(v * 25.4).toFixed(2)).join(" × ");
+      line(zh(count + (count === 1 ? " page" : " pages"), count + " 页") + " · " +
+        (file.size < 1048576 ? Math.ceil(file.size / 1024) + " KB" : (file.size / 1048576).toFixed(1) + " MB"));
+      line(inches + " in", "local-dimensions");
+      line(mm + " mm · " + zh("Page 1 MediaBox, before rotation", "第 1 页原始纸张尺寸，未应用旋转"));
+      const pages = list => list.slice(0,8).join(", ") + (list.length > 8 ? "…" : "");
+      if (mixed.length) line(zh("Size differs from page 1. Check pages ", "与第 1 页尺寸不同，请核对页码 ") + pages(mixed), "local-warning");
+      else if (count > 1) line(zh("All pages have the same MediaBox size.", "所有页面的原始纸张尺寸一致。"));
+      if (rotated.length) line(zh("Rotation set on pages ", "以下页面设置了旋转 ") + pages(rotated), "local-warning");
+      if (cropped.length) line(zh("CropBox differs from MediaBox on pages ", "以下页面的可见范围与纸张范围不同 ") + pages(cropped), "local-warning");
+      if (luluSize) line("Lulu · " + updateLuluSize(first));
+      if (oversized.length) {
+        line(zh("Over InkCap’s page limit (", "以下页面超过 InkCap 尺寸上限（") + cfg.maxSide + " in / " + cfg.maxArea + " in²" + zh(") on pages ", "），页码 ") + pages(oversized), "local-warning");
+        return;
+      }
+      offer.hidden = false;
+    }
+    if (file.size > cfg.maxUploadMb * 1048576) {
+      record("file_too_large");
+      display({error:"size"});
+      return;
+    }
+    try {
+      worker = new Worker("/static/local-check.js");
+      const unavailable = () => display({error:"unavailable"});
+      timer = setTimeout(unavailable, 15000);
+      worker.onerror = unavailable;
+      worker.onmessage = event => display(event.data);
+      worker.postMessage({file, maxPages:cfg.maxPages, maxSide:cfg.maxSide, maxArea:cfg.maxArea});
+    } catch {
+      display({error:"unavailable"});
+    }
+  }
+
+  async function uploadFile(file, baseline) {
     hide(uploadPanel);
     hide(recoveryArea);
     hide(errorPanel);
@@ -1373,8 +1467,6 @@
   fileInput.addEventListener("change", () => {
     const file = fileInput.files[0];
     if (!file) return;
-    // Leave the sample and its comparison settings intact until a file is chosen.
-    if (currentJob?.status === "demo") resetToUpload();
     handleFile(file);
   });
   uploadPanel.addEventListener("dragover", (e) => { e.preventDefault(); uploadPanel.classList.add("drag-over"); });

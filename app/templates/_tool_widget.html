@@ -20,25 +20,25 @@
   <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-labelledby="upload-title" aria-describedby="upload-help upload-limits upload-privacy">
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
     <span class="dropzone-title" id="upload-title">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5"/></svg>
-      {{ '选择 PDF 免费检查' if cn else 'Check my PDF for free' }}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
+      {{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}
     </span>
     <small id="upload-help">
       {% if mixam %}
-        {{ '查看哪些页面的峰值超过 250%。可先试一页有权上传的非敏感插图。' if cn else 'Find pages above 250% total ink. Try one dark, non-sensitive page you have permission to share.' }}
+        {{ '先核对页数和尺寸。确认上传后可查看墨量峰值超过 250% 的页面。' if cn else 'Check page size first. Find pages above 250% total ink with an optional upload.' }}
       {% elif lulu %}
         {{ '用一页有权上传的非敏感内页试查。尺寸比对以第 1 页为准。' if cn else 'Compare page 1 with the size above. Try one non-sensitive interior page you can share.' }}
       {% elif rpg_check %}
         {{ '拖入一页有权上传的非敏感地图、封面或内页 PDF。' if cn else 'Drop a map, cover or interior PDF here. One non-sensitive page you can share is enough.' }}
       {% elif ink_check %}
-        {{ '选择或拖入封面 PDF，查看哪些区域的墨量超过 240%。' if cn else 'Choose or drop a cover PDF to find areas over 240% ink.' }}
+        {{ '拖入封面 PDF 核对尺寸。确认上传后可查看墨量超过 240% 的区域。' if cn else 'Drop a cover PDF to check its size. Upload only if you want to see areas over 240% ink.' }}
       {% else %}
-        {{ '选择或拖入 PDF，查看哪些页面需要修改。' if cn else 'Choose or drop a PDF to see which pages need attention.' }}
+        {{ '也可将 PDF 拖到这里，查看页数、页面尺寸和尺寸不一致的页码。' if cn else 'Or drop it here to check page count, dimensions and mixed page sizes.' }}
       {% endif %}
     </small>
     <p class="dropzone-sub" id="upload-limits">{{ t.drop_sub_2 }}</p>
   </div>
-  <p class="upload-trust" id="upload-privacy">{{ '选中文件后自动上传检查，无需注册。文件不会用于 AI 训练。' if cn else 'Your file uploads on selection. No sign-up. No AI training.' }}
+  <p class="upload-trust" id="upload-privacy">{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
   {% endset %}
   {% if not diagnosis %}{{ file_entry }}{% endif %}
@@ -92,13 +92,25 @@
     </details>
     {% endif %}
     <div id="notice-result" class="notice-results hidden" aria-live="polite"></div>
-    <button type="button" class="btn-ghost hidden" id="notice-upload">{% if diagnosis %}{{ '选择 PDF 并上传免费检查' if cn else 'Choose PDF to upload and check free' }}{% else %}{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}{% endif %}</button>
+    <button type="button" class="btn-ghost hidden" id="notice-upload">{% if diagnosis %}{{ '选择 PDF 先在本机检查' if cn else 'Check a PDF locally first' }}{% else %}{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}{% endif %}</button>
   </details>
   {% if diagnosis %}{{ file_entry }}{% endif %}
   <script src="/static/rejection.js"></script>
   <script src="/static/layout.js"></script>
 
   </div>
+  <dialog id="local-check" aria-labelledby="local-heading">
+    <div class="local-head">
+      <span>{{ '本机预检 · 未上传' if cn else 'On this device · Nothing uploaded' }}</span>
+      <h2 id="local-heading" dir="auto"></h2>
+    </div>
+    <div id="local-result" aria-live="polite"></div>
+    <div id="local-offer" hidden>
+      <p>{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
+      <button type="button" class="btn-primary" id="local-upload">{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}</button>
+    </div>
+    <button type="button" class="btn-ghost" id="local-close" autofocus>{{ '关闭，不上传' if cn else 'Close without uploading' }}</button>
+  </dialog>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
@@ -170,7 +182,7 @@
         {% endif %}
       </div>
       {% set demo_cta = '免费检查我的 PDF' if cn else 'Check my PDF for free' %}
-      {% set demo_hint = '选择文件即上传。可先试一页有权分享的非敏感内容。' if cn else 'Selecting a PDF uploads it. Try one non-sensitive page you have permission to share.' %}
+      {% set demo_hint = '先在本机检查页数和尺寸，确认后才上传。' if cn else 'Check page count and size on this device. Upload only if you choose.' %}
       <div class="demo-start">
         <button type="button" class="btn-primary" id="demo-choose" aria-describedby="demo-hint">{{ demo_cta }}</button>
         <p id="demo-hint" class="muted">{{ demo_hint }}</p>
@@ -244,7 +256,7 @@
           </div>
         </div>
         <p class="muted">{{ '这是辅助检查。请在 KDP 预览器复核重要图形、浅色背景、图中文字和转曲文字。页码、开本可用性及平台过审需另行确认。' if cn else 'An estimate only. Review important artwork, pale backgrounds, rasterized and outlined text in KDP Previewer. Verify page order and available trim sizes separately. Acceptance is not guaranteed.' }}</p>
-        <button type="button" class="btn-ghost" id="layout-revise">{{ '上传修改稿并对比' if cn else 'Upload revision & compare' }}</button>
+        <button type="button" class="btn-ghost" id="layout-revise">{{ '本机预检修改稿，再决定是否上传对比' if cn else 'Check revision locally before comparing' }}</button>
         <input type="file" id="layout-file" accept=".pdf,application/pdf" hidden>
         <p class="muted">{{ '新稿单独检测，沿用本次开本和出血设置。对比只保留在当前页面。' if cn else 'The revision gets its own report with the same trim and bleed settings. Comparison lasts only on this page.' }}</p>
       </div>

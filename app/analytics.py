@@ -91,6 +91,7 @@ EntryEvent = Literal[
     "script_ready", "upload_visible", "engaged_timer", "engaged_input",
     "picker_opened", "picker_cancelled", "picker_selected", "file_dropped",
     "notice_opened", "sample_clicked", "privacy_clicked",
+    "local_checked", "local_failed", "upload_confirmed",
     "upload_network_error", "upload_http_error", "upload_response_error",
 ]
 ENTRY_EVENTS = frozenset(get_args(EntryEvent))

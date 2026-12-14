@@ -10,7 +10,7 @@
   <meta property="og:description" content="{{ meta_description }}" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=local1" />
   {% if json_ld_json %}
   <script type="application/ld+json">{{ json_ld_json | safe }}</script>
   {% endif %}
@@ -72,10 +72,12 @@
       priceDisplay: {{ price_display | tojson }},
       maxUploadMb: {{ max_upload_mb | tojson }},
       maxPages: {{ max_pages | tojson }},
+      maxSide: {{ max_side | tojson }},
+      maxArea: {{ max_area | tojson }},
       defaultPreset: {{ default_preset | tojson }},
       creemReady: {{ creem_ready | tojson }}
     };
   </script>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=local1"></script>
 </body>
 </html>

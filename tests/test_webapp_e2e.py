@@ -179,8 +179,13 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
                 assert page.text.index('/static/rejection.js') < page.text.index('/static/app.js')
                 assert 'id="notice-review"' in page.text
                 assert 'id="report-next"' in page.text and 'id="report-jump"' in page.text
-            assert "Check a rejection message" in r.text and "Check my PDF for free" in r.text
-            assert "只检查退稿通知" in r_zh.text and "选择 PDF 免费检查" in r_zh.text
+                assert page.text.count('id="local-check"') == 1
+                assert 'id="local-offer" hidden' in page.text and 'id="local-close"' in page.text
+                assert 'id="local-upload"' in page.text
+            assert "Check a rejection message" in r.text and "Choose PDF · Check locally" in r.text
+            assert "只检查退稿通知" in r_zh.text and "选择 PDF，在本机检查" in r_zh.text
+        assert client.get("/static/local-check.js").status_code == 200
+        assert client.get("/static/pdf-lib-1.17.1.min.js").status_code == 200
         assert client.get("/static/rejection.js").status_code == 200
         assert client.get("/robots.txt").status_code == 200
         llms = client.get("/llms.txt")
@@ -1572,6 +1577,53 @@ def test_view_quality_and_job_funnel(tmp_path):
             assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%'").fetchone()
 
 
+def test_local_check_requires_explicit_upload(tmp_path):
+    """Exercise the real worker offline when Playwright and Chromium are installed."""
+    pw = pytest.importorskip("playwright.sync_api")
+    from urllib.parse import urlsplit
+
+    posts = []
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client, pw.sync_playwright() as runtime:
+        if not Path(runtime.chromium.executable_path).exists():
+            pytest.skip("Chromium is not installed")
+        browser = runtime.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(8000)
+
+            def respond(route):
+                req = route.request
+                url = urlsplit(req.url)
+                assert url.netloc == "inkcap.test" and "private-draft" not in req.url
+                if req.method == "POST":
+                    posts.append((url.path, req.post_data_buffer or b""))
+                    route.fulfill(status=204 if url.path == "/api/events" else 400)
+                else:
+                    response = client.get(url.path)
+                    route.fulfill(body=response.content, content_type=response.headers["content-type"])
+
+            page.context.route("**/*", respond)
+            page.goto("https://inkcap.test/")
+            picker = page.locator("#pdf-input")
+            draft = dict(name="private-draft.pdf", mimeType="application/pdf", buffer=_make_valid_pdf_bytes())
+            for attempt in range(2):
+                picker.set_input_files(draft)
+                page.locator("#local-check[open] .local-dimensions").wait_for()
+                assert "6 × 9 in" in page.inner_text("#local-result")
+                assert all(path == "/api/events" and b"private-draft" not in body and b"%PDF-" not in body
+                           for path, body in posts)
+                if attempt == 0:
+                    page.click("#local-close")
+                    page.wait_for_function("document.getElementById('local-heading').textContent === ''")
+            with page.expect_request("**/api/inspect"):
+                page.click("#local-upload")
+            page.locator("#error-panel").wait_for()
+            uploads = [body for path, body in posts if path == "/api/inspect"]
+            assert len(uploads) == 1 and draft["buffer"] in uploads[0]
+        finally:
+            browser.close()
+
+
 def test_upload_entry_separates_exposure_cancellation_and_qa(tmp_path):
     import re
 
@@ -1594,9 +1646,9 @@ def test_upload_entry_separates_exposure_cancellation_and_qa(tmp_path):
         send(cancel, "view_engaged", "engaged_input", "picker_opened", "picker_cancelled", "privacy_clicked")
         retry = visit()
         send(retry, "view_engaged", "engaged_timer", "picker_opened", "picker_cancelled",
-             "picker_opened", "picker_selected", "file_selected", "upload_network_error",
+             "picker_opened", "picker_selected", "file_selected", "local_checked", "upload_confirmed", "upload_network_error",
              "notice_opened", "sample_clicked", "sample_viewed")
-        send(visit(), "file_dropped", "file_selected", "upload_http_error", "upload_response_error")
+        send(visit(), "file_dropped", "file_selected", "local_failed", "upload_http_error", "upload_response_error")
         send(visit("Googlebot/2.1"), "upload_visible", "picker_opened")
         send(visit(path="/?utm_campaign=qa"), "upload_visible", "picker_opened", "picker_cancelled")
         db.log_event("page_view", meta={"touch": {"view": "e" * 24}})
@@ -1607,6 +1659,8 @@ def test_upload_entry_separates_exposure_cancellation_and_qa(tmp_path):
         assert totals["entry_picker_opened"] == 2 and totals["entry_cancel_only"] == 1
         assert totals["entry_picker_selected"] == totals["entry_file_dropped"] == 1
         assert totals["entry_file_selected"] == 2 and totals["entry_sample_viewed"] == 1
+        assert totals["entry_local_checked"] == totals["entry_local_failed"] == totals["entry_upload_confirmed"] == 1
+        assert not totals.get("entry_inspect_attempt")
         assert totals["entry_upload_network_error"] == totals["entry_upload_http_error"] == 1
         assert totals["entry_upload_response_error"] == totals["entry_privacy_clicked"] == 1
         assert totals["entry_notice_opened"] == totals["entry_sample_clicked"] == 1

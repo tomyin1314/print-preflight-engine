@@ -284,6 +284,8 @@ def create_app(
             "price_display": cfg.price_usd_display,
             "max_upload_mb": max_upload_mb,
             "max_pages": cfg.max_pages,
+            "max_side": cfg.max_page_dim_in,
+            "max_area": cfg.max_page_area_sq_in,
             "ttl_hours": cfg.file_ttl_hours,
             "agpl_source_url": cfg.agpl_source_url,
             "support_email": cfg.support_email,

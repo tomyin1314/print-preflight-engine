@@ -264,7 +264,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 },
                 {
                     "q": "Can I test one page without uploading my manuscript?",
-                    "a": "Yes. Export a non-sensitive page with the same settings you used for the book. Select that PDF to upload just the sample. The result covers only that file. IngramSpark requires the complete interior for a revision."
+                    "a": "Yes. Export a non-sensitive page with the same settings you used for the book. Check the sample locally, then confirm to upload just that PDF. The result covers only that file. IngramSpark requires the complete interior for a revision."
                 },
                 {
                     "q": "Should I remove the PDF/X output intent?",
@@ -381,7 +381,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {"q": "Does a title processing error mean I need a PDF conversion?",
                  "a": "The heading alone does not identify the cause. Paste the lines below it, including COVER or INTERIOR. If no issue is recognized, read the unmatched text and ask IngramSpark for the specific file requirement before paying."},
                 {"q": "Can I check my rejection without sharing a manuscript?",
-                 "a": "Yes. Remove names, email addresses, ISBNs and order numbers before pasting. Only selecting or dropping a PDF starts a file upload. You can export one non-sensitive page to check a color issue. A sample cannot verify the whole book or its gutter."},
+                 "a": "Yes. Remove names, email addresses, ISBNs and order numbers before pasting. Choosing or dropping a PDF checks it in your browser. Uploading requires a separate confirmation. You can export one non-sensitive page to check a color issue. A sample cannot verify the whole book or its gutter."},
                 {"q": "What does the optional fix cover?",
                  "a": "For eligible PDFs you can preview a converted page before paying. Color conversion and transparency flattening cannot move text, redraw missing bleed or guarantee approval. Review a proof before printing."}
             ]
@@ -426,7 +426,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 },
                 {
                     "q": "Will my PDF stay private during the free check?",
-                    "a": "Yes. Uploaded PDFs are isolated under a random private token, never shared or used for AI training, and automatically deleted from server disk within 24 hours.",
+                    "a": "Yes. Page count and size are checked in your browser before you decide whether to upload. Uploaded PDFs are isolated under a random private token, never shared or used for AI training, and automatically deleted from server disk within 24 hours.",
                 },
             ],
         },
@@ -662,7 +662,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 },
                 {
                     "q": "可以只上传一页试查吗？",
-                    "a": "可以。按成稿设置单独导出一页不敏感的内容，选择这份 PDF 就只会上传样页。结果仅适用于这份文件，向 IngramSpark 提交修订稿时仍需提供完整内页。"
+                    "a": "可以。按成稿设置单独导出一页不敏感的内容，先在浏览器检查样页，确认后只上传这份 PDF。结果仅适用于这份文件，向 IngramSpark 提交修订稿时仍需提供完整内页。"
                 },
                 {
                     "q": "需要删除 PDF/X 输出意图吗？",
@@ -779,7 +779,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {"q": "出现 Title Processing Error 就需要转换 PDF 吗？",
                  "a": "仅凭标题无法判断。请粘贴标题下方的具体原因，保留 COVER 或 INTERIOR 标记。若没有识别到问题，请核对未匹配原文，先向 IngramSpark 确认文件要求再决定是否付费。"},
                 {"q": "可以不上传书稿就检查退稿原因吗？",
-                 "a": "可以。粘贴前请删除姓名、邮箱、ISBN 和订单号。选择或拖入 PDF 才会上传文件。检查颜色时可单独导出一页非敏感样稿，无法据此验证整本书或装订边距。"},
+                 "a": "可以。粘贴前请删除姓名、邮箱、ISBN 和订单号。选择或拖入 PDF 只会在本机检查，另行确认后才上传。检查颜色时可单独导出一页非敏感样稿，无法据此验证整本书或装订边距。"},
                 {"q": "可选修复能处理哪些问题？",
                  "a": "符合条件的 PDF 可以在付费前预览一页转换效果。颜色转换和透明层拼合无法移动文字、补绘出血或保证通过审核。建议印刷前核对样书。"}
             ]
@@ -820,7 +820,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 },
                 {
                     "q": "预检时文件会上传吗？",
-                    "a": "文件会上传至服务器进行检测，最长保留 24 小时。请妥善保管任务链接。",
+                    "a": "页数和尺寸在浏览器内检查。只有你确认上传后，服务器才会进行详细检测，文件最长保留 24 小时。请妥善保管任务链接。",
                 },
             ],
         },
@@ -841,13 +841,13 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "hero_h1": "书稿 PDF 被 KDP 或 IngramSpark 退回了？",
             "hero_lead_pre": "",
             "hero_lead_strong1": "重新提交前，先看哪些地方需要修改。",
-            "hero_lead_mid": "可免费分析英文退稿通知或检查 PDF。可选技术转换",
+            "hero_lead_mid": "免费分析英文退稿通知，或在本机检查 PDF 页数和尺寸。可选技术转换",
             "hero_lead_strong2": f"每份 {price_display}",
             "hero_lead_post": "，无需注册，无订阅。",
             "step1_badge": "免费检查 · 无需注册",
             "drop_title_pre": "拖放 PDF 到这里，或",
             "drop_title_link": "选择文件",
-            "drop_sub_2": f"最大 {max_upload_mb} MB · 最多 {max_pages} 页 · {ttl_hours} 小时内删除",
+            "drop_sub_2": f"最大 {max_upload_mb} MB · 最多 {max_pages} 页 · 上传后 {ttl_hours} 小时内删除",
             "loading_title_init": "正在使用 Ghostscript 与 pikepdf 检测 PDF…",
             "loading_sub_init": "正在逐页检查，长文件可能需要更多时间。",
             "err_default": "处理出错，请重试。",
@@ -920,7 +920,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             ],
             "seo_explain_heading": f"为什么 IngramSpark 会拒收这份 Canva 文件，以及 {brand} 如何修复",
             "seo_cta_summary": "可查看示例或免费检查自己的 PDF。下单印刷前，请核对印刷方提供的校样。",
-            "seo_cta_btn": "回到上方上传 PDF ↑",
+            "seo_cta_btn": "回到上方检查 PDF ↑",
             "footer_desc": "专注 Canva → IngramSpark / Amazon KDP 的确定性印前预检与 PDF/X-1a:2001 转换工具。",
             "footer_meta_1": f"文件全自动处理并在 {ttl_hours} 小时内从服务器彻底删除，免注册账号。底层引擎基于",
             "footer_agpl_link": "开源 AGPLv3 印前引擎（Ghostscript + PyMuPDF + LittleCMS2）",
@@ -958,6 +958,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     {
                         "heading": "1. 我们收集哪些数据",
                         "paragraphs": [
+                            "选择或拖入 PDF 后，页数、页面尺寸和基础预检结果仅在浏览器中处理。只有明确点击上传按钮，文件及文件名才会发送到 InkCap。",
                             f"你上传的 PDF 书稿仅用于在服务器上执行即时的印前预检与 PDF/X-1a:2001 格式转换。原文件与转换成品均绑定在随机私有令牌下，并在 {ttl_hours} 小时内从服务器磁盘自动永久删除。",
                             "我们不会将你的书稿内容用于 AI 模型训练、广告投放或向任何第三方出售、共享。",
                         ],
@@ -966,7 +967,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                         "heading": "2. 技术日志与防滥用限流",
                         "paragraphs": [
                             "为防止恶意刷量与服务器过载，我们会使用服务端随机加盐后的单向 SHA-256 哈希处理来访 IP 地址用于小时频控与匿名漏斗统计，不存储明文 IP 地址。",
-                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。我们记录疑似自动访问、页面初始化、首次交互或连续可见 10 秒、上传区可见、选择或取消文件、拖放、打开通知分析、示例和隐私链接，以及上传错误类别。行为统计不记录文件名、通知原文、错误正文、按键内容、点击位置或完整浏览器标识。",
+                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。我们记录疑似自动访问、页面初始化、首次交互或连续可见 10 秒、上传区可见、选择或取消文件、拖放、打开通知分析、示例和隐私链接、本地预检是否完成、是否确认上传及上传错误类别。行为统计不记录文件名、通知原文、错误正文、按键内容、点击位置或完整浏览器标识。",
                             "浏览器使用 inkcap_lang 记住语言偏好，localStorage 保留 24 小时内的任务恢复记录。sessionStorage 在当前标签页最多保留 24 小时的来源、媒介、活动及入口页标签，用于汇总访问和转化。你可随时清除这些记录。",
                         ],
                     },
@@ -1068,13 +1069,13 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "hero_h1": "KDP or IngramSpark rejected your PDF?",
         "hero_lead_pre": "",
         "hero_lead_strong1": "Find out what to fix before you resubmit.",
-        "hero_lead_mid": " Check the message or upload a PDF. Optional technical conversion costs ",
+        "hero_lead_mid": " Check the message or check PDF dimensions in your browser. Optional technical conversion costs ",
         "hero_lead_strong2": f"{price_display} per file",
         "hero_lead_post": ". No subscription.",
         "step1_badge": "FREE CHECK · NO ACCOUNT",
         "drop_title_pre": "Drop a PDF here or ",
         "drop_title_link": "choose a file",
-        "drop_sub_2": f"{max_upload_mb} MB · {max_pages} pages max · Deleted within {ttl_hours}h",
+        "drop_sub_2": f"{max_upload_mb} MB · {max_pages} pages max · Deleted within {ttl_hours}h of upload",
         "loading_title_init": "Inspecting PDF with Ghostscript & pikepdf…",
         "loading_sub_init": "Checking every page. Longer files take more time.",
         "err_default": "Something went wrong.",
@@ -1151,7 +1152,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         ],
         "seo_explain_heading": f"Why IngramSpark rejects this Canva export & how {brand} fixes it",
         "seo_cta_summary": "Try a sample or check your own PDF for free. Review the printer’s proof before ordering.",
-        "seo_cta_btn": "Upload PDF above ↑",
+        "seo_cta_btn": "Check your PDF above ↑",
         "footer_desc": "Deterministic prepress preflight & PDF/X-1a:2001 conversion for Canva → IngramSpark / Amazon KDP.",
         "footer_meta_1": f"Files are processed automatically and deleted from disk within {ttl_hours} hours. No account required. Powered by",
         "footer_agpl_link": "open-source AGPLv3 engine (Ghostscript + PyMuPDF + LittleCMS2)",
@@ -1189,6 +1190,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 {
                     "heading": "1. Manuscript Files & Automatic 24-Hour Deletion",
                     "paragraphs": [
+                        "When you choose or drop a PDF, its page count, dimensions and local findings stay in your browser. Only clicking the upload button sends the file and its name to InkCap.",
                         f"PDF files you upload are used solely to run automated prepress inspection and PDF/X-1a:2001 conversion. Both your original PDF and converted output are stored under a random private token and automatically deleted from disk within {ttl_hours} hours.",
                         "We never sell, publish, share, or use your book manuscripts to train AI models.",
                     ],
@@ -1197,7 +1199,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "heading": "2. Technical Data, Rate Limiting & Cookies",
                     "paragraphs": [
                         "To prevent server abuse, we store a salted one-way SHA-256 hash of request IP addresses solely for hourly rate limiting and aggregate funnel counts; raw IP addresses are not stored in our database.",
-                        "Each tool page gets a random view ID to connect that page with checks started there. We count suspected automated visits, tool initialization, first interaction or 10 seconds of visibility, upload area visibility, file picker opens, selections, cancellations, drops, use of the message checker, samples and privacy link, and upload error categories. These events exclude filenames, rejection text, error messages, keystrokes, click coordinates and full browser identifiers.",
+                        "Each tool page gets a random view ID to connect that page with checks started there. We count suspected automated visits, tool initialization, first interaction or 10 seconds of visibility, upload area visibility, file picker opens, selections, cancellations, drops, use of the message checker, samples and privacy link, local check completion or failure, upload confirmation and upload error categories. These events exclude filenames, rejection text, error messages, keystrokes, click coordinates and full browser identifiers.",
                         "We use an optional language cookie (inkcap_lang) and localStorage for 24-hour job recovery. For aggregate conversion statistics, sessionStorage remembers source, medium, campaign and landing page labels in this tab for up to 24 hours. You can clear these entries at any time.",
                     ],
                 },
