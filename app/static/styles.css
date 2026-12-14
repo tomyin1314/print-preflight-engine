@@ -240,7 +240,18 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #preview-button:disabled { opacity: .6; }
 #preview-setting, #preview-status { display: block; margin-top: .5rem; font-size: .88rem; }
 #comparison h3 { margin: .6rem 0; font-size: 1.12rem; }
-#demo-upload { width: 100%; }
+#report-panel:not(.is-sample) :is(.demo-start,.demo-end),
+#report-panel.is-sample :is(#btn-new-file,#report-meta) { display: none; }
+.demo-start { width: min(100%, 350px); }
+.demo-start .muted, .demo-end .muted { font-size: .85rem; line-height: 1.45; }
+.demo-start .muted { margin-top: 6px; }
+.demo-end { margin-top: 16px; display: grid; gap: 8px; text-align: center; }
+#demo-upload, #demo-choose { width: 100%; background: #174d45; padding: 13px 10px; }
+#demo-return { justify-self: center; min-height: 44px; }
+@media (max-width: 720px) {
+  .is-sample .report-head { flex-direction: column; }
+  .demo-start { width: 100%; }
+}
 .technical { border-top: 1px solid var(--border); padding: 14px 0 0; margin-top: 14px; }
 .technical summary { cursor: pointer; font-weight: 600; }
 @media(max-width:720px) {

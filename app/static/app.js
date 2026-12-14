@@ -821,7 +821,7 @@
     const demo = currentJob.status === "demo";
     platform.disabled = !editing;
     byId("guidance").classList.toggle("hidden", !editing);
-    byId("demo-upload").classList.toggle("hidden", !demo);
+    reportPanel.classList.toggle("is-sample", demo);
     byId("preview-setting").classList.toggle("hidden", demo);
     if (!editing && !demo) {
       verdictBadge.textContent = ({
@@ -1280,7 +1280,13 @@
   uploadPanel.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
   });
-  fileInput.addEventListener("change", () => handleFile(fileInput.files[0]));
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    // Leave the sample and its comparison settings intact until a file is chosen.
+    if (currentJob?.status === "demo") resetToUpload();
+    handleFile(file);
+  });
   uploadPanel.addEventListener("dragover", (e) => { e.preventDefault(); uploadPanel.classList.add("drag-over"); });
   uploadPanel.addEventListener("dragleave", () => uploadPanel.classList.remove("drag-over"));
   uploadPanel.addEventListener("drop", (e) => {
@@ -1292,10 +1298,12 @@
     }
   });
 
-  byId("demo-upload").addEventListener("click", () => {
+  for (const button of document.querySelectorAll("#demo-choose, #demo-upload")) {
+    button.addEventListener("click", () => fileInput.click());
+  }
+  byId("demo-return").addEventListener("click", () => {
     resetToUpload();
-    uploadPanel.focus();
-    fileInput.click();
+    uploadPanel.focus({preventScroll:true});
   });
   // Keep the native reload link available until the picker and drop handlers work.
   const controls = byId("tool-controls");

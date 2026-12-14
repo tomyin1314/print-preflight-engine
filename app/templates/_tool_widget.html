@@ -151,6 +151,12 @@
         <h2 id="report-filename" class="report-filename">manuscript.pdf</h2>
         <p id="report-meta" class="muted"></p>
       </div>
+      {% set demo_cta = '免费检查我的 PDF' if cn else 'Check my PDF for free' %}
+      {% set demo_hint = '选择文件即上传。可先试一页有权分享的非敏感内容。' if cn else 'Selecting a PDF uploads it. Try one non-sensitive page you have permission to share.' %}
+      <div class="demo-start">
+        <button type="button" class="btn-primary" id="demo-choose" aria-describedby="demo-hint">{{ demo_cta }}</button>
+        <p id="demo-hint" class="muted">{{ demo_hint }}</p>
+      </div>
       <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
     </div>
 
@@ -263,7 +269,11 @@
       <span class="muted" id="preview-setting"></span>
       <span class="muted" role="status" id="preview-status"></span>
       <section id="comparison" class="hidden" aria-live="polite"></section>
-      <button id="demo-upload" type="button" class="btn-primary hidden">{{ "免费检查我的 PDF" if cn else "Check my PDF for free" }}</button>
+      <div class="demo-end">
+        <p class="muted" id="demo-end-hint">{{ demo_hint }}</p>
+        <button id="demo-upload" type="button" class="btn-primary" aria-describedby="demo-end-hint">{{ demo_cta }}</button>
+        <button type="button" id="demo-return" class="btn-ghost">{{ '返回检查首页' if cn else 'Back to the checker' }}</button>
+      </div>
     </div>
     <p id="layout-decision" role="status" class="hidden"></p>
     <label class="choice-line hidden" id="layout-line">
