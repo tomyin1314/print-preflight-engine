@@ -5,6 +5,11 @@
   <div class="crop-mark br" aria-hidden="true"></div>
 
   {% set cn = lang == 'zh' %}
+  <div id="tool-startup" role="status">
+    <p>{{ '正在加载检查工具。若未出现上传入口，请确认浏览器允许 JavaScript，再重新加载。' if cn else 'Loading the checker. If the upload controls don’t appear, enable JavaScript and reload this page.' }}</p>
+    <a class="btn-ghost" href="">{{ '重新加载' if cn else 'Reload checker' }}</a>
+  </div>
+  <div id="tool-controls" hidden>
   <div class="check-choices">
   <details id="notice-panel">
     <summary>
@@ -58,6 +63,7 @@
   </div>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
+    <p class="upload-trust">{{ '想先试用？可选几页不含敏感信息的 PDF，报告仅覆盖所选页面。检查装订边和页数时请使用完整内页。' if cn else 'Try a few non-sensitive pages first. The report covers only those pages. Use the full interior to check page count and gutter margins.' }}</p>
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
     <details class="recover-drawer">
       <summary>{{ '选择其他修复示例' if lang == 'zh' else 'Explore all three sample fixes' }}</summary>
@@ -84,6 +90,7 @@
     </details>
   </div>
 
+  </div>
   <!-- Progress state -->
   <div id="loading-panel" class="status-box hidden" aria-live="polite">
     <div class="spinner" aria-hidden="true"></div>

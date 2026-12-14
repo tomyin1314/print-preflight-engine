@@ -3,6 +3,18 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { parse, matches } = require("../app/static/rejection.js");
 
+test("processing errors guide separate file checks without offering conversion", () => {
+  const both = parse("Error processing interior. Error processing cover.", "kdp");
+  assert.deepEqual(both.issues.map(i => [i.kind, i.part]), [
+    ["processing", "interior"], ["processing", "cover"]
+  ]);
+  assert.equal(both.unknown.length, 0);
+  const mixed = parse("KDP\nCover: Error processing your file. Live transparency detected.");
+  assert.ok(mixed.issues.some(i => i.kind === "transparency"));
+  assert.equal(matches(mixed, {transparency_issue_count:1}, "kdp", "cover"), false);
+  assert.equal(parse("No error processing cover.").issues.length, 0);
+});
+
 test("18 and 44: each instruction keeps its own pages, including wrapped lines", () => {
   const result = parse("KDP\nInterior\nAdd 0.125 inches to your book's page width. See examples PDF page(s) 57.\nIncrease your inside margins. See examples PDF page(s) 56.\nIncrease your outside margins. See examples PDF page(s) 2, 27 - 29,\n55–56.");
   assert.equal(result.platform, "kdp");

@@ -1,6 +1,7 @@
 // Local, conservative interpretation of English print notices. No network or storage.
 const InkCapNotice = (() => {
   const rules = [
+    ["processing", /\b(?:error (?:while )?processing|(?:could not|couldn't|unable to) process) (?:the |your |my )?(?:book )?(?:interior|cover|manuscript|pdf|file)\b/i],
     ["empty", /\b(?:file|document) (?:is |appears (?:to be )?)?empty\b|empty (?:file|PDF)\b/i],
     ["pixelwidth", /(?:image|pixel) width.*(?:minimum|too small|too narrow|at least \d+)|minimum width of \d+ pixels/i],
     ["pagecount", /(?:number of pages|page count).*(?:falls? outside|out of range|too (?:low|high)|must be)|simplex covers? require (?:a )?(?:1|one)[ -]page|too (?:few|many) pages\b/i],
@@ -47,6 +48,7 @@ const InkCapNotice = (() => {
       .replace(/^ *(?:[-–>]+ *)?(?:reason *: *)?["“]?(?=(?:cover|interior|nterior|manuscript)\b)/gim, "")
       .replace(/^nterior(?= *:| *$| +(?:Your|Add|Increase)\b)/gim, "Interior")
       .replace(/ +(?=(?:Cover|Interior|Manuscript):)/gi, "\n")
+      .replace(/(error processing (?:interior|cover|manuscript)[.,;]?) +(?=error processing\b)/gi, "$1\n")
       .replace(/(\d[,–—-]) *\n *(?=\d)/g, "$1 ")
       .replace(/(\d)\. *(?=\d{1,2}[.)] *(?:Ensure|If|Check|Make|Increase|Add|Remove)\b)/gi, "$1.\n")
       .replace(/^ *\d{1,2}[.)] +(?=[a-z])/gim, "")
@@ -219,6 +221,8 @@ const InkCapNotice = (() => {
   // Recommendations are attached to a finding, never inferred from the price or offer.
   function render(target, notice, zh, example = "") {
     const advice = {
+      processing: zh("Open the exported PDF. Compare its actual page size and bleed with the selected trim size. Use the final page count and paper type to verify the cover dimensions.",
+        "打开导出的 PDF，按成品尺寸核对实际页面尺寸和出血。请按最终页数和纸张类型核实封面尺寸。"),
       empty: zh("Empty file — reopen the exported PDF and check that its pages are visible. Export again and retry the upload.", "文件为空 · 打开导出的 PDF 确认页面可见，重新导出并上传。"),
       pagecount: zh("Page count — compare the interior count with the selected binding. For a simplex cover, export one full spread as a single page.", "页数 · 对照装订方式核对内页总数。单面封套应将完整展开图导出为一页。"),
       pixelwidth: zh("Image width — check the required pixel width and export from a sufficiently large original.", "图片宽度 · 按平台要求核对像素宽度，使用尺寸足够的原图重新导出。"),
@@ -261,7 +265,7 @@ const InkCapNotice = (() => {
       add(target, "blockquote", example);
     }
     add(target, "strong", names[notice.platform] + " · " +
-      zh(notice.issues.length + " findings to review", "识别到 " + notice.issues.length + " 项待核对问题"));
+      zh(notice.issues.length + (notice.issues.length === 1 ? " finding" : " findings") + " to review", "识别到 " + notice.issues.length + " 项待核对问题"));
     if (notice.level === "warning") {
       add(target, "p", zh("Warning detected. Check whether the platform lets you proceed and review a proof before choosing a conversion.",
         "检测到警告。请先确认平台是否允许继续提交，并核对样张后再决定是否转换。"));
@@ -284,7 +288,13 @@ const InkCapNotice = (() => {
       const row = add(list, "li", "");
       const pages = i.pages.length ? zh(" · PDF pp. "," · PDF 页码 ") + i.pages.join(", ") : "";
       add(row, "strong", files[i.part] + pages);
-      add(row, "p", i.high
+      if (i.kind === "processing" && (i.part === "interior" || i.part === "cover")) {
+        add(row, "p", i.part === "interior"
+          ? zh("Open the interior PDF. Compare the actual page size with the trim and bleed settings, then confirm the final page count.",
+            "打开内页 PDF，按成品尺寸和出血设置核对实际页面尺寸，再确认最终页数。")
+          : zh("Get a new cover template for the trim size, paper type and final page count. Check the full PDF width and height, including the spine and bleed.",
+            "按成品尺寸、纸张类型和最终页数获取新封面模板。核对含书脊和出血的封面 PDF 展开宽度及高度。"));
+      } else add(row, "p", i.high
         ? zh("High resolution — check the printer’s upper limit and downsampling settings. Keep the original images.",
           "分辨率过高 · 核对平台上限及导出时的降采样设置，保留原图。")
         : advice[i.kind]);
@@ -303,7 +313,10 @@ const InkCapNotice = (() => {
       add(target, "p", zh("Choose the platform above before uploading.", "上传前请先在上方指定平台。"));
     if (notice.issues.some(i=>i.part==="unknown") && target.id==="notice-result")
       add(target, "p", zh("Choose cover or interior above for any unspecified file.", "请在上方为未指明文件的问题选择封面或内页。"));
-    if (!notice.issues.length) {
+    if (notice.issues.some(i=>i.kind==="processing")) {
+      add(target, "p", zh("A processing error alone does not explain why the upload failed. Check each PDF separately for free. Hold off on payment until you know the cause.",
+        "处理失败提示本身无法确定原因。请分别免费检查内页和封面 PDF，确认原因前暂缓付费。"));
+    } else if (!notice.issues.length) {
       add(target, "p", zh("No specific issue identified. Check the original message with your printer before buying.", "未识别出具体问题。请先向印刷平台核实原通知，无需购买。"));
     } else {
       add(target, "p", zh("Fix layout and book details first. Check cover and interior PDFs separately. This checklist cannot confirm acceptance.", "先处理排版和书目信息，再分别检查封面与内页 PDF。此清单不能保证过审。"));

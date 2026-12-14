@@ -54,6 +54,7 @@
   }
 
   if (!uploadPanel || !fileInput) return;
+  if (typeof InkCapNotice === "undefined" || !window.inkCapLayout) return;
 
   // Link activity to this render only. Keep the original campaign separate.
   const {view, ...arrival} = cfg.touch || {};
@@ -1292,6 +1293,12 @@
     uploadPanel.focus();
     fileInput.click();
   });
+  // Keep the native reload link available until the picker and drop handlers work.
+  const controls = byId("tool-controls");
+  if (controls) {
+    controls.hidden = false;
+    byId("tool-startup").hidden = true;
+  }
   if (view) record("script_ready");
   if (btnNewFile) btnNewFile.addEventListener("click", resetToUpload);
   if (btnRetryUpload) btnRetryUpload.addEventListener("click", resetToUpload);
