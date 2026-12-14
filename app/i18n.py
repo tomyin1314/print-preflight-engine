@@ -146,22 +146,26 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "fix-ingramspark-icc-profile-rejected": {
             "slug": "fix-ingramspark-icc-profile-rejected",
-            "title": "IngramSpark “PDF Contains ICC Color Profiles” Fix | InkCap",
-            "meta_description": "Still seeing an ICC profile warning after exporting CMYK? Check the final PDF for tagged objects and RGB artwork, then preview the colour conversion free.",
-            "eyebrow": "INGRAMSPARK · CMYK AND RGB",
+            "title": "IngramSpark ICC Profile Error – Free PDF Check | InkCap",
+            "meta_description": "IngramSpark says “PDF contains ICC color profiles” after a CMYK export? Check your cover or interior for tagged images and RGB artwork. Try one page free.",
+            "eyebrow": "INGRAMSPARK · FREE PDF CHECK",
             "h1": "PDF contains ICC color profiles",
-            "lead": "Already exported in CMYK? An image can still carry its own colour profile. Check the exact PDF you uploaded.",
+            "lead": "CMYK images can still have ICC profiles. Try your cover or one photo page.",
             "default_preset": "ingramspark_cover",
-            "guide_heading": "How to check an ICC warning after a CMYK export",
+            "guide_heading": "How to fix an IngramSpark ICC warning after CMYK export",
             "why_rejected": [
-                "Check the cover and interior separately. The report identifies pages with RGB or ICC-tagged objects, including artwork placed inside a CMYK design.",
-                "For a colour cover, review the CMYK preview. For a black and white interior, choose grayscale. Compare skin tones, shadows and black text before deciding.",
-                "If you can edit the source, convert the placed artwork to the required colour space and export a fresh PDF. Recheck that file before resubmitting."
+                "Check the file named in the warning. Open Technical scan and look for ICC or RGB beside a page number. For shared images, also open View technical details and check Obj ICC / RGB.",
+                "In the source design, convert the flagged artwork to CMYK for a color cover or grayscale for a black-and-white interior. Export again without embedding individual image profiles.",
+                "Check the new PDF and compare dark photos and black text in the preview. IngramSpark warns that a profile can turn solid black type gray. Recheck the complete cover or interior before resubmitting."
             ],
             "faqs": [
                 {
-                    "q": "Why do I still get an ICC warning with a CMYK file?",
-                    "a": "A placed image can carry a colour profile even when the document is CMYK. Review the object-level ICC findings on the final exported PDF."
+                    "q": "What does 1 / 0 under Obj ICC / RGB mean?",
+                    "a": "InkCap flagged one ICC-based color space and reported no separate RGB warnings. A CMYK image can carry a profile, so a zero RGB count alone does not rule out an ICC warning."
+                },
+                {
+                    "q": "Can I test one page without uploading my manuscript?",
+                    "a": "Yes. Export a non-sensitive page with the same settings you used for the book. Select that PDF to upload just the sample. The result covers only that file. IngramSpark requires the complete interior for a revision."
                 },
                 {
                     "q": "Should I remove the PDF/X output intent?",
@@ -262,13 +266,13 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "free-ingramspark-pdf-preflight-checker": {
             "slug": "free-ingramspark-pdf-preflight-checker",
-            "title": "Free Online IngramSpark PDF Preflight Checker — InkCap",
-            "meta_description": "Run a free online IngramSpark and KDP preflight check: measure CMYK Total Ink Coverage (TAC %), object ICC/RGB, live transparency, fonts, and low-DPI.",
-            "eyebrow": "100% FREE ONLINE PREFLIGHT · NO SIGNUP REQUIRED",
-            "h1": "Free PDF check for IngramSpark & KDP",
-            "lead": "Find heavy ink, missing fonts, low-resolution images and bleed issues before you submit.",
+            "title": "Free IngramSpark PDF Preflight Checker for Books | InkCap",
+            "meta_description": "Check an IngramSpark cover or interior PDF for ink over 240%, ICC profiles, missing fonts, bleed and low-resolution images. Free report, no sign-up.",
+            "eyebrow": "INGRAMSPARK & KDP · NO SIGN-UP",
+            "h1": "Free IngramSpark PDF checker",
+            "lead": "Try a one-page PDF. Check ink, fonts, bleed and image quality.",
             "default_preset": "ingramspark_cover",
-            "guide_heading": "What to do with your preflight report",
+            "guide_heading": "How to check your book PDF before submitting to IngramSpark",
             "table_heading": "All 7 prepress checks included 100% free",
             "table_headers": ["Preflight Check", "InkCap check or target", "How InkCap Measures It (Free)"],
             "table_rows": [
@@ -281,14 +285,18 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 ["Low-DPI source photos", "≥ 300 DPI recommended (flags <285 DPI)", "Computes exact effective placement DPI (width_px / placed_in) per image"],
             ],
             "why_rejected": [
-                "Upload your cover and interior separately. InkCap renders every page on the server at 100 DPI to measure total ink coverage.",
-                "Choose your publishing platform and review flagged pages. Missing custom fonts and blurry images need attention in the source file.",
-                "Compare a single converted page for free. Check the final page size against your printer’s template before ordering a conversion."
+                "Check the cover and interior as separate PDFs. To try the tool, export one non-sensitive page with a dark photo and small text using your final print settings.",
+                "Open Technical scan to see page numbers and peak ink coverage. For example, 260% is 20 percentage points above IngramSpark’s 240% recommendation. Inspect the darkest areas in the preview.",
+                "Embed missing fonts and replace blurry images in the source. Export again, check the complete PDF and compare its dimensions with your printer’s template."
             ],
             "faqs": [
                 {
-                    "q": "Is the online IngramSpark preflight check completely free?",
-                    "a": "Yes. Checking Total Ink Coverage (TAC %), object ICC/RGB profiles, live transparency, unembedded fonts, bleed boxes, and low-DPI photos is 100% free with no account required. You only pay $9 one-time if you choose to run the automated PDF/X-1a fix and download the converted file.",
+                    "q": "Can I check my IngramSpark cover PDF for free?",
+                    "a": "Yes. Select your exported cover PDF for a free report without an account. You can preview one converted page for free. An optional PDF/X-1a conversion costs $9 per file.",
+                },
+                {
+                    "q": "Will one sample page tell me if the whole book will pass?",
+                    "a": "No. A sample can reveal problems with your export settings. Other pages may use different fonts, images or colors. Check the complete PDF before submission.",
                 },
                 {
                     "q": "How many pages does the free TAC % check inspect?",
@@ -418,18 +426,22 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "已经导出 CMYK 仍收到 ICC 提示？免费检查 PDF 的对象级 ICC 配置和 RGB 图像，预览颜色转换效果。",
             "eyebrow": "INGRAMSPARK · CMYK 与 RGB",
             "h1": "PDF 包含 ICC 色彩配置文件",
-            "lead": "已导出 CMYK 仍提示 PDF CONTAINS ICC COLOR PROFILES？图片可能还带有独立的色彩配置，请检查提交的那份文件。",
+            "lead": "导出 CMYK 后仍提示 PDF CONTAINS ICC COLOR PROFILES？图片可能保留了 ICC 配置。可先用封面或一页含照片的内页试查。",
             "default_preset": "ingramspark_cover",
             "guide_heading": "如何排查 CMYK 文件中的 ICC 提示",
             "why_rejected": [
-                "分开检查封面和内页。即使文档采用 CMYK，置入的图片也可能保留 RGB 或独立的 ICC 配置。",
+                "检查通知中提到的文件。展开“技术检测”，查找页码旁的 ICC 或 RGB 标记。如有共享图片，再展开“查看技术明细”，核对“对象 ICC / RGB”。",
                 "彩色封面请查看 CMYK 预览，黑白内页可选择灰度。重点对比肤色、暗部和黑色文字。",
                 "有源文件时，先把置入图片转换到印刷方指定的色彩空间，再重新导出 PDF 并复检。"
             ],
             "faqs": [
                 {
-                    "q": "已经是 CMYK，为何还有 ICC 提示？",
-                    "a": "页面中的图像仍可能带有色彩配置。请核对最终文件报告中的对象级 ICC 检测结果。"
+                    "q": "“对象 ICC / RGB”中的 1 / 0 是什么意思？",
+                    "a": "检测到一处基于 ICC 的色彩空间，没有单独的 RGB 提示。CMYK 图片也可能保留配置，因此 RGB 数量为零仍可能收到 ICC 提示。"
+                },
+                {
+                    "q": "可以只上传一页试查吗？",
+                    "a": "可以。按成稿设置单独导出一页不敏感的内容，选择这份 PDF 就只会上传样页。结果仅适用于这份文件，向 IngramSpark 提交修订稿时仍需提供完整内页。"
                 },
                 {
                     "q": "需要删除 PDF/X 输出意图吗？",
@@ -534,7 +546,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "100% 免费免注册在线 IngramSpark & KDP 印前检测：实测 CMYK 总墨量（TAC %）、对象 ICC/RGB、活透明层、字体嵌入、出血框与低 DPI 图片。",
             "eyebrow": "100% 免费在线预检 · 免注册账号",
             "h1": "免费检查 IngramSpark 和 KDP 书稿",
-            "lead": "提交前先检查墨量、字体、低分辨率图片和出血。",
+            "lead": "检查墨量、字体、出血和图片清晰度。可先单独导出一页非敏感内容试查，提交前再检查完整文件。",
             "default_preset": "ingramspark_cover",
             "guide_heading": "如何使用预检报告",
             "table_heading": "免费预检包含 7 项检查",

@@ -177,8 +177,8 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
                 assert page.text.index('/static/rejection.js') < page.text.index('/static/app.js')
                 assert 'id="notice-review"' in page.text
                 assert 'id="report-next"' in page.text and 'id="report-jump"' in page.text
-            assert "Check my rejection message" in r.text and "Check my PDF" in r.text
-            assert "免费分析退稿通知" in r_zh.text and "检查我的 PDF" in r_zh.text
+            assert "Check a rejection message" in r.text and "Check my PDF for free" in r.text
+            assert "只检查退稿通知" in r_zh.text and "选择 PDF 免费检查" in r_zh.text
         assert client.get("/static/rejection.js").status_code == 200
         assert client.get("/robots.txt").status_code == 200
         llms = client.get("/llms.txt")
@@ -1214,6 +1214,10 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                     assert item["name"] in visible and item["acceptedAnswer"]["text"] in visible
                 if "icc-profile" in slug:
                     assert "pdf contains icc color profiles" in visible.lower()
+                if lang == "en" and slug in (paths[2], paths[3]):
+                    assert "IngramSpark" in page.split("<title>")[1].split("</title>")[0]
+                    assert "Technical scan" in visible
+                    assert "one page" in visible or "one-page PDF" in visible
 
 
 def test_partial_fix_requires_consent_and_stays_out_of_eligible_metrics(tmp_path):
