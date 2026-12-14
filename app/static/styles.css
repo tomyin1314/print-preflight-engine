@@ -256,7 +256,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   .tool-shell { padding: 14px; }
   .dropzone { padding: 20px 10px; }
   .dropzone-title { font-size: 1.05rem; }
-  .sample-link { padding: 9px 6px; font-size: .9rem; }
+  .sample-link { padding: 9px 6px; font-size: .9rem; margin: 0; }
   #report-panel { scroll-margin-top: 14px; }
   .report-head { gap: 6px; padding-bottom: 10px; margin-bottom: 10px; }
   #proof-area, .guidance, .page-guide, .output-options { padding: 12px; margin: 12px 0; }
@@ -368,23 +368,17 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 }
 
 /* Two entry points on the same print sheet. */
-.check-choices { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.check-choices { display:grid; gap:10px; }
 .check-choices:has(#upload-panel.hidden) { display:none; }
-.check-choices:has(#notice-panel[open]) { grid-template-columns:1fr; }
-.check-choices #notice-panel { margin:0; min-width:0; background:#f1f8f4; border-color:#c4dbcf; }
-.check-choices #notice-panel > summary, .check-choices .dropzone {
-  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
-  text-align:left; padding:20px; min-height:148px; gap:5px; font-size:1.07rem; line-height:1.35;
-}
-.check-choices #notice-panel > summary { height:100%; color:#135339; }
-.check-choices #notice-panel > summary::-webkit-details-marker { display:none; }
-.check-choices #notice-panel[open] > summary { height:auto; min-height:0; padding:14px 0; }
-.check-choices #notice-panel[open] > summary svg, .check-choices #notice-panel[open] > summary small { display:none; }
-.check-choices #notice-panel:not([open]):hover { background:#e5f3ea; }
-.check-choices .dropzone { min-width:0; border-width:1.5px; }
-.check-choices svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; margin-bottom:6px; }
-.check-choices small, .check-choices .dropzone-sub { color:var(--muted); font-size:.85rem; font-weight:400; }
-.check-choices .dropzone-title { font-size:inherit; margin:0; font-weight:650; }
+.check-choices .dropzone { background:#f4faf6; border:1.5px dashed #77a393; padding:24px 14px; }
+.check-choices .dropzone:is(:hover,.drag-over,:focus-visible) { background:#e6f4eb; border-color:#16583f; }
+.check-choices .dropzone:focus-visible { outline:3px solid #16583f; outline-offset:3px; }
+.dropzone .dropzone-title { display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  margin:0 0 10px; padding:12px 22px; border-radius:7px; background:#16583f; color:white; font-size:1.06rem; }
+.dropzone-title svg { width:21px; height:21px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.check-choices .dropzone small { display:block; font-size:.94rem; margin-bottom:4px; }
+.check-choices #notice-panel { margin:4px 0 0; background:white; }
+#notice-panel summary small { font-weight:400; color:var(--muted); margin-left:8px; font-size:.85rem; }
 #notice-upload { margin-top:8px; background:var(--ink); color:var(--card); }
 #notice-panel select, #notice-panel textarea { font-size:16px; }
 #report-nav { display:flex; gap:8px; background:white; padding:8px 0; position:sticky; top:60px; z-index:8; border-bottom:1px solid var(--border); }
@@ -396,12 +390,11 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #report-panel [tabindex="-1"]:focus-visible { outline:2px solid #267658; outline-offset:3px; }
 #layout-decision { padding:10px 12px; background:var(--paper); border-left:3px solid #b9ad92; font-size:.92rem; }
 @media (max-width:720px) {
-  .check-choices { grid-template-columns:1fr; gap:10px; }
-  .check-choices #notice-panel:not([open]) > summary, .check-choices .dropzone {
-    display:grid; grid-template-columns:26px 1fr; gap:4px 9px; padding:14px 12px; min-height:0; font-size:1rem;
-  }
-  .check-choices svg { grid-row:1 / span 3; width:21px; height:21px; margin:0; }
-  .check-choices small, .check-choices .dropzone-sub { grid-column:2; font-size:.8rem; }
+  .check-choices .dropzone { padding:15px 10px; }
+  .dropzone .dropzone-title { padding:11px 12px; font-size:1rem; width:100%; }
+  .check-choices .dropzone small { font-size:.89rem; }
+  .check-choices .dropzone-sub, .check-choices .upload-trust { font-size:.8rem; text-wrap:balance; }
+  #notice-panel summary small { display:block; margin:3px 0 0; }
   .hero:has(+ .tool-shell #report-panel:not(.hidden)) { display:none; }
   .topbar:has(+ main #report-panel:not(.hidden)) { position:static; }
   #report-nav { top:0; }

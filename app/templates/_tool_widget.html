@@ -10,13 +10,29 @@
     <a class="btn-ghost" href="">{{ '重新加载' if cn else 'Reload checker' }}</a>
   </div>
   <div id="tool-controls" hidden>
+  {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
   <div class="check-choices">
+  <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-labelledby="upload-title" aria-describedby="upload-help upload-limits upload-privacy">
+    <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
+    <span class="dropzone-title" id="upload-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5"/></svg>
+      {{ '选择 PDF 免费检查' if cn else 'Check my PDF for free' }}
+    </span>
+    <small id="upload-help">
+      {% if ink_check %}
+        {{ '选择或拖入封面 PDF，查看哪些区域的墨量超过 240%。' if cn else 'Choose or drop a cover PDF to find areas over 240% ink.' }}
+      {% else %}
+        {{ '选择或拖入 PDF，查看哪些页面需要修改。' if cn else 'Choose or drop a PDF to see which pages need attention.' }}
+      {% endif %}
+    </small>
+    <p class="dropzone-sub" id="upload-limits">{{ t.drop_sub_2 }}</p>
+  </div>
+  <p class="upload-trust" id="upload-privacy">{{ '选中文件后自动上传检查，无需注册。文件不会用于 AI 训练。' if cn else 'Your file uploads on selection. No sign-up. No AI training.' }}
+    <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
   <details id="notice-panel">
     <summary>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
-      <span>{{ '免费分析退稿通知' if cn else 'Check my rejection message' }}</span>
-      <small>{{ '粘贴英文通知，无需上传文件' if cn else 'Paste the message. No PDF needed.' }}</small>
-      <small>{{ '通知正文只在当前页面分析' if cn else 'Your message stays in this tab.' }}</small>
+      <span>{{ '只检查退稿通知' if cn else 'Check a rejection message' }}</span>
+      <small>{{ '无需 PDF，通知仅在本页分析' if cn else 'No PDF needed. The message stays in this tab.' }}</small>
     </summary>
     <p id="notice-help">{{ '请输入英文并去掉个人信息。内容仅在本页分析，无需上传 PDF。' if cn else 'Use English and remove personal details. Your text stays on this page. No PDF needed.' }}</p>
     <label for="notice-mode">{{ '输入内容' if cn else 'What do you have?' }}</label>
@@ -49,22 +65,13 @@
   <script src="/static/rejection.js"></script>
   <script src="/static/layout.js"></script>
 
-  <!-- Step 1: Upload -->
-  <div id="upload-panel" class="dropzone" role="button" tabindex="0" aria-label="{{ '检查我的 PDF' if cn else 'Check my PDF' }}">
-    <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5"/></svg>
-    <p class="dropzone-title">{{ '免费检查我的 PDF' if cn else 'Check my PDF for free' }}</p>
-    <small>{{ '点击选择或拖入文件，无需注册' if cn else 'Choose or drop a PDF. No sign-up.' }}</small>
-    <p class="dropzone-sub">
-      {{ t.drop_sub_2 }}
-    </p>
-  </div>
-
   </div>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
-    <p class="upload-trust">{{ '想先试用？可选几页不含敏感信息的 PDF，报告仅覆盖所选页面。检查装订边和页数时请使用完整内页。' if cn else 'Try a few non-sensitive pages first. The report covers only those pages. Use the full interior to check page count and gutter margins.' }}</p>
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
+    {% if not ink_check %}
+    <p class="upload-trust">{{ '可先用几页不含敏感信息的样稿试查。检查装订边距须使用完整内页。' if cn else 'Try a few non-sensitive pages first. For gutter checks, use the full interior.' }}</p>
+    {% endif %}
     <details class="recover-drawer">
       <summary>{{ '选择其他修复示例' if lang == 'zh' else 'Explore all three sample fixes' }}</summary>
       <div class="proof-controls">
@@ -74,8 +81,7 @@
       </div>
       {{ '示例使用自制样稿，展示实际转换结果。' if lang == 'zh' else 'These examples use test artwork processed by InkCap.' }}
     </details>
-    <p class="upload-trust">{{ '书稿不会用于 AI 训练。' if lang == 'zh' else 'Your manuscript is never used for AI training.' }}
-      <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if lang == 'zh' else 'Privacy' }}</a></p>
+
     <div id="recent-jobs-bar" class="recent-jobs hidden">
       <span class="recent-label">{{ t.recent_title }}</span>
       <div id="recent-jobs-list" class="recent-chips"></div>
