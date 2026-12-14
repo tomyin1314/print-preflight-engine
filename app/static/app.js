@@ -293,6 +293,46 @@
   const previewStatus = document.getElementById("preview-status");
   const pageList = document.getElementById("page-guide");
   const zh = (en, cn) => isZh ? cn : en;
+  const mixamInk = byId("mixam-ink");
+  if (mixamInk) {
+    const plates = Array.from(mixamInk.querySelectorAll("input"));
+    const needle = mixamInk.querySelector(".mixam-rule i");
+    function updateInk() {
+      const valid = plates.every(input => input.validity.valid);
+      const total = +plates.reduce((sum, input) => sum + input.valueAsNumber, 0).toFixed(2);
+      needle.hidden = !valid;
+      if (valid) needle.style.left = (total / 4) + "%";
+      byId("mixam-total").textContent = valid ? total + "%" : "—";
+      byId("mixam-reading").textContent = !valid
+        ? zh("Enter a value from 0 to 100 for each ink.", "请为每种油墨输入 0 到 100 的数值。")
+        : total > 250
+        ? zh("Above 250%. Review this color in the exported PDF and check a printed proof.", "超过 250%。请复查导出的 PDF 中的颜色并打样确认。")
+        : total < 150
+        ? zh("Below 150%. Light colors and black text need no extra ink to reach this range.", "低于 150%。浅色和黑色文字无需为达到该范围而增加墨量。")
+        : zh("Within Mixam’s suggested range for dark colors. Check shadow detail on a proof.", "在 Mixam 深色配色建议范围内。请通过实物打样确认暗部细节。");
+    }
+    mixamInk.addEventListener("input", updateInk);
+    mixamInk.querySelectorAll("[data-inks]").forEach(button => button.addEventListener("click", () => {
+      const values = button.dataset.inks.split(" ");
+      plates.forEach((field, i) => { field.value = values[i]; });
+      updateInk();
+    }));
+    updateInk();
+  }
+
+  function showMixamInk(pre) {
+    const pages = pre.tac_pages || [];
+    const high = pages.filter(row => row.max_tac_pct > 250).map(row => row.page);
+    byId("mixam-peak").textContent = zh("Original PDF · Peak ink ", "原稿 · 墨量峰值 ") +
+      pre.max_tac_pct.toFixed(1) + "%";
+    const summary = zh("Pages checked ", "已测页数 ") + pages.length + "/" + pre.page_count + ". ";
+    byId("mixam-pages").textContent = summary + (high.length
+      ? zh("Review these pages above 250% — ", "请复查峰值超过 250% 的页码 — ") + high.join(", ")
+      : pages.length
+      ? zh("No measured page exceeded 250%. Check a proof for lost shadow detail.", "已检测页均未超过 250%。请打样确认是否丢失暗部细节。")
+      : zh("Page measurements are unavailable. Check the source PDF.", "缺少逐页数据，请检查源 PDF。"));
+  }
+
   const luluSize = byId("lulu-size");
   function updateLuluSize() {
     const read = kind => ["w", "h"].map(axis => {
@@ -471,7 +511,8 @@
     const pages = pre.tac_pages || [];
     const names = {
       TrimBox: zh("Missing trim box", "缺少裁切框"), BleedBox: zh("Missing bleed box", "缺少出血框"),
-      ink: zh("Ink over 240%", "墨量超过 240%"), DPI: zh("Low resolution · check original", "分辨率不足，请检查原图"),
+      ink: mixamInk ? zh("InkCap conversion target exceeded (240%)", "超过 InkCap 转换目标（240%）") : zh("Ink over 240%", "墨量超过 240%"),
+      DPI: zh("Low resolution · check original", "分辨率不足，请检查原图"),
       RGB: "RGB", ICC: "ICC", transparency: zh("Transparency", "透明效果")
     };
     if (!pages.length) { hide(pageList); return; }
@@ -669,7 +710,9 @@
       li.textContent = text;
       list.append(li);
     };
-    if (pre.max_tac_pct > 240)
+    if (mixamInk && pre.max_tac_pct > 250)
+      add(zh("Inspect the heavy ink on the pages listed above before adjusting your artwork.", "请先查看上方列出的高墨量页面，再决定是否修改源稿。"));
+    else if (!mixamInk && pre.max_tac_pct > 240)
       add(zh("Dark areas reach "+pre.max_tac_pct+"% ink. Our target is 240% or less.",
              "深色区域墨量达到 "+pre.max_tac_pct+"%，修复目标为不超过 240%。"));
     if (pre.device_rgb_object_count || pre.object_icc_count)
@@ -994,7 +1037,7 @@
   }
 
   function renderMetrics(pre) {
-    const tacBad = pre.max_tac_pct > 240.0;
+    const tacBad = pre.max_tac_pct > (mixamInk ? 250 : 240);
     const pdfxBad = !pre.pdfx_checks_passed;
     const colorBad = (pre.object_icc_count + pre.device_rgb_object_count) > 0;
     const transBad = pre.transparency_issue_count > 0;
@@ -1048,6 +1091,7 @@
     renderFindings(pre);
     renderMetrics(pre);
     if (luluSize) updateLuluSize();
+    if (mixamInk) showMixamInk(pre);
     renderGuide(pre, job.post_inspect);
     clearPreview();
     const demo = job.status === "demo";

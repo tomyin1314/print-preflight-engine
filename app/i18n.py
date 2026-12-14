@@ -94,6 +94,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "mixam-ink-coverage-checker": {
+            "slug": "mixam-ink-coverage-checker",
+            "title": "Mixam Ink Coverage Checker | Free CMYK Calculator & PDF Scan",
+            "meta_description": "Worried your Mixam prints look too dark? Add CMYK percentages without uploading, or scan a PDF for pages above 250% total ink before ordering a proof.",
+            "eyebrow": "MIXAM · PRINT PROOF",
+            "h1": "Will my Mixam print look too dark?",
+            "lead": "Check a dark color or scan your PDF for heavy ink. Mixam suggests 150% to 250% total ink for your darkest colors. Paper and color profiles also affect the result.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to investigate dark prints before a reprint",
+            "why_rejected": [
+                "In your design file, sample a shadow where details disappeared. Enter the four CMYK percentages above. For a layered illustration, also scan the exported print PDF.",
+                "Review pages above 250% first. Look for dense backgrounds, stacked shadows and overlapping artwork. Preserve text and lighter areas when adjusting your source.",
+                "Compare the next proof on the intended paper. If the total looks reasonable but shadows still merge, check tonal contrast and confirm the color profile with Mixam before ordering a full run."
+            ],
+            "faqs": [
+                {
+                    "q": "Is 250% a Mixam rejection limit?",
+                    "a": "Mixam gives a recommendation for dark colors. Review areas above 250% before proofing. A small dark spot and a large background can have the same peak, and a peak alone cannot predict rejection."
+                },
+                {
+                    "q": "Why does InkCap also mention 240%?",
+                    "a": "The conversion and orange preview use InkCap’s separate 240% target. A 245% color is within Mixam’s suggested range. That reading alone does not call for a paid conversion."
+                },
+                {
+                    "q": "Should I increase black text to 150%?",
+                    "a": "No. Keep ordinary black text as a single black ink when appropriate. The range is for dark color choices. A lighter color or black-only document can be below 150%."
+                },
+                {
+                    "q": "Can a PDF scan predict the printed color?",
+                    "a": "The scan estimates peak total area coverage (TAC) on rendered pages at 100 dpi. RGB conversion, profiles, the stock and the press can change the result. A physical proof is the best check."
+                }
+            ]
+        },
         "lulu-white-bleed-margin-checker": {
             "slug": "lulu-white-bleed-margin-checker",
             "title": "Lulu White Bleed Margin | Free PDF Size & Bleed Calculator",
@@ -456,6 +489,39 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "检查前要先拼合整份 PDF 吗？",
                     "a": "请保留一份文字可编辑的版本。印刷方要求拼合图层时，先比较原稿与转换稿，再决定提交哪一份。"
+                }
+            ]
+        },
+        "mixam-ink-coverage-checker": {
+            "slug": "mixam-ink-coverage-checker",
+            "title": "Mixam 印刷过暗？免费 CMYK 总墨量计算与 PDF 逐页检测",
+            "meta_description": "无需上传即可计算 CMYK 总墨量，也可上传 PDF 查找超过 250% 的页面。了解 Mixam 深色配色建议与打样注意事项。",
+            "eyebrow": "MIXAM · 印刷打样",
+            "h1": "Mixam 印出来会太暗吗？",
+            "lead": "先算一处深色的墨量，或直接查 PDF。Mixam 建议最深色的总墨量在 150% 至 250% 之间。纸张和色彩配置也会影响印刷效果。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "印刷过暗，重印前如何排查？",
+            "why_rejected": [
+                "在源文件中找到暗部细节消失的位置，输入该处的 CMYK 百分比。图层有叠加时，再检查导出的印刷 PDF。",
+                "优先查看峰值超过 250% 的页面，检查大面积深色背景、叠加阴影和插图重叠处。调整源稿时保留正文和亮部。",
+                "选用计划印刷的纸张打样。若墨量合理但暗部仍然糊成一片，请检查明暗对比，并向 Mixam 核实色彩配置后再批量印刷。"
+            ],
+            "faqs": [
+                {
+                    "q": "超过 250% 就会被 Mixam 拒稿吗？",
+                    "a": "250% 是最深色建议范围的上限。一个小黑点和一大片深色背景可能有相同的峰值，仅凭峰值无法判断是否会拒稿。"
+                },
+                {
+                    "q": "为什么 InkCap 还会提示 240%？",
+                    "a": "可选转换和橙色预览使用 InkCap 自己的 240% 目标。245% 仍在 Mixam 的建议范围内，仅凭这个数字无需付费转换。"
+                },
+                {
+                    "q": "黑色正文需要提高到 150% 吗？",
+                    "a": "不需要。普通黑色正文可以保持单黑。此范围针对深色配色，浅色或黑白文档可以低于 150%。"
+                },
+                {
+                    "q": "PDF 检测能预测印刷颜色吗？",
+                    "a": "检测按 100 dpi 渲染页面，估算总墨量峰值。RGB 转换、色彩配置、纸张和印刷设备都会影响结果，请以实物打样为准。"
                 }
             ]
         },
@@ -869,6 +935,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 ("/ingramspark-pdf-rejection-checker", "IngramSpark 退稿诊断"),
                 ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG 免费墨量检测"),
                 ("/lulu-white-bleed-margin-checker", "Lulu 白边与出血尺寸检查"),
+                ("/mixam-ink-coverage-checker", "Mixam 墨量检测与 CMYK 计算器"),
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
                 ("/inkcap-vs-printpdfx", "InkCap 与 PrintPDFX 实测"),
                 ("/flatten-pdf-transparency-keep-text", "透明图层与文字保留"),
@@ -1099,6 +1166,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             ("/ingramspark-pdf-rejection-checker", "IngramSpark rejection checker"),
             ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG ink coverage checker"),
             ("/lulu-white-bleed-margin-checker", "Lulu white margin & bleed calculator"),
+            ("/mixam-ink-coverage-checker", "Mixam ink coverage checker"),
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
             ("/inkcap-vs-printpdfx", "InkCap vs PrintPDFX"),
             ("/flatten-pdf-transparency-keep-text", "Flatten PDF transparency and keep text"),

@@ -13,6 +13,7 @@
   {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
   {% set rpg_check = canonical_path == '/drivethrurpg-ink-coverage-checker' %}
   {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
+  {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   <div class="check-choices">
   {% set file_entry %}
@@ -23,7 +24,9 @@
       {{ '选择 PDF 免费检查' if cn else 'Check my PDF for free' }}
     </span>
     <small id="upload-help">
-      {% if lulu %}
+      {% if mixam %}
+        {{ '查看哪些页面的峰值超过 250%。可先试一页有权上传的非敏感插图。' if cn else 'Find pages above 250% total ink. Try one dark, non-sensitive page you have permission to share.' }}
+      {% elif lulu %}
         {{ '用一页有权上传的非敏感内页试查。尺寸比对以第 1 页为准。' if cn else 'Compare page 1 with the size above. Try one non-sensitive interior page you can share.' }}
       {% elif rpg_check %}
         {{ '拖入一页有权上传的非敏感地图、封面或内页 PDF。' if cn else 'Drop a map, cover or interior PDF here. One non-sensitive page you can share is enough.' }}
@@ -101,6 +104,8 @@
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
     {% if rpg_check %}
     <p class="upload-trust">{{ '大幅地图可按原比例导出局部。每页最长边 24 英寸，面积上限 320 平方英寸。' if cn else 'Large map? Export a section at its original scale. Each page can be up to 24 inches on its longest side and 320 square inches in area.' }}</p>
+    {% elif mixam %}
+    <p class="upload-trust">{{ '橙色预览和可选转换采用 InkCap 的 240% 目标。请按 Mixam 建议和实物样张决定是否修改。' if cn else 'The orange preview and optional conversion use InkCap’s 240% target. Check Mixam’s guidance and your proof before making changes.' }}</p>
     {% elif lulu %}
     <p class="upload-trust">{{ '修正白边请编辑源文件。可选转换无法补画背景。' if cn else 'Fix white borders in your source file. Optional conversion cannot extend your artwork.' }}</p>
     {% elif not ink_check %}
@@ -156,6 +161,13 @@
         <h2 id="report-filename" class="report-filename">manuscript.pdf</h2>
         <p id="report-meta" class="muted"></p>
         {% if lulu %}<p id="lulu-report" aria-live="polite"></p>{% endif %}
+        {% if mixam %}
+        <div id="mixam-report" aria-live="polite">
+          <strong id="mixam-peak"></strong>
+          <p id="mixam-pages"></p>
+          <small>{{ '以上按 Mixam 的深色建议比对。下方技术预检和橙色预览采用 InkCap 的 240% 转换目标。' if cn else 'This compares the original to Mixam’s guidance for dark colors. Technical checks and orange highlights below use InkCap’s 240% conversion target.' }}</small>
+        </div>
+        {% endif %}
       </div>
       {% set demo_cta = '免费检查我的 PDF' if cn else 'Check my PDF for free' %}
       {% set demo_hint = '选择文件即上传。可先试一页有权分享的非敏感内容。' if cn else 'Selecting a PDF uploads it. Try one non-sensitive page you have permission to share.' %}

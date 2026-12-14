@@ -1250,6 +1250,24 @@ def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
     assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
 
 
+def test_mixam_ink_checker_uses_own_guidance_and_keeps_technical_preset(tmp_path):
+    path = "/mixam-ink-coverage-checker"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
+        assert path in client.get("/llms.txt").text
+        for lang, label in (("en", "Find pages above 250%"), ("zh", "峰值超过 250%")):
+            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
+            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            assert 'defaultPreset: "no_bleed_cmyk"' in page
+            assert page.index('id="mixam-ink"') < page.index('id="upload-panel"')
+            assert 'id="mixam-report"' in page and label in page
+            assert "150%" in page and "240%" in page and "mixam.com/support/ink" in page
+            assert "FAQPage" in page
+        assert 'id="mixam-ink"' not in client.get("/drivethrurpg-ink-coverage-checker").text
+        assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+
+
 def test_lulu_bleed_checker_routes_and_attribution(tmp_path):
     path = "/lulu-white-bleed-margin-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:

@@ -4,7 +4,9 @@
   <p class="eyebrow">{{ seo.eyebrow }}</p>
   <h1>{{ seo.h1 }}</h1>
   <p class="lead">{{ seo.lead }}</p>
-  {% if seo.slug == 'lulu-white-bleed-margin-checker' %}
+  {% if seo.slug == 'mixam-ink-coverage-checker' %}
+  <p class="seo-price">{{ '免费查墨量 · 可选技术转换每份 ' if lang == 'zh' else 'Free ink check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
+  {% elif seo.slug == 'lulu-white-bleed-margin-checker' %}
   <p class="seo-price">{{ '免费核对尺寸 · 另有可选技术转换，每份 ' if lang == 'zh' else 'Free size check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% else %}
   <p class="seo-price">{{ '免费检查 · 可选修复每份 ' if lang == 'zh' else 'Free check · Optional fix ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per file' }}</p>
@@ -14,6 +16,7 @@
 
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
+{% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
 {% include "_tool_widget.html" %}
 
 {% if seo.guide_heading %}
@@ -77,6 +80,8 @@
   </ol>
   {% if seo.slug == 'lulu-white-bleed-margin-checker' %}
   <p><a href="https://help.lulu.com/en/support/solutions/articles/64000255584">{{ 'Lulu 官方出血设置指南' if lang == 'zh' else 'Lulu’s full bleed instructions' }}</a></p>
+  {% elif seo.slug == 'mixam-ink-coverage-checker' %}
+  <p><a href="https://mixam.com/support/ink">{{ 'Mixam 美国站墨量与浓度指南' if lang == 'zh' else 'Mixam US guide to ink saturation and density' }}</a></p>
   {% elif seo.slug == 'drivethrurpg-ink-coverage-checker' %}
   <p class="muted">
     <a href="https://help.drivethrupartners.com/hc/en-us/articles/12780801434647-Preparing-A-Book-For-Print-with-Affinity-Publisher">{{ 'DriveThru 官方书籍印刷与墨量指南（英文）' if lang == 'zh' else 'DriveThru’s guide to preparing a book and checking ink coverage' }}</a>

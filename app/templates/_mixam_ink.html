@@ -1,0 +1,26 @@
+{% set cn = lang == 'zh' %}
+<section id="mixam-ink" aria-labelledby="mixam-heading">
+  <div>
+    <h2 id="mixam-heading">{{ '计算一处配色的总墨量' if cn else 'Check a CMYK color' }}</h2>
+    <p>{{ '输入各色百分比，无需上传。' if cn else 'Enter each ink percentage. No upload needed.' }}</p>
+    <div class="mixam-plates">
+    {% for channel, value in [('C',60), ('M',50), ('Y',45), ('K',90)] %}
+      <label>{{ channel }} %
+        <input id="ink-{{ channel }}" type="number" min="0" max="100" step="any" inputmode="decimal" required value="{{ value }}">
+      </label>
+    {% endfor %}
+    </div>
+    <div class="mixam-examples">
+      <button type="button" data-inks="60 50 45 90">{{ '示例' if cn else 'Try' }} 245%</button>
+      <button type="button" data-inks="80 75 65 90">{{ '示例' if cn else 'Try' }} 310%</button>
+    </div>
+  </div>
+  <div class="mixam-scale">
+    <output for="ink-C ink-M ink-Y ink-K" id="mixam-total">245%</output>
+    <span>{{ '总墨量' if cn else 'Total ink' }} (TAC)</span>
+    <div class="mixam-rule" aria-hidden="true">
+      <i></i><span>0</span><span>150</span><span>250</span><span>400%</span>
+    </div>
+    <p id="mixam-reading" role="status"></p>
+  </div>
+</section>

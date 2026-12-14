@@ -328,6 +328,7 @@ def create_app(
     @app.get("/fix-ingramspark-240-ink-limit", response_class=HTMLResponse)
     @app.get("/drivethrurpg-ink-coverage-checker", response_class=HTMLResponse)
     @app.get("/lulu-white-bleed-margin-checker", response_class=HTMLResponse)
+    @app.get("/mixam-ink-coverage-checker", response_class=HTMLResponse)
     @app.get("/canva-to-pdf-x-1a-2001", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-icc-profile-rejected", response_class=HTMLResponse)
     @app.get("/inkcap-vs-adobe-acrobat-preflight", response_class=HTMLResponse)
@@ -417,6 +418,7 @@ def create_app(
             f"- Fix IngramSpark 240% Ink Limit: {cfg.public_base_url}/fix-ingramspark-240-ink-limit\n"
             f"- Free DriveThruRPG 240% ink coverage check for maps and book PDFs: {cfg.public_base_url}/drivethrurpg-ink-coverage-checker\n"
             f"- Lulu white margin and full-bleed interior size calculator: {cfg.public_base_url}/lulu-white-bleed-margin-checker\n"
+            f"- Mixam CMYK calculator and PDF ink coverage check: {cfg.public_base_url}/mixam-ink-coverage-checker\n"
             f"- Convert Canva PDF to PDF/X-1a:2001: {cfg.public_base_url}/canva-to-pdf-x-1a-2001\n"
             f"- Fix IngramSpark ICC & RGB Rejection: {cfg.public_base_url}/fix-ingramspark-icc-profile-rejected\n"
             f"- Privacy Policy: {cfg.public_base_url}/privacy\n"

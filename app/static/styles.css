@@ -457,3 +457,43 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   .lulu-sheet { width:58px; }
   .lulu-captions { margin:4px 0; }
 }
+
+/* Four process inks and the suggested range for dark colors */
+#mixam-ink {
+  display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:center;
+  margin:18px 0 22px; padding:20px 0; border-top:1px solid var(--border-strong);
+}
+#mixam-ink h2 { margin:0; font:bold 1.55rem/1.25 var(--serif); }
+#mixam-ink p { margin:4px 0 12px; }
+.mixam-plates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.mixam-plates label { font:600 .89rem var(--mono); border-top:6px solid var(--ink); padding-top:7px; }
+.mixam-plates label:nth-child(1) { border-color:var(--c-cyan); }
+.mixam-plates label:nth-child(2) { border-color:var(--c-magenta); }
+.mixam-plates label:nth-child(3) { border-color:var(--c-yellow); }
+.mixam-plates input {
+  display:block; width:100%; min-width:0; margin-top:5px; padding:9px 6px; color:var(--ink);
+  font:1.05rem var(--mono); border:1px solid var(--border-strong); border-radius:5px;
+}
+.mixam-examples { display:flex; gap:18px; }
+.mixam-examples button { color:var(--ink); background:none; padding:9px 0; font:inherit; border:0; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.mixam-scale { padding:18px 24px; background:var(--card); border:1px solid var(--border); border-radius:8px; }
+.mixam-scale output { font: bold 2rem/1.1 var(--mono); margin-right:6px; }
+.mixam-rule {
+  position:relative; margin:22px 0 34px; height:12px; font: .8rem var(--mono);
+  background:linear-gradient(to right,#dedbd3 37.5%,#66b3b2 37.5% 62.5%,#f7c0a2 62.5%);
+}
+.mixam-rule i { position:absolute; top:-6px; height:24px; width:3px; background:var(--ink); transform:translateX(-50%); }
+.mixam-rule span { position:absolute; top:18px; }
+.mixam-rule span:nth-of-type(2) { left:37.5%; transform:translateX(-50%); }
+.mixam-rule span:nth-of-type(3) { left:62.5%; transform:translateX(-50%); }
+.mixam-rule span:last-child { right:0; }
+#mixam-ink #mixam-reading { margin:0; line-height:1.4; }
+#mixam-report { padding:12px; background:#edf6f5; border-left:3px solid #237572; margin-top:10px; }
+#mixam-report p { margin:4px 0; }
+#mixam-ink + .tool-shell #notice-panel { display:none; }
+@media(max-width:740px) {
+  #mixam-ink { grid-template-columns:minmax(0,1fr); gap:8px; padding:12px 0 0; }
+  .mixam-scale { padding:14px 16px; }
+  .mixam-plates { gap:6px; }
+  .mixam-plates input { padding-inline:3px; }
+}
