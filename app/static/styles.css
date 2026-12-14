@@ -514,3 +514,30 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #local-check button { width:100%; min-height:44px; white-space:normal; }
 #local-check button:focus-visible { outline:2px solid #16583f; outline-offset:3px; }
 #local-close { margin-top:12px; }
+
+#kdp-cover { display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; align-items:stretch; margin:8px 0 18px; }
+#kdp-cover > *, .cover-pair > * { min-width:0; }
+#kdp-cover label { display:block; font-size:.88rem; font-weight:600; }
+#kdp-cover input, #kdp-cover select {
+  display:block; width:100%; margin:4px 0 12px; padding:9px; min-height:44px;
+  font:1rem var(--sans); border:1px solid var(--border-strong); border-radius:6px; background:white; color:var(--ink);
+}
+#kdp-cover a { color:#174d45; font-size:.88rem; text-underline-offset:3px; }
+.cover-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.cover-proof { display:grid; align-content:center; justify-items:center; text-align:center; padding:16px;
+  background:#f0eee5; border-radius:8px; font-size:.9rem; color:#48483f; }
+.cover-sheet { display:grid; grid-template-columns:1fr max(3px,var(--spine)) 1fr; width:min(100%,210px);
+  height:102px; border:1px solid #275b48; background:#d7e9df; margin-bottom:12px; color:#174d45; }
+.cover-sheet i { background:#275b48; }
+.cover-sheet span { display:grid; place-content:center; margin:6px; border:1px dashed #77a393; font-size:.8rem; }
+#cover-target { display:block; font:bold clamp(1rem,2vw,1.28rem)/1.5 var(--mono); color:var(--ink); }
+#cover-spine { font-weight:600; }
+#cover-note { margin-top:4px; font-size:.86rem; }
+#cover-result { grid-column:1/-1; border-left:3px solid #275b48; padding:10px 14px; background:white; }
+#local-result .cover-comparison { border-top:1px solid #b3cdc2; padding-top:8px; font-weight:600; }
+@media(max-width:700px) {
+  #kdp-cover { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .cover-proof { padding:10px; }
+  .cover-sheet { display:none; }
+  #kdp-cover select { padding-inline:6px; }
+}

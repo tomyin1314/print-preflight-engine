@@ -12,6 +12,7 @@
   <div id="tool-controls" hidden>
   {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
   {% set rpg_check = canonical_path == '/drivethrurpg-ink-coverage-checker' %}
+  {% set kdp_cover = canonical_path == '/kdp-cover-size-checker' %}
   {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
   {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
@@ -24,7 +25,9 @@
       {{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}
     </span>
     <small id="upload-help">
-      {% if mixam %}
+      {% if kdp_cover %}
+        {{ '选择或拖入整封 PDF（封底、书脊、封面合成一页），自动比对上方尺寸。' if cn else 'Drop a one-page wraparound cover here to compare it with the size above.' }}
+      {% elif mixam %}
         {{ '先核对页数和尺寸。确认上传后可查看墨量峰值超过 250% 的页面。' if cn else 'Check page size first. Find pages above 250% total ink with an optional upload.' }}
       {% elif lulu %}
         {{ '用一页有权上传的非敏感内页试查。尺寸比对以第 1 页为准。' if cn else 'Compare page 1 with the size above. Try one non-sensitive interior page you can share.' }}
@@ -36,12 +39,15 @@
         {{ '也可将 PDF 拖到这里，查看页数、页面尺寸和尺寸不一致的页码。' if cn else 'Or drop it here to check page count, dimensions and mixed page sizes.' }}
       {% endif %}
     </small>
-    <p class="dropzone-sub" id="upload-limits">{{ t.drop_sub_2 }}</p>
+    <p class="dropzone-sub" id="upload-limits">{% if kdp_cover %}{{ max_upload_mb }} MB · {{ '单页整封 · 上传后 ' if cn else 'One cover page · Deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除' if cn else 'h of upload' }}{% else %}{{ t.drop_sub_2 }}{% endif %}</p>
   </div>
   <p class="upload-trust" id="upload-privacy">{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
   {% endset %}
   {% if not diagnosis %}{{ file_entry }}{% endif %}
+  {% if canonical_path == '/' %}
+  <a class="upload-trust" href="/kdp-cover-size-checker">{{ 'KDP 封面尺寸不符？核对整封与书脊宽度' if cn else 'KDP cover size error? Check your full cover and spine width' }}</a>
+  {% endif %}
   <details id="notice-panel"{% if diagnosis %} open data-ingram{% endif %}>
     <summary>
       <span>{{ '只检查退稿通知' if cn else 'Check a rejection message' }}</span>
@@ -118,6 +124,8 @@
     <p class="upload-trust">{{ '大幅地图可按原比例导出局部。每页最长边 24 英寸，面积上限 320 平方英寸。' if cn else 'Large map? Export a section at its original scale. Each page can be up to 24 inches on its longest side and 320 square inches in area.' }}</p>
     {% elif mixam %}
     <p class="upload-trust">{{ '橙色预览和可选转换采用 InkCap 的 240% 目标。请按 Mixam 建议和实物样张决定是否修改。' if cn else 'The orange preview and optional conversion use InkCap’s 240% target. Check Mixam’s guidance and your proof before making changes.' }}</p>
+    {% elif kdp_cover %}
+    <p class="upload-trust">{{ '请在源文件修改尺寸。技术转换不会重新排版或调整封面大小。' if cn else 'Resize the cover in your design file. Technical conversion cannot correct the layout.' }}</p>
     {% elif lulu %}
     <p class="upload-trust">{{ '修正白边请编辑源文件。可选转换无法补画背景。' if cn else 'Fix white borders in your source file. Optional conversion cannot extend your artwork.' }}</p>
     {% elif not ink_check %}

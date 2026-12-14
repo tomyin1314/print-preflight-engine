@@ -1,0 +1,55 @@
+{% set cn = lang == 'zh' %}
+<section id="kdp-cover" aria-label="{{ 'KDP 整封尺寸' if cn else 'KDP cover dimensions' }}">
+  <div class="cover-inputs">
+    <label>{{ '核对方式' if cn else 'Cover settings' }}
+      <select id="cover-mode">
+        <option value="paper">{{ '平装 · 按开本和页数计算' if cn else 'Paperback · Calculate from trim' }}</option>
+        <option value="exact">{{ '精装或平装 · 输入 KDP 目标尺寸' if cn else 'Use KDP size · Any binding' }}</option>
+      </select>
+    </label>
+    <div id="cover-paperback">
+      <div class="cover-pair">
+        <label>{{ '成品开本（英寸）' if cn else 'Trim size (in)' }}
+          <select id="cover-trim">
+            {% for w,h in [(5,8),(5.06,7.81),(5.25,8),(5.5,8.5),(6,9),(6.14,9.21),(6.69,9.61),(7,10),(7.44,9.69),(7.5,9.25),(8,10),(8.25,6),(8.25,8.25),(8.5,8.5),(8.5,11),(8.27,11.69)] %}
+            <option value="{{ w }}x{{ h }}"{% if w == 6 %} selected{% endif %}>{{ w }} × {{ h }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>{{ '内页总页数' if cn else 'Interior pages' }}
+          <input id="cover-pages" type="number" inputmode="numeric" min="24" max="828" step="1" placeholder="{{ '例如 200' if cn else 'e.g. 200' }}" aria-describedby="cover-note">
+        </label>
+      </div>
+      <label>{{ '内页印刷与纸张' if cn else 'Interior ink & paper' }}
+        <select id="cover-stock">
+          <option value="white">{{ '黑白 · 白纸' if cn else 'Black ink · White paper' }}</option>
+          <option value="cream">{{ '黑白 · 米色纸' if cn else 'Black ink · Cream paper' }}</option>
+          <option value="ground">{{ '黑白 · 磨木浆纸' if cn else 'Black ink · Groundwood' }}</option>
+          <option value="standard">{{ '标准彩色 · 白纸' if cn else 'Standard color · White paper' }}</option>
+          <option value="premium">{{ '高级彩色 · 白纸' if cn else 'Premium color · White paper' }}</option>
+        </select>
+      </label>
+    </div>
+    <div id="cover-exact" hidden>
+      <p>{{ '使用 KDP 报错或官方模板中整张封面（含包边或出血）的宽高。' if cn else 'Use the full cover including wrap or bleed from your KDP error or template.' }}</p>
+      <div class="cover-pair">
+        <label>{{ '整封宽（英寸）' if cn else 'Full width (in)' }}<input type="number" id="cover-width" min="0.001" max="24" step="any" inputmode="decimal"></label>
+        <label>{{ '整封高（英寸）' if cn else 'Full height (in)' }}<input type="number" id="cover-height" min="0.001" max="24" step="any" inputmode="decimal"></label>
+      </div>
+    </div>
+    <a href="https://kdp.amazon.com/en_US/cover-calculator" target="_blank" rel="noopener">{{ '打开 KDP 官方计算器与模板 ↗' if cn else 'Open KDP’s calculator & templates ↗' }}</a>
+  </div>
+  <div class="cover-proof">
+    <div class="cover-sheet" aria-hidden="true">
+      <span>{{ '封底' if cn else 'Back' }}</span><i></i><span>{{ '封面' if cn else 'Front' }}</span>
+    </div>
+    <div aria-live="polite">
+      <span>{{ '整封目标尺寸' if cn else 'Full cover size' }}</span>
+      <output id="cover-target">—</output>
+      <div id="cover-spine"></div>
+      <div id="cover-note"></div>
+    </div>
+  </div>
+  <div id="cover-result" role="status" hidden></div>
+</section>
+<script src="/static/kdp-cover.js"></script>

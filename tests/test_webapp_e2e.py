@@ -1255,6 +1255,24 @@ def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
     assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
 
 
+def test_kdp_cover_checker_routes(tmp_path):
+    path = "/kdp-cover-size-checker"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
+        assert path in client.get("/llms.txt").text
+        assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+        for lang, label in (("en", "Interior pages"), ("zh", "内页总页数")):
+            home = client.get(f"/?lang={lang}").text
+            assert f'href="{path}"' in home and 'id="kdp-cover"' not in home
+            page = client.get(f"{path}?lang={lang}").raise_for_status().text
+            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            assert 'defaultPreset: "no_bleed_cmyk"' in page
+            assert page.index('id="kdp-cover"') < page.index('id="upload-panel"')
+            assert label in page and "12.7004" in page and "FAQPage" in page
+            assert "kdp.amazon.com/en_US/cover-calculator" in page
+            assert 'id="cover-target"' in page and 'id="local-check"' in page
+
+
 def test_mixam_ink_checker_uses_own_guidance_and_keeps_technical_preset(tmp_path):
     path = "/mixam-ink-coverage-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
@@ -1577,7 +1595,8 @@ def test_view_quality_and_job_funnel(tmp_path):
             assert not conn.execute("SELECT 1 FROM funnel_events WHERE meta_json LIKE '%private-marker%'").fetchone()
 
 
-def test_local_check_requires_explicit_upload(tmp_path):
+@pytest.mark.parametrize("path", ["/", "/kdp-cover-size-checker"])
+def test_local_check_requires_explicit_upload(tmp_path, path):
     """Exercise the real worker offline when Playwright and Chromium are installed."""
     pw = pytest.importorskip("playwright.sync_api")
     from urllib.parse import urlsplit
@@ -1603,13 +1622,31 @@ def test_local_check_requires_explicit_upload(tmp_path):
                     route.fulfill(body=response.content, content_type=response.headers["content-type"])
 
             page.context.route("**/*", respond)
-            page.goto("https://inkcap.test/")
+            page.goto("https://inkcap.test" + path)
+            if path != "/":
+                assert page.inner_text("#cover-target") == "—"
+                page.fill("#cover-pages", "199")
+                assert "200" in page.inner_text("#cover-note")
+                for stock, width in (("cream", 12.75), ("ground", 12.72), ("premium", 12.7194),
+                                     ("standard", 12.7004), ("white", 12.7004)):
+                    page.select_option("#cover-stock", stock)
+                    assert page.inner_text("#cover-target") == f"{width} × 9.25 in"
+                page.select_option("#cover-stock", "standard")
+                page.select_option("#cover-trim", "8.27x11.69")
+                assert page.inner_text("#cover-target") == "—"
+                page.select_option("#cover-mode", "exact")
+                page.fill("#cover-width", "12.25")
+                page.fill("#cover-height", "9.25")
             picker = page.locator("#pdf-input")
             draft = dict(name="private-draft.pdf", mimeType="application/pdf", buffer=_make_valid_pdf_bytes())
             for attempt in range(2):
+                if attempt and path != "/":
+                    draft["buffer"] = _make_valid_pdf_bytes(1)
                 picker.set_input_files(draft)
                 page.locator("#local-check[open] .local-dimensions").wait_for()
                 assert "6 × 9 in" in page.inner_text("#local-result")
+                if path != "/":
+                    assert ("Width short by 6.25 in" if attempt else "Found 2 pages") in page.inner_text("#local-result")
                 assert all(path == "/api/events" and b"private-draft" not in body and b"%PDF-" not in body
                            for path, body in posts)
                 if attempt == 0:

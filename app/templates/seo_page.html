@@ -6,7 +6,7 @@
   <p class="lead">{{ seo.lead }}</p>
   {% if seo.slug == 'mixam-ink-coverage-checker' %}
   <p class="seo-price">{{ '免费查墨量 · 可选技术转换每份 ' if lang == 'zh' else 'Free ink check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
-  {% elif seo.slug == 'lulu-white-bleed-margin-checker' %}
+  {% elif seo.slug in ('lulu-white-bleed-margin-checker', 'kdp-cover-size-checker') %}
   <p class="seo-price">{{ '免费核对尺寸 · 另有可选技术转换，每份 ' if lang == 'zh' else 'Free size check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% else %}
   <p class="seo-price">{{ '免费检查 · 可选修复每份 ' if lang == 'zh' else 'Free check · Optional fix ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per file' }}</p>
@@ -15,6 +15,7 @@
 </section>
 
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
+{% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
 {% include "_tool_widget.html" %}
@@ -24,6 +25,7 @@
   <h2>{{ '按问题查找解决方法' if lang == 'zh' else 'Find the check that matches your file' }}</h2>
   <ul class="explain-list">
     {% for slug, en, zh in [
+      ('kdp-cover-size-checker', 'KDP says the submitted cover size differs from the expected size', 'KDP 提示提交的封面尺寸与目标不符'),
       ('fix-ingramspark-icc-profile-rejected', 'PDF contains ICC color profiles, even after CMYK export', '导出 CMYK 后仍提示 PDF 包含 ICC 配置'),
       ('fix-ingramspark-240-ink-limit', 'Total ink coverage exceeds 240%', '总墨量超过 240%'),
       ('drivethrurpg-ink-coverage-checker', 'Check a DriveThruRPG map or illustrated page for heavy ink', '检测 DriveThruRPG 地图或插图内页的墨量'),
@@ -78,7 +80,13 @@
     <li>{{ item }}</li>
     {% endfor %}
   </ol>
-  {% if seo.slug == 'lulu-white-bleed-margin-checker' %}
+  {% if seo.slug == 'kdp-cover-size-checker' %}
+  <p class="study-links">
+    <a href="https://kdp.amazon.com/en_US/help/topic/G201953020">{{ 'KDP 平装封面公式' if lang == 'zh' else 'KDP paperback formulas' }}</a>
+    <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ '页数和纸张要求' if lang == 'zh' else 'Paper and page limits' }}</a>
+    <a href="https://kdp.amazon.com/en_US/help/topic/GDTKFJPNQCBTMRV6">{{ 'KDP 精装封面指南' if lang == 'zh' else 'KDP hardcover guide' }}</a>
+  </p>
+  {% elif seo.slug == 'lulu-white-bleed-margin-checker' %}
   <p><a href="https://help.lulu.com/en/support/solutions/articles/64000255584">{{ 'Lulu 官方出血设置指南' if lang == 'zh' else 'Lulu’s full bleed instructions' }}</a></p>
   {% elif seo.slug == 'mixam-ink-coverage-checker' %}
   <p><a href="https://mixam.com/support/ink">{{ 'Mixam 美国站墨量与浓度指南' if lang == 'zh' else 'Mixam US guide to ink saturation and density' }}</a></p>

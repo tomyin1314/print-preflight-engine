@@ -230,7 +230,8 @@
   const dpiConsent = byId("confirm-dpi");
   const draftFields = [platform, part, colour, edge];
   const output = byId("output-options");
-  const pagePlatform = cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
+  const coverCheck = window.inkCapCover;
+  const pagePlatform = coverCheck || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
   let previewFailed = false;
   let verifiedSizePreset = null;
@@ -948,10 +949,10 @@
   function initGuidance(job) {
     output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
     platform.value = pagePlatform;
-    part.value = job.preset==="ingramspark_cover" ? "cover" : "interior";
+    part.value = job.preset==="ingramspark_cover" || (coverCheck && job.status !== "demo") ? "cover" : "interior";
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
-    if (luluSize) {
+    if (luluSize || coverCheck) {
       const addBleed = edge.querySelector('[value="add"]');
       addBleed.disabled = job.preset.startsWith("no_bleed");
     }
@@ -1008,6 +1009,7 @@
   consent.addEventListener("change", guidance);
 
   function resetToUpload() {
+    coverCheck?.();
     layout.reset();
     clearPreview();
     hide(waitBack);
@@ -1064,6 +1066,7 @@
   function renderJob(job, token, baseline = null) {
     layout.bind(job, token, baseline);
     const newReport = job.job_id && job.job_id !== currentJob?.job_id;
+    if (job.status === "demo" || (newReport && !job.token)) coverCheck?.();
     currentJob = job;
     currentToken = token;
     hide(uploadPanel);
@@ -1312,6 +1315,7 @@
     const dialog = byId("local-check");
     if (!dialog || dialog.open || dialog.onclose) return;
     fileInput.value = "";
+    coverCheck?.();
     record("file_selected");
     if (!dialog.showModal) {
       (baseline ? layout.uploadError : showError)(zh("Use a current browser for local checks. Nothing was uploaded.", "请用新版浏览器进行本机检查。文件未上传。"));
@@ -1387,6 +1391,7 @@
       if (rotated.length) line(zh("Rotation set on pages ", "以下页面设置了旋转 ") + pages(rotated), "local-warning");
       if (cropped.length) line(zh("CropBox differs from MediaBox on pages ", "以下页面的可见范围与纸张范围不同 ") + pages(cropped), "local-warning");
       if (luluSize) line("Lulu · " + updateLuluSize(first));
+      if (coverCheck && !baseline) line("KDP · " + coverCheck({count, first, cropped, rotated}), "cover-comparison");
       if (oversized.length) {
         line(zh("Over InkCap’s page limit (", "以下页面超过 InkCap 尺寸上限（") + cfg.maxSide + " in / " + cfg.maxArea + " in²" + zh(") on pages ", "），页码 ") + pages(oversized), "local-warning");
         return;

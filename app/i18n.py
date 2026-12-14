@@ -34,6 +34,29 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "kdp-cover-size-checker": {
+            "slug": "kdp-cover-size-checker",
+            "title": "KDP Cover Size Checker | Compare Your PDF & Calculate Spine Width",
+            "meta_description": "KDP says your cover size is wrong? Check a full cover PDF in your browser. Calculate paperback spine width or compare with KDP’s expected size for a hardcover.",
+            "eyebrow": "KDP · PRINT COVERS",
+            "h1": "Does your cover PDF fit KDP?",
+            "lead": "Calculate the full spread or enter KDP’s expected size. Choose your cover PDF to see how far the width and height differ, without uploading.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to fix a KDP cover size mismatch",
+            "why_rejected": [
+                "Use the final interior page count, including blank pages. Match the trim, ink and paper to your KDP project. If KDP already gave you an expected size, use that instead.",
+                "Export the back, spine and front as one page. For paperbacks the full width is twice the trim width plus the spine and 0.25 in. The height is the trim height plus 0.25 in.",
+                "Adjust the canvas in the original design. Extend the artwork to the bleed edge, remove template guides and crop marks, then check the new PDF in KDP Print Previewer."
+            ],
+            "faqs": [
+                {"q": "What size is a 6 × 9 paperback cover with 200 pages?",
+                 "a": "With black ink on white paper the spine is 0.4504 in and the complete spread is 12.7004 × 9.25 in. Cream paper changes the same book to 12.75 × 9.25 in."},
+                {"q": "How do I check a hardcover or custom trim size?",
+                 "a": "Choose the KDP dimensions option. Enter the full width and height in inches from the official calculator or error message. Hardcover wraps and hinges need their own template."},
+                {"q": "Does a size match fix an error processing my cover?",
+                 "a": "A match only checks the PDF sheet size. Review orientation, template layers, barcode, spine text and bleed separately. Conversion cannot resize a layout or guarantee acceptance."}
+            ]
+        },
         "inkcap-vs-printpdfx": {
             "slug": "inkcap-vs-printpdfx",
             "study": "comparison",
@@ -432,6 +455,29 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "kdp-cover-size-checker": {
+            "slug": "kdp-cover-size-checker",
+            "title": "KDP 封面尺寸检查｜本机比对 PDF 与计算平装书脊宽度",
+            "meta_description": "KDP 提示封面尺寸不符？用开本、纸张和内页数计算平装整封尺寸，或输入精装模板要求，在浏览器里核对 PDF 宽高偏差，无需上传。",
+            "eyebrow": "KDP · 纸质书封面",
+            "h1": "封面 PDF 符合 KDP 的尺寸要求吗？",
+            "lead": "计算整封尺寸，或输入 KDP 给出的目标宽高。选择封面 PDF 即可在本机查看偏差，无需上传。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "怎样处理 KDP 封面尺寸不符",
+            "why_rejected": [
+                "按最终内页总页数计算，包括空白页。开本、油墨和纸张须与 KDP 项目一致。已有 KDP 提示的目标尺寸时，请优先使用该尺寸。",
+                "封底、书脊、封面应导出为一页。平装整封宽度为两倍成品宽度加书脊宽度，再加 0.25 英寸。高度为成品高度加 0.25 英寸。",
+                "在源文件中调整画布，背景延伸至出血边缘，移除模板辅助线及裁切标记。重新导出后请在 KDP 印刷预览器中核对。"
+            ],
+            "faqs": [
+                {"q": "6 × 9 英寸、200 页的平装书，整封多大？",
+                 "a": "黑白白纸的书脊宽度为 0.4504 英寸，整封为 12.7004 × 9.25 英寸。改用米色纸后，整封为 12.75 × 9.25 英寸。"},
+                {"q": "怎样检查精装书或自定义开本？",
+                 "a": "选择按 KDP 尺寸核对，填写官方计算器或报错中整封的英寸宽高。精装需要单独考虑包边和铰链，请使用对应模板。"},
+                {"q": "尺寸一致就能解决封面处理失败吗？",
+                 "a": "尺寸一致只说明纸张宽高匹配。请另行检查方向、模板图层、条形码、书脊文字和出血。技术转换无法替你调整排版或保证通过审核。"}
+            ]
+        },
         "inkcap-vs-printpdfx": {
             "slug": "inkcap-vs-printpdfx",
             "study": "comparison",
@@ -934,6 +980,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "footer_links": [
                 ("/ingramspark-pdf-rejection-checker", "IngramSpark 退稿诊断"),
                 ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG 免费墨量检测"),
+                ("/kdp-cover-size-checker", "KDP 封面尺寸与书脊检查"),
                 ("/lulu-white-bleed-margin-checker", "Lulu 白边与出血尺寸检查"),
                 ("/mixam-ink-coverage-checker", "Mixam 墨量检测与 CMYK 计算器"),
                 ("/free-ingramspark-pdf-preflight-checker", "免费 IngramSpark 预检"),
@@ -997,7 +1044,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                         "heading": "1. 服务范围与透明定价",
                         "paragraphs": [
                             f"{brand} 提供免费的 PDF 印前缺陷检测服务，以及 {price_display} 美元一次性按份买断的 PDF/X-1a:2001 自动转换服务（无订阅、无自动续费）。",
-                            "本工具对上传文件执行压墨（≤240% TAC）、去除对象级 ICC/RGB、透明层拼合、裁切/出血框处理与字体嵌入核验；本工具不提供自动书脊宽度计算、封底排版设计，亦无法凭空提升低分辨率（<285 DPI）原始图片的清晰度。",
+                            "本工具对上传文件执行压墨（≤240% TAC）、去除对象级 ICC/RGB、透明层拼合、裁切/出血框处理与字体嵌入核验；KDP 平装书脊估算仅供参考，技术转换不调整封面尺寸、不设计封底，亦无法凭空提升低分辨率（<285 DPI）原始图片的清晰度。",
                         ],
                     },
                     {
@@ -1166,6 +1213,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "footer_links": [
             ("/ingramspark-pdf-rejection-checker", "IngramSpark rejection checker"),
             ("/drivethrurpg-ink-coverage-checker", "DriveThruRPG ink coverage checker"),
+            ("/kdp-cover-size-checker", "KDP cover size & spine calculator"),
             ("/lulu-white-bleed-margin-checker", "Lulu white margin & bleed calculator"),
             ("/mixam-ink-coverage-checker", "Mixam ink coverage checker"),
             ("/free-ingramspark-pdf-preflight-checker", "Free Preflight Checker"),
@@ -1229,7 +1277,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "heading": "1. Service Scope & Clear Pricing",
                     "paragraphs": [
                         f"{brand} provides free PDF prepress inspection and a {price_display} USD one-time per-file conversion to strict PDF/X-1a:2001 (≤240% TAC, zero object ICC/RGB, flattened transparency with vector text preservation, and TrimBox/BleedBox setup). There are no recurring subscriptions.",
-                        "InkCap converts the PDF pages you upload; it does not calculate spine width or generate a wraparound back cover from a front-only cover, and it cannot invent pixels missing from low-resolution (<285 DPI) source photos.",
+                        "The KDP paperback spine calculator provides estimates. Conversion cannot resize a cover or generate a wraparound back cover from a front-only cover, and it cannot invent pixels missing from low-resolution (<285 DPI) source photos.",
                     ],
                 },
                 {
