@@ -40,7 +40,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "KDP says your cover size is wrong? Check a full cover PDF in your browser. Calculate paperback spine width or compare with KDP’s expected size for a hardcover.",
             "eyebrow": "KDP · PRINT COVERS",
             "h1": "Does your cover PDF fit KDP?",
-            "lead": "Calculate the full spread or enter KDP’s expected size. Choose your cover PDF to see how far the width and height differ, without uploading.",
+            "lead": "Calculate the full spread or enter KDP’s expected size. Check width and height locally first, then optionally run a free KDP check for low-DPI images, unembedded fonts, transparency and ink.",
             "default_preset": "no_bleed_cmyk",
             "steps": "How to fix a KDP cover size mismatch",
             "why_rejected": [
@@ -461,7 +461,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "KDP 提示封面尺寸不符？用开本、纸张和内页数计算平装整封尺寸，或输入精装模板要求，在浏览器里核对 PDF 宽高偏差，无需上传。",
             "eyebrow": "KDP · 纸质书封面",
             "h1": "封面 PDF 符合 KDP 的尺寸要求吗？",
-            "lead": "计算整封尺寸，或输入 KDP 给出的目标宽高。选择封面 PDF 即可在本机查看偏差，无需上传。",
+            "lead": "计算平装整封尺寸，或输入 KDP 目标宽高。先在本机免费核对偏差，再按需一键免费检查图片清晰度、字体嵌入、透明层与墨量。",
             "default_preset": "no_bleed_cmyk",
             "steps": "怎样处理 KDP 封面尺寸不符",
             "why_rejected": [

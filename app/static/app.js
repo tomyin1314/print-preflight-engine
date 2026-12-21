@@ -231,6 +231,77 @@
   const draftFields = [platform, part, colour, edge];
   const output = byId("output-options");
   const coverCheck = window.inkCapCover;
+  const coverNext = byId("cover-next"), coverNextCopy = byId("cover-next-copy");
+  const coverUpload = byId("cover-upload"), coverClear = byId("cover-clear");
+  let pendingCoverFile = null;
+
+  function kdpOfferCopy(state, inline = false) {
+    if (state === "match") {
+      return zh(
+        "Dimensions match. Next, check for hidden KDP rejection triggers — low-DPI photos (<285 DPI), unembedded fonts, live transparency and ink coverage — free before uploading to KDP. Files are deleted within 24 hours.",
+        "尺寸已匹配。下一步可免费检查 KDP 隐形退稿项——低清图片（<285 DPI）、未嵌入字体、透明层与总墨量——再上传 KDP。文件 24 小时内自动删除。"
+      );
+    }
+    if (state === "mismatch") {
+      return zh(
+        "You’ll need to resize the canvas in your design file — run a free check now so you also catch low-DPI photos (<285 DPI), unembedded fonts or live transparency before re-exporting. Files are deleted within 24 hours.",
+        "需要回源文件调整画布尺寸；现在顺手免费深检一次，就能同时查出低清图片（<285 DPI）、未嵌入字体或透明层问题，一次改到位避免二次返工。文件 24 小时内自动删除。"
+      );
+    }
+    if (state === "no_target") {
+      return inline
+        ? zh(
+            "Enter your page count or KDP target size above to compare dimensions, or upload this PDF now for a free KDP check (low-DPI images, fonts, transparency and ink). Deleted within 24 hours.",
+            "在上方填写内页总页数或 KDP 目标尺寸即可自动比对；也可以直接一键上传这份 PDF，免费检查 KDP 图片清晰度、字体嵌入、透明层与总墨量（24 小时内删除）。"
+          )
+        : zh(
+            "Close to enter your page count above — your PDF stays ready below without picking it again — or upload now for a free KDP check (fonts, image DPI, transparency and ink). Deleted within 24 hours.",
+            "可先关闭弹窗在上方填写页数（所选 PDF 会暂留在下方，无需重选），或现在直接上传，免费检查 KDP 字体嵌入、图片清晰度、透明层与墨量（24 小时内删除）。"
+          );
+    }
+    if (state === "multipage") {
+      return zh(
+        "KDP requires a single-page wraparound cover. If this PDF is your interior manuscript or multi-page draft, you can still upload it for a free KDP preflight report. Files are deleted within 24 hours.",
+        "KDP 封面需导出为单页整封。如果这是你的内文或草稿 PDF，依然可以直接上传免费体检（图片清晰度、字体、透明层与出血）。文件 24 小时内自动删除。"
+      );
+    }
+    return zh(
+      "Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within 24 hours.",
+      "避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 24 小时内自动删除。"
+    );
+  }
+
+  function clearPendingCover() {
+    pendingCoverFile = null;
+    if (coverNext) coverNext.hidden = true;
+    if (coverNextCopy) coverNextCopy.textContent = "";
+  }
+
+  function syncCoverNext() {
+    if (!coverNext || !coverNextCopy || !coverCheck) return;
+    if (!pendingCoverFile) {
+      coverNext.hidden = true;
+      return;
+    }
+    coverNextCopy.textContent = kdpOfferCopy(coverCheck.state?.() || "empty", true);
+    coverNext.hidden = false;
+  }
+
+  coverCheck?.onUpdate?.(() => syncCoverNext());
+  coverClear?.addEventListener("click", () => {
+    clearPendingCover();
+    coverCheck?.();
+  });
+  coverUpload?.addEventListener("click", () => {
+    if (!pendingCoverFile) return;
+    const fileToUpload = pendingCoverFile;
+    clearPendingCover();
+    record("upload_confirmed");
+    record("cover_inline_upload");
+    if (currentJob?.status === "demo") resetToUpload();
+    uploadFile(fileToUpload, null);
+  });
+  window.addEventListener("pagehide", clearPendingCover);
   const pagePlatform = coverCheck || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
   let previewFailed = false;
@@ -1027,6 +1098,7 @@
   consent.addEventListener("change", guidance);
 
   function resetToUpload() {
+    clearPendingCover();
     coverCheck?.();
     layout.reset();
     clearPreview();
@@ -1333,6 +1405,7 @@
     const dialog = byId("local-check");
     if (!dialog || dialog.open || dialog.onclose) return;
     fileInput.value = "";
+    clearPendingCover();
     coverCheck?.();
     record("file_selected");
     if (!dialog.showModal) {
@@ -1340,10 +1413,11 @@
       return;
     }
     const result = byId("local-result"), offer = byId("local-offer"), upload = byId("local-upload");
+    const offerCopy = byId("local-offer-copy");
     byId("local-heading").textContent = file.name;
     offer.hidden = true;
     result.textContent = zh("Reading page sizes on this device…", "正在本机读取页面尺寸…");
-    let worker, timer, confirmed = false;
+    let worker, timer, confirmed = false, canKeepCover = false;
     function stop() {
       clearTimeout(timer);
       worker?.terminate();
@@ -1365,7 +1439,14 @@
       byId("local-heading").textContent = "";
       result.replaceChildren();
       offer.hidden = true;
-      if (!confirmed) return;
+      if (!confirmed) {
+        if (canKeepCover && coverCheck && !baseline) {
+          pendingCoverFile = file;
+          syncCoverNext();
+        }
+        return;
+      }
+      clearPendingCover();
       if (currentJob?.status === "demo") resetToUpload();
       uploadFile(file, baseline);
     };
@@ -1409,11 +1490,19 @@
       if (rotated.length) line(zh("Rotation set on pages ", "以下页面设置了旋转 ") + pages(rotated), "local-warning");
       if (cropped.length) line(zh("CropBox differs from MediaBox on pages ", "以下页面的可见范围与纸张范围不同 ") + pages(cropped), "local-warning");
       if (luluSize) line("Lulu · " + updateLuluSize(first));
-      if (coverCheck && !baseline) line("KDP · " + coverCheck({count, first, cropped, rotated}), "cover-comparison");
+      if (coverCheck && !baseline) {
+        line("KDP · " + coverCheck({count, first, cropped, rotated}), "cover-comparison");
+        const kdpState = coverCheck.state?.() || "empty";
+        if (kdpState === "no_target" || kdpState === "match" || kdpState === "mismatch" || kdpState === "multipage") {
+          record("local_kdp_" + kdpState);
+        }
+        if (offerCopy) offerCopy.textContent = kdpOfferCopy(kdpState, false);
+      }
       if (oversized.length) {
         line(zh("Over InkCap’s page limit (", "以下页面超过 InkCap 尺寸上限（") + cfg.maxSide + " in / " + cfg.maxArea + " in²" + zh(") on pages ", "），页码 ") + pages(oversized), "local-warning");
         return;
       }
+      canKeepCover = Boolean(coverCheck && !baseline);
       offer.hidden = false;
     }
     if (file.size > cfg.maxUploadMb * 1048576) {

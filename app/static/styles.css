@@ -534,10 +534,15 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #cover-spine { font-weight:600; }
 #cover-note { margin-top:4px; font-size:.86rem; }
 #cover-result { grid-column:1/-1; border-left:3px solid #275b48; padding:10px 14px; background:white; }
+#cover-next { grid-column:1/-1; background:#f4faf6; border:1px solid #b3cdc2; border-radius:8px; padding:12px 14px; }
+#cover-next p { margin:0 0 10px; font-size:.92rem; color:var(--ink); }
+.cover-next-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.cover-next-actions button { min-height:44px; }
 #local-result .cover-comparison { border-top:1px solid #b3cdc2; padding-top:8px; font-weight:600; }
 @media(max-width:700px) {
   #kdp-cover { grid-template-columns:minmax(0,1fr); gap:10px; }
   .cover-proof { padding:10px; }
   .cover-sheet { display:none; }
   #kdp-cover select { padding-inline:6px; }
+  .cover-next-actions button { width:100%; }
 }

@@ -30,7 +30,7 @@
     </span>
     <small id="upload-help">
       {% if kdp_cover %}
-        {{ '选择或拖入整封 PDF（封底、书脊、封面合成一页），自动比对上方尺寸。' if cn else 'Drop a one-page wraparound cover here to compare it with the size above.' }}
+        {{ '选择或拖入单页整封 PDF：先在本机核对尺寸，再按需一键免费检查 KDP 字体嵌入、图片清晰度、透明层与墨量。' if cn else 'Drop a one-page wraparound cover here for an instant local size check, then optionally run a free KDP check for fonts, image DPI, transparency and ink.' }}
       {% elif mixam %}
         {{ '先核对页数和尺寸。确认上传后可查看墨量峰值超过 250% 的页面。' if cn else 'Check page size first. Find pages above 250% total ink with an optional upload.' }}
       {% elif lulu %}
@@ -120,8 +120,8 @@
     </div>
     <div id="local-result" aria-live="polite"></div>
     <div id="local-offer" hidden>
-      <p>{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
-      <button type="button" class="btn-primary" id="local-upload">{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}</button>
+      <p id="local-offer-copy">{% if kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
+      <button type="button" class="btn-primary" id="local-upload">{% if kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
     </div>
     <button type="button" class="btn-ghost" id="local-close" autofocus>{{ '关闭，不上传' if cn else 'Close without uploading' }}</button>
   </dialog>

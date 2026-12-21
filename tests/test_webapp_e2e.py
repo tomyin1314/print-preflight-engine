@@ -1661,6 +1661,84 @@ def test_local_check_requires_explicit_upload(tmp_path, path):
             browser.close()
 
 
+def test_kdp_cover_inline_continuation_keeps_file_until_explicit_upload(tmp_path):
+    """Closing the local dialog after a blank-page check keeps the PDF ready inline without auto-uploading."""
+    pw = pytest.importorskip("playwright.sync_api")
+    from urllib.parse import urlsplit
+
+    posts = []
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client, pw.sync_playwright() as runtime:
+        if not Path(runtime.chromium.executable_path).exists():
+            pytest.skip("Chromium is not installed")
+        browser = runtime.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(8000)
+
+            def respond(route):
+                req = route.request
+                url = urlsplit(req.url)
+                assert url.netloc == "inkcap.test" and "kdp-secret-cover" not in req.url
+                if req.method == "POST":
+                    posts.append((url.path, req.post_data_buffer or b""))
+                    route.fulfill(status=204 if url.path == "/api/events" else 400)
+                else:
+                    response = client.get(url.path)
+                    route.fulfill(body=response.content, content_type=response.headers["content-type"])
+
+            page.context.route("**/*", respond)
+            page.goto("https://inkcap.test/kdp-cover-size-checker")
+            assert page.locator("#cover-next").is_hidden()
+
+            # 1) Drop 1-page PDF BEFORE filling Interior pages
+            draft = dict(name="kdp-secret-cover.pdf", mimeType="application/pdf", buffer=_make_valid_pdf_bytes(1))
+            page.locator("#pdf-input").set_input_files(draft)
+            page.locator("#local-check[open] .local-dimensions").wait_for()
+            assert "stays ready below" in page.inner_text("#local-result")
+            page.click("#local-close")
+            page.wait_for_function("document.getElementById('local-heading').textContent === ''")
+
+            # Inline continuation bar appears with zero uploads and zero filename leakage
+            page.locator("#cover-next").wait_for(state="visible")
+            assert all(p == "/api/events" and b"kdp-secret-cover" not in b and b"%PDF-" not in b for p, b in posts)
+
+            # 2) Fill page count -> inline result and CTA pitch update automatically
+            page.fill("#cover-pages", "200")
+            assert "12.7004 × 9.25 in" in page.inner_text("#cover-result")
+            assert "resize the canvas" in page.inner_text("#cover-next-copy").lower()
+
+            # 3) Clicking Clear discards the file cleanly with zero uploads
+            page.click("#cover-clear")
+            assert page.locator("#cover-next").is_hidden()
+            assert page.locator("#cover-result").is_hidden()
+
+            # 4) Re-select exact-match size (exact mode 6 x 9 in), close dialog, then upload inline in 1 click
+            page.select_option("#cover-mode", "exact")
+            page.fill("#cover-width", "6")
+            page.fill("#cover-height", "9")
+            page.locator("#pdf-input").set_input_files(draft)
+            page.locator("#local-check[open] .local-dimensions").wait_for()
+            assert "Both dimensions match" in page.inner_text("#local-result")
+            page.click("#local-close")
+            page.locator("#cover-next").wait_for(state="visible")
+            assert "Dimensions match" in page.inner_text("#cover-next-copy")
+
+            with page.expect_request("**/api/inspect"):
+                page.click("#cover-upload")
+            page.locator("#error-panel").wait_for()
+            assert page.locator("#cover-next").is_hidden()
+
+            uploads = [b for p, b in posts if p == "/api/inspect"]
+            assert len(uploads) == 1 and draft["buffer"] in uploads[0]
+            event_names = [json.loads(b)["event"] for p, b in posts if p == "/api/events"]
+            assert "local_kdp_no_target" in event_names
+            assert "local_kdp_match" in event_names
+            assert "upload_confirmed" in event_names
+            assert "cover_inline_upload" in event_names
+        finally:
+            browser.close()
+
+
 def test_upload_entry_separates_exposure_cancellation_and_qa(tmp_path):
     import re
 

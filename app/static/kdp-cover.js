@@ -14,7 +14,8 @@ window.inkCapCover = (() => {
     premium:  [0.002347, 828, 800, 590, 590]
   };
   const panel = document.getElementById("kdp-cover");
-  let measured;
+  let measured, lastState = "empty";
+  const listeners = [];
 
   function target() {
     const exact = get("mode").value === "exact";
@@ -49,17 +50,18 @@ window.inkCapCover = (() => {
   function compare({size, note}) {
     const {count, first, rotated, cropped} = measured;
     if (count !== 1)
-      return say("Found " + count + " pages. Export the entire cover as one page.", "检测到 " + count + " 页。请将整封合并导出为一页。");
-    if (!size) return note;
+      return {state:"multipage", text:say("Found " + count + " pages. Export the entire cover as one page.", "检测到 " + count + " 页。请将整封合并导出为一页。")};
+    if (!size) return {state:"no_target", text:note};
     const prefix = say("Expected ", "目标 ") + pair(size) + ". ";
     if (rotated.length || cropped.length)
-      return prefix + say("Check rotation and cropping. Export a flat page without rotation or a different CropBox before comparing.",
-        "页面含旋转或裁切设置，请先导出未旋转且裁切范围与纸张一致的单页，再进行核对。");
+      return {state:"mismatch", text:prefix + say("Check rotation and cropping. Export a flat page without rotation or a different CropBox before comparing.",
+        "页面含旋转或裁切设置，请先导出未旋转且裁切范围与纸张一致的单页，再进行核对。")};
     // A display threshold for rounded PDF coordinates, not a KDP tolerance.
     const [dw,dh] = first.map((n,i) => n - size[i]);
     const same = d => Math.abs(d) < 0.001 - 1e-9;
-    if (same(dw) && same(dh)) return prefix + say("Both dimensions match within 0.001 in. Check the artwork in KDP Previewer.",
-      "宽高偏差均小于 0.001 英寸，请在 KDP 预览器中核对画面。");
+    if (same(dw) && same(dh))
+      return {state:"match", text:prefix + say("Both dimensions match within 0.001 in. Size alone does not catch low-DPI photos, unembedded fonts, or live transparency — run a free check before KDP Previewer.",
+        "宽高偏差均小于 0.001 英寸。尺寸一致还不够，上传 KDP 前建议先免费检查图片清晰度、字体嵌入、透明层与总墨量。")};
     const diff = (delta, axis) => {
       const amount = +Math.abs(delta).toFixed(4) + " in";
       if (same(delta)) return say(axis ? "Height matches" : "Width matches", axis ? "高度一致" : "宽度一致");
@@ -73,7 +75,7 @@ window.inkCapCover = (() => {
       hint = say("Check for missing outer bleed.", "请核对是否漏加外围出血。");
     else if (same(dh))
       hint = say("Check the spine, final page count and paper type.", "请核对书脊、最终页数和纸张。");
-    return prefix + diff(dw,0) + " · " + diff(dh,1) + ". " + hint;
+    return {state:"mismatch", text:prefix + diff(dw,0) + " · " + diff(dh,1) + ". " + hint};
   }
 
   function refresh(inDialog = false) {
@@ -83,18 +85,24 @@ window.inkCapCover = (() => {
     get("note").textContent = plan.note;
     panel.style.setProperty("--spine", plan.spine ? (100 * plan.spine / plan.size[0]) + "%" : "5%");
     const result = get("result");
-    const message = measured ? compare(plan) : "";
+    const evaluated = measured ? compare(plan) : {state:"empty", text:""};
+    lastState = evaluated.state;
+    const message = evaluated.text;
     result.hidden = !measured;
     result.textContent = measured ? say("Last PDF ", "上次所选 PDF ") + pair(measured.first) + ". " + message : "";
+    for (const fn of listeners) fn(lastState);
     if (inDialog === true && measured?.count === 1 && !plan.size)
-      return message + say(" Close this dialog to edit the settings. The size will update automatically.", " 关闭弹窗后调整设置，页面将自动重新比对。");
+      return message + say(" Close this dialog to edit the settings — your PDF stays ready below for a one-click free check.", " 关闭弹窗填写页数即可自动比对；所选 PDF 会暂留在下方，无需重选即可一键免费检查。");
     return message;
   }
   panel.addEventListener("input", refresh);
   window.addEventListener("pageshow", refresh);
   refresh();
-  return data => {
+  const api = data => {
     measured = data;
     return refresh(true);
   };
+  api.state = () => lastState;
+  api.onUpdate = fn => { if (typeof fn === "function") listeners.push(fn); };
+  return api;
 })();

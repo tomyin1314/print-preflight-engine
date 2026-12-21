@@ -51,5 +51,12 @@
     </div>
   </div>
   <div id="cover-result" role="status" hidden></div>
+  <div id="cover-next" hidden>
+    <p id="cover-next-copy"></p>
+    <div class="cover-next-actions">
+      <button type="button" class="btn-primary" id="cover-upload">{{ '上传这份 PDF，免费检查 KDP 字体、清晰度与透明层' if cn else 'Upload this PDF for a free KDP report' }}</button>
+      <button type="button" class="btn-ghost" id="cover-clear">{{ '清除本机暂存文件' if cn else 'Clear selected PDF' }}</button>
+    </div>
+  </div>
 </section>
-<script src="/static/kdp-cover.js"></script>
+<script src="/static/kdp-cover.js?v=cover2"></script>
