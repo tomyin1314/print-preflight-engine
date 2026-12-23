@@ -1370,6 +1370,19 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                     assert item["name"] in visible and item["acceptedAnswer"]["text"] in visible
                 if "icc-profile" in slug:
                     assert "pdf contains icc color profiles" in visible.lower()
+                    if lang == "en":
+                        heading = "How to Fix IngramSpark ICC Color Profile Errors"
+                        assert f"<title>{heading} | InkCap</title>" in page
+                        assert f"<h1>{heading}</h1>" in visible
+                        assert 'name="description" content="IngramSpark rejected your PDF for ICC color profiles?' in page
+                        hero = visible.split('id="preflight-tool"', 1)[0]
+                        assert 'href="#preflight-tool">Check My PDF for Free</a>' in hero
+                        assert "Preview a converted page for free" in hero
+                        assert "Optional PDF/X-1a conversion" in hero
+                        assert "Open Technical scan" in hero
+                        assert visible.count("Open Technical scan") == 1
+                if lang != "en" or "icc-profile" not in slug:
+                    assert "Check My PDF for Free" not in visible
                 if lang == "en" and slug in (paths[2], paths[3]):
                     assert "IngramSpark" in page.split("<title>")[1].split("</title>")[0]
                     assert "Technical scan" in visible

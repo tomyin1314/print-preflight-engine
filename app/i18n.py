@@ -268,11 +268,16 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "fix-ingramspark-icc-profile-rejected": {
             "slug": "fix-ingramspark-icc-profile-rejected",
-            "title": "IngramSpark ICC Profile Error – Free PDF Check | InkCap",
-            "meta_description": "IngramSpark says “PDF contains ICC color profiles” after a CMYK export? Check your cover or interior for tagged images and RGB artwork. Try one page free.",
-            "eyebrow": "INGRAMSPARK · FREE PDF CHECK",
-            "h1": "PDF contains ICC color profiles",
-            "lead": "CMYK images can still have ICC profiles. Try your cover or one photo page.",
+            "title": "How to Fix IngramSpark ICC Color Profile Errors | InkCap",
+            "meta_description": "IngramSpark rejected your PDF for ICC color profiles? Find affected pages, learn how to fix the error, and preview a conversion for free. No Acrobat needed.",
+            "eyebrow": "PDF contains ICC color profiles",
+            "h1": "How to Fix IngramSpark ICC Color Profile Errors",
+            "lead": "Already exported in CMYK? Your PDF may still contain embedded ICC profiles.",
+            "check_benefits": [
+                "Find pages with ICC or RGB issues",
+                "Get a free technical report",
+                "Preview a converted page for free",
+            ],
             "default_preset": "ingramspark_cover",
             "guide_heading": "How to fix an IngramSpark ICC warning after CMYK export",
             "why_rejected": [

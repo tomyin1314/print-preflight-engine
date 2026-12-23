@@ -1,10 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
+{% set guide_steps %}
+  <ol class="explain-list">
+    {% for item in seo.why_rejected %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ol>
+{% endset %}
 <section class="hero">
   <p class="eyebrow">{{ seo.eyebrow }}</p>
   <h1>{{ seo.h1 }}</h1>
   <p class="lead">{{ seo.lead }}</p>
-  {% if seo.slug == 'mixam-ink-coverage-checker' %}
+  {% if seo.check_benefits %}
+  <ul style="list-style-type: '✓  '; padding-left: 1.4em; margin: 12px 0 0">
+    {% for benefit in seo.check_benefits %}
+    <li>{{ benefit }}</li>
+    {% endfor %}
+  </ul>
+  <a class="study-cta" href="#preflight-tool">Check My PDF for Free</a>
+  <p class="seo-price">Optional PDF/X-1a conversion · {{ price_display }} per file</p>
+  <details class="study-method">
+    <summary>{{ seo.guide_heading }}</summary>
+    {{ guide_steps }}
+  </details>
+  {% elif seo.slug == 'mixam-ink-coverage-checker' %}
   <p class="seo-price">{{ '免费查墨量 · 可选技术转换每份 ' if lang == 'zh' else 'Free ink check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug in ('lulu-white-bleed-margin-checker', 'kdp-cover-size-checker') %}
   <p class="seo-price">{{ '免费核对尺寸 · 另有可选技术转换，每份 ' if lang == 'zh' else 'Free size check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
@@ -74,12 +93,12 @@
 {% endif %}
 
 <section class="seo-explain">
+  {% if seo.check_benefits %}
+  <h2>IngramSpark guidance and related checks</h2>
+  {% else %}
   <h2>{{ seo.steps or seo.guide_heading or t.seo_explain_heading }}</h2>
-  <ol class="explain-list">
-    {% for item in seo.why_rejected %}
-    <li>{{ item }}</li>
-    {% endfor %}
-  </ol>
+  {{ guide_steps }}
+  {% endif %}
   {% if seo.slug == 'kdp-cover-size-checker' %}
   <p class="study-links">
     <a href="https://kdp.amazon.com/en_US/help/topic/G201953020">{{ 'KDP 平装封面公式' if lang == 'zh' else 'KDP paperback formulas' }}</a>
