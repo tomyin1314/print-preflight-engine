@@ -1715,7 +1715,9 @@
       updateLicenseButtonState(lastCanLicenseUnlock);
       return;
     }
-    licTierPill.textContent = activeLicense.tier_label || activeLicense.tier;
+    licTierPill.textContent = activeLicense.stacked_codes > 1
+      ? `${activeLicense.tier_label || activeLicense.tier} (${activeLicense.stacked_codes}x)`
+      : (activeLicense.tier_label || activeLicense.tier);
     licBalanceText.textContent = activeLicense.remaining_this_month > 0
       ? zh(`${activeLicense.remaining_this_month} / ${activeLicense.monthly_limit} fixes left this month (resets ${activeLicense.resets_on})`,
            `本月剩余 ${activeLicense.remaining_this_month} / ${activeLicense.monthly_limit} 次（${activeLicense.resets_on} 重置）`)
@@ -1868,6 +1870,15 @@
       }
     });
   }
+
+  // Redirect root ?code=... smoothly to /redeem?code=... for AppSumo buyers
+  (function checkRootRedeemParam() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    if (code && window.location.pathname === "/") {
+      window.location.replace(`/redeem?code=${encodeURIComponent(code)}`);
+    }
+  })();
 
   // Resume flow when returning from Creem success_url (?job=...&token=...&paid=1)
   (async function resumeFromUrl() {

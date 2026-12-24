@@ -11,7 +11,19 @@ CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s.]+\.[^@\s]{2,}$")
 CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]{5,63}$")
 
+MAX_STACK_CODES = 3
+
 LICENSE_TIERS: dict[str, dict[str, Any]] = {
+    "appsumo_code": {
+        "id": "appsumo_code",
+        "code_prefix": "ICAS",
+        "qa_prefix": "ICQA",
+        "label_en": "AppSumo Lifetime Pass",
+        "label_zh": "AppSumo 终身版",
+        "price_usd": 49,
+        "monthly_limit": 20,
+        "max_stack": MAX_STACK_CODES,
+    },
     "appsumo_tier1": {
         "id": "appsumo_tier1",
         "code_prefix": "ICAS1",
@@ -20,6 +32,7 @@ LICENSE_TIERS: dict[str, dict[str, Any]] = {
         "label_zh": "AppSumo 终身版 · Tier 1",
         "price_usd": 39,
         "monthly_limit": 15,
+        "max_stack": MAX_STACK_CODES,
     },
     "appsumo_tier2": {
         "id": "appsumo_tier2",
@@ -29,6 +42,7 @@ LICENSE_TIERS: dict[str, dict[str, Any]] = {
         "label_zh": "AppSumo 终身版 · Tier 2",
         "price_usd": 69,
         "monthly_limit": 50,
+        "max_stack": MAX_STACK_CODES,
     },
 }
 

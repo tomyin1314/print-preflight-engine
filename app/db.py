@@ -10,6 +10,7 @@ from typing import Any, Iterator
 
 from app.analytics import experiment
 from app.licenses import (
+    MAX_STACK_CODES,
     current_usage_month,
     mask_email,
     next_reset_date_iso,
@@ -378,23 +379,52 @@ class Database:
         usage_month: str,
     ) -> dict[str, Any]:
         code = str(row["code"])
-        limit_val = int(row["monthly_limit"])
-        used_row = conn.execute(
-            """
-            SELECT COUNT(*) AS cnt FROM license_usage
-             WHERE license_code = ?
-               AND usage_month = ?
-               AND status = 'charged'
-            """,
-            (code, usage_month),
-        ).fetchone()
+        status = str(row["status"])
+        email = normalize_email(row["email"])
+        if status == "active" and email:
+            active_rows = conn.execute(
+                """
+                SELECT code, monthly_limit FROM licenses
+                 WHERE email = ? AND status = 'active'
+                 ORDER BY redeemed_at ASC, code ASC
+                """,
+                (email,),
+            ).fetchall()
+            active_codes = [str(r["code"]) for r in active_rows] or [code]
+            limit_val = sum(int(r["monthly_limit"]) for r in active_rows) or int(row["monthly_limit"])
+            stacked_codes = len(active_codes)
+            placeholders = ",".join("?" for _ in active_codes)
+            used_row = conn.execute(
+                f"""
+                SELECT COUNT(*) AS cnt FROM license_usage
+                 WHERE license_code IN ({placeholders})
+                   AND usage_month = ?
+                   AND status = 'charged'
+                """,
+                (*active_codes, usage_month),
+            ).fetchone()
+        else:
+            limit_val = int(row["monthly_limit"])
+            stacked_codes = 1 if status == "active" else 0
+            used_row = conn.execute(
+                """
+                SELECT COUNT(*) AS cnt FROM license_usage
+                 WHERE license_code = ?
+                   AND usage_month = ?
+                   AND status = 'charged'
+                """,
+                (code, usage_month),
+            ).fetchone()
         used = int(used_row["cnt"]) if used_row else 0
         return {
             "code": code,
             "tier": str(row["tier"]),
+            "per_code_monthly_limit": int(row["monthly_limit"]),
             "monthly_limit": limit_val,
+            "stacked_codes": stacked_codes,
+            "max_stack": MAX_STACK_CODES,
             "source": str(row["source"]),
-            "status": str(row["status"]),
+            "status": status,
             "email_masked": mask_email(row["email"]),
             "redeemed_at": row["redeemed_at"],
             "revoked_at": row["revoked_at"],
@@ -492,6 +522,14 @@ class Database:
                     return "already_active", summary
                 conn.execute("ROLLBACK;")
                 return "already_redeemed_other", None
+            existing_count_row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM licenses WHERE email = ? AND status = 'active'",
+                (email,),
+            ).fetchone()
+            existing_active_count = int(existing_count_row["cnt"]) if existing_count_row else 0
+            if existing_active_count >= MAX_STACK_CODES:
+                conn.execute("ROLLBACK;")
+                return "max_stack_reached", None
             conn.execute(
                 """
                 UPDATE licenses
@@ -506,7 +544,7 @@ class Database:
             updated = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
             summary = self._license_summary_from_conn(conn, updated, usage_month=month)
             conn.execute("COMMIT;")
-            return "redeemed", summary
+            return ("stacked" if existing_active_count > 0 else "redeemed"), summary
         except Exception:
             if conn.in_transaction:
                 conn.execute("ROLLBACK;")

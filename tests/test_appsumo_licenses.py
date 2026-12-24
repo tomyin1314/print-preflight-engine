@@ -152,19 +152,19 @@ def test_pricing_and_redeem_pages_render_bilingual_and_sitemap(tmp_path: Path):
 
     r_en = client.get("/pricing")
     assert r_en.status_code == 200
-    assert "$39" in r_en.text and "15 PDF/X-1a fixes / month" in r_en.text
-    assert "$69" in r_en.text and "50 PDF/X-1a fixes / month" in r_en.text
+    assert "$49" in r_en.text and "20 PDF/X-1a fixes / month" in r_en.text
+    assert "60 fixes / month" in r_en.text
     assert "/redeem" in r_en.text
 
     r_zh = client.get("/pricing?lang=zh")
     assert r_zh.status_code == 200
-    assert "每月 15 次" in r_zh.text and "每月 50 次" in r_zh.text
+    assert "每月 20 次" in r_zh.text and "60 次" in r_zh.text
 
-    rd = client.get("/redeem?code=icas1-abcd-efgh-2345")
+    rd = client.get("/redeem?code=icas-abcd-efgh-2345")
     assert rd.status_code == 200
     assert rd.headers.get("x-robots-tag") == "noindex, nofollow"
     assert rd.headers.get("cache-control") == "no-store"
-    assert 'value="ICAS1-ABCD-EFGH-2345"' in rd.text
+    assert 'value="ICAS-ABCD-EFGH-2345"' in rd.text
 
     sm = client.get("/sitemap.xml").text
     assert "https://inkcappdf.com/pricing</loc>" in sm
@@ -382,5 +382,65 @@ def test_monthly_quota_enforced_resets_next_month_and_revoke_blocks(tmp_path: Pa
 def test_admin_license_endpoints_require_bearer_token(tmp_path: Path):
     _app, client = _build_client(tmp_path)
     assert client.get("/api/admin/licenses/stats").status_code == 401
-    assert client.post("/api/admin/licenses/seed", json={"generate_tier": "appsumo_tier1", "generate_count": 1}).status_code == 401
-    assert client.post("/api/admin/licenses/revoke", json={"codes": ["ICAS1-XXXX-XXXX-XXXX"]}).status_code == 401
+    assert client.post("/api/admin/licenses/seed", json={"generate_tier": "appsumo_code", "generate_count": 1}).status_code == 401
+    assert client.post("/api/admin/licenses/revoke", json={"codes": ["ICAS-XXXX-XXXX-XXXX"]}).status_code == 401
+
+
+def test_appsumo_code_stacking_up_to_3_and_partial_revoke(tmp_path: Path):
+    _app, client = _build_client(tmp_path, fix_passes=True)
+    adm = {"Authorization": "Bearer adm_secret_test_token"}
+
+    seeded = client.post(
+        "/api/admin/licenses/seed",
+        headers=adm,
+        json={"generate_tier": "appsumo_code", "generate_count": 4, "source": "appsumo"},
+    )
+    assert seeded.status_code == 200, seeded.text
+    c1, c2, c3, c4 = seeded.json()["generated_codes"]
+    assert c1.startswith("ICAS-")
+
+    # 1st code: 20/mo
+    r1 = client.post("/api/licenses/redeem", json={"code": c1, "email": "stacker@example.com"})
+    assert r1.status_code == 200
+    assert r1.json()["outcome"] == "redeemed"
+    assert r1.json()["license"]["monthly_limit"] == 20
+    assert r1.json()["license"]["stacked_codes"] == 1
+
+    # 2nd code same email: stacks to 40/mo across BOTH codes
+    r2 = client.post("/api/licenses/redeem", json={"code": c2, "email": "STACKER@example.com"})
+    assert r2.status_code == 200
+    assert r2.json()["outcome"] == "stacked"
+    assert r2.json()["license"]["monthly_limit"] == 40
+    assert r2.json()["license"]["stacked_codes"] == 2
+
+    # Unlock 1 job with c1 -> both c1 and c2 reflect 1 used / 39 remaining
+    jid, tok = _upload_job(client)
+    u = client.post(
+        f"/api/jobs/{jid}/unlock-with-license?token={tok}",
+        json={"license_code": c1, "preset": "ingramspark_cover", "platform": "ingram", "confirmed": True},
+    )
+    assert u.status_code == 200
+    assert u.json()["license"]["used_this_month"] == 1
+    assert u.json()["license"]["remaining_this_month"] == 39
+
+    st2 = client.get(f"/api/licenses/status?code={c2}").json()["license"]
+    assert st2["monthly_limit"] == 40 and st2["used_this_month"] == 1 and st2["remaining_this_month"] == 39
+
+    # 3rd code stacks to 60/mo; 4th code rejected (max 3)
+    r3 = client.post("/api/licenses/redeem", json={"code": c3, "email": "stacker@example.com"})
+    assert r3.status_code == 200
+    assert r3.json()["license"]["monthly_limit"] == 60
+    assert r3.json()["license"]["stacked_codes"] == 3
+
+    r4 = client.post("/api/licenses/redeem", json={"code": c4, "email": "stacker@example.com"})
+    assert r4.status_code == 409
+    assert "maximum of 3" in r4.json()["detail"]
+
+    # Partial revoke of c2 drops account limit cleanly from 60 -> 40 (c1 & c3 stay active)
+    rev = client.post("/api/admin/licenses/revoke", headers=adm, json={"codes": [c2], "reason": "partial_refund"})
+    assert rev.status_code == 200 and rev.json()["revoked_count"] == 1
+
+    st1_after = client.get(f"/api/licenses/status?code={c1}").json()["license"]
+    assert st1_after["monthly_limit"] == 40
+    assert st1_after["stacked_codes"] == 2
+    assert st1_after["remaining_this_month"] == 39

@@ -15,7 +15,7 @@
     <form id="redeem-form" class="redeem-form" novalidate>
       <label class="field-label" for="redeem-code">{{ 'AppSumo 兑换码' if cn else 'AppSumo Redemption Code' }}</label>
       <input id="redeem-code" name="code" type="text" autocomplete="off" spellcheck="false"
-             placeholder="ICAS1-XXXX-XXXX-XXXX" value="{{ prefill_code }}" required />
+             placeholder="ICAS-XXXX-XXXX-XXXX" value="{{ prefill_code }}" required />
 
       <label class="field-label" for="redeem-email">{{ '联系邮箱（用于跨设备重登与技术支持）' if cn else 'Email address (for device re-activation & support)' }}</label>
       <input id="redeem-email" name="email" type="email" autocomplete="email"
@@ -45,6 +45,10 @@
           <dd><strong id="pass-remaining"></strong></dd>
         </div>
         <div>
+          <dt>{{ '已叠加码数' if cn else 'Stacked Codes' }}</dt>
+          <dd id="pass-stacked"></dd>
+        </div>
+        <div>
           <dt>{{ '下次重置时间 (UTC)' if cn else 'Next Monthly Reset (UTC)' }}</dt>
           <dd id="pass-reset"></dd>
         </div>
@@ -60,8 +64,8 @@
     <h3>{{ '使用说明（3 步完成）' if cn else 'How It Works (3 Quick Steps)' }}</h3>
     <ol class="guide-steps">
       <li>{{ '在左侧粘贴 AppSumo 提供的唯一兑换码并填写邮箱，点击激活（同一邮箱可在多台电脑浏览器重新绑定）。' if cn else 'Paste your unique AppSumo code and email on the left and click Activate. You can reuse the same code + email on another browser anytime.' }}</li>
-      <li>{{ '点击「立即去修复 PDF」上传 Canva / 排版 PDF，先看免费印前体检报告和单页预览。' if cn else 'Click "Start Fixing a PDF Now", upload your Canva or layout PDF, and review the free preflight report and 1-page preview.' }}</li>
-      <li>{{ '确认印刷预设后，直接点击「使用 1 次终身额度免费转换」即可下载通过质检的 PDF/X-1a:2001 文件；若转换失败或质检拦截，额度会自动退回。' if cn else 'Confirm your print preset and click "Fix with 1 License Credit ($0)" to download your verified PDF/X-1a:2001 file. Failed fixes automatically refund your credit.' }}</li>
+      <li>{{ '购买 2–3 枚兑换码的用户：直接用同一邮箱依次粘贴激活第 2、第 3 枚码，每月额度会自动累加（20 → 40 → 60 次/月）。' if cn else 'Stacking 2–3 codes? Redeem each additional code with the exact same email address—your monthly limit stacks automatically (20 → 40 → 60 fixes/month).' }}</li>
+      <li>{{ '点击「立即去修复 PDF」上传 Canva / 排版 PDF，确认预设后直接点击「使用 1 次终身额度免费转换」即可下载通过质检的 PDF/X-1a:2001 文件；若失败或质检拦截，额度自动退回。' if cn else 'Click "Start Fixing a PDF Now", upload your PDF, confirm your preset, and click "Fix with 1 License Credit ($0)" to download your verified PDF/X-1a:2001 file. Failed fixes auto-refund your credit.' }}</li>
     </ol>
     <p class="muted tiny-note">
       {{ '需要帮助或退款后核对状态？' if cn else 'Need help with redemption or plan upgrades?' }}
@@ -99,6 +103,10 @@
     document.getElementById("pass-email").textContent = lic.email_masked || "—";
     document.getElementById("pass-remaining").textContent =
       `${lic.remaining_this_month} / ${lic.monthly_limit} ` + zh("fixes left", "次可用");
+    const stackEl = document.getElementById("pass-stacked");
+    if (stackEl) {
+      stackEl.textContent = `${lic.stacked_codes || 1} / ${lic.max_stack || 3} ` + zh("codes", "码");
+    }
     document.getElementById("pass-reset").textContent = lic.resets_on;
     passCard.classList.remove("hidden");
   }

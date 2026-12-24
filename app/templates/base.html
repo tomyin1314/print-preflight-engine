@@ -10,7 +10,7 @@
   <meta property="og:description" content="{{ meta_description }}" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=appsumo1" />
+  <link rel="stylesheet" href="/static/styles.css?v=appsumo2" />
   {% if json_ld_json %}
   <script type="application/ld+json">{{ json_ld_json | safe }}</script>
   {% endif %}
@@ -31,6 +31,7 @@
           <a href="/canva-to-pdf-x-1a-2001">{{ t.nav_pdfx }}</a>
           <a href="/fix-ingramspark-icc-profile-rejected">{{ t.nav_icc }}</a>
           <a href="/pricing">{{ '定价' if lang == 'zh' else 'Pricing' }}</a>
+          <a href="/redeem">{{ '兑换码' if lang == 'zh' else 'Redeem' }}</a>
         </nav>
         <div class="lang-switch" role="group" aria-label="{{ t.aria_lang }}">
           <a href="{{ canonical_path }}?lang=en" class="{% if lang == 'en' %}active{% endif %}">EN</a>
@@ -79,6 +80,6 @@
       creemReady: {{ creem_ready | tojson }}
     };
   </script>
-  <script src="/static/app.js?v=appsumo1"></script>
+  <script src="/static/app.js?v=appsumo2"></script>
 </body>
 </html>

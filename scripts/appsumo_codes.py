@@ -70,6 +70,11 @@ def _post_json(url: str, token: str, payload: dict) -> dict:
 def cmd_generate(args: argparse.Namespace) -> int:
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+    if args.codes > 0:
+        c = generate_unique_codes("appsumo_code", args.codes)
+        p = out_dir / f"inkcap_appsumo_codes_{args.codes}.csv"
+        _write_single_col_csv(p, c)
+        print(f"Wrote {len(c)} AppSumo ($49, 20/mo, stackable x3) codes -> {p}")
     if args.tier1 > 0:
         t1 = generate_unique_codes("appsumo_tier1", args.tier1)
         p1 = out_dir / f"inkcap_appsumo_tier1_{args.tier1}.csv"
@@ -81,12 +86,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
         _write_single_col_csv(p2, t2)
         print(f"Wrote {len(t2)} Tier 2 ($69, 50/mo) codes -> {p2}")
     if args.qa > 0:
-        qa1 = generate_unique_codes("appsumo_tier1", args.qa, prefix=LICENSE_TIERS["appsumo_tier1"]["qa_prefix"])
-        qa2 = generate_unique_codes("appsumo_tier2", args.qa, prefix=LICENSE_TIERS["appsumo_tier2"]["qa_prefix"])
-        _write_single_col_csv(out_dir / f"inkcap_qa_tier1_{args.qa}.csv", qa1)
-        _write_single_col_csv(out_dir / f"inkcap_qa_tier2_{args.qa}.csv", qa2)
-        print(f"Wrote QA Tier 1 codes: {', '.join(qa1)}")
-        print(f"Wrote QA Tier 2 codes: {', '.join(qa2)}")
+        qa = generate_unique_codes("appsumo_code", args.qa, prefix=LICENSE_TIERS["appsumo_code"]["qa_prefix"])
+        _write_single_col_csv(out_dir / f"inkcap_qa_codes_{args.qa}.csv", qa)
+        print(f"Wrote QA codes: {', '.join(qa)}")
     return 0
 
 
@@ -154,8 +156,9 @@ def main() -> int:
 
     p_gen = sub.add_parser("generate")
     p_gen.add_argument("--out-dir", required=True)
-    p_gen.add_argument("--tier1", type=int, default=1000)
-    p_gen.add_argument("--tier2", type=int, default=1000)
+    p_gen.add_argument("--codes", type=int, default=1000)
+    p_gen.add_argument("--tier1", type=int, default=0)
+    p_gen.add_argument("--tier2", type=int, default=0)
     p_gen.add_argument("--qa", type=int, default=2)
     p_gen.set_defaults(func=cmd_generate)
 

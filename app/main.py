@@ -430,9 +430,9 @@ def create_app(
             else f"Pricing & Lifetime Plans — {cfg.brand_name}"
         )
         desc = (
-            f"免费印前体检；按份 {cfg.price_usd_display} 一次性转换，或选择 AppSumo 终身版 Tier 1 ($39, 15次/月) 与 Tier 2 ($69, 50次/月)。"
+            f"免费印前体检；按份 {cfg.price_usd_display} 一次性转换，或选择 AppSumo 终身版（$49/码，每月 20 次 PDF/X-1a 转换，最多叠加 3 码达 60 次/月）。"
             if lang == "zh"
-            else f"Free PDF preflight checks, {cfg.price_usd_display} pay-per-file PDF/X-1a:2001 fix, or AppSumo Lifetime plans (Tier 1 $39 for 15 fixes/mo, Tier 2 $69 for 50 fixes/mo)."
+            else f"Free PDF preflight checks, {cfg.price_usd_display} pay-per-file PDF/X-1a:2001 fix, or AppSumo Lifetime Deal ($49/code for 20 fixes/mo, stackable up to 3 codes / 60 fixes/mo)."
         )
         resp = TEMPLATES.TemplateResponse(
             request=request,
@@ -899,6 +899,11 @@ def create_app(
             raise HTTPException(
                 status_code=409,
                 detail="This code has already been redeemed by a different email address. Use the original email or contact support.",
+            )
+        if outcome == "max_stack_reached":
+            raise HTTPException(
+                status_code=409,
+                detail="This email has already stacked the maximum of 3 AppSumo codes (60 fixes/month).",
             )
         lang = resolve_lang(request)
         db.log_event(
