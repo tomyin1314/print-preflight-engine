@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% set cn = lang == 'zh' %}
+{% block content %}
+<section class="hero redeem-hero">
+  <p class="eyebrow">{{ 'APPSUMO 终身版激活入口' if cn else 'APPSUMO LIFETIME PASS REDEMPTION' }}</p>
+  <h1>{{ '激活你的 InkCap 终身额度' if cn else 'Redeem Your InkCap Lifetime Code' }}</h1>
+  <p class="lead">
+    {{ '输入 AppSumo 订单中的唯一兑换码与邮箱即可立即生效。无需信用卡，无需手机号，激活后直接开始转换 PDF/X-1a:2001。' if cn else 'Enter your unique AppSumo code and email address to activate your monthly PDF/X-1a allowance immediately. No credit card or phone number required.' }}
+  </p>
+</section>
+
+<div class="redeem-layout">
+  <section class="redeem-card">
+    <h2>{{ '1. 激活或绑定授权码' if cn else '1. Activate or Load Your License Code' }}</h2>
+    <form id="redeem-form" class="redeem-form" novalidate>
+      <label class="field-label" for="redeem-code">{{ 'AppSumo 兑换码' if cn else 'AppSumo Redemption Code' }}</label>
+      <input id="redeem-code" name="code" type="text" autocomplete="off" spellcheck="false"
+             placeholder="ICAS1-XXXX-XXXX-XXXX" value="{{ prefill_code }}" required />
+
+      <label class="field-label" for="redeem-email">{{ '联系邮箱（用于跨设备重登与技术支持）' if cn else 'Email address (for device re-activation & support)' }}</label>
+      <input id="redeem-email" name="email" type="email" autocomplete="email"
+             placeholder="you@example.com" required />
+
+      <button type="submit" id="btn-redeem" class="btn-primary">
+        {{ '立即激活终身版' if cn else 'Activate Lifetime Pass' }}
+      </button>
+    </form>
+
+    <div id="redeem-error" class="alert alert-danger hidden" role="alert"></div>
+
+    <div id="active-pass-card" class="pass-status-card hidden" aria-live="polite">
+      <div class="verdict-badge verdict-pass">{{ '终身版已激活' if cn else 'LIFETIME PASS ACTIVE' }}</div>
+      <h3 id="pass-tier-name"></h3>
+      <dl class="pass-meta">
+        <div>
+          <dt>{{ '授权码' if cn else 'License Code' }}</dt>
+          <dd><code id="pass-code"></code></dd>
+        </div>
+        <div>
+          <dt>{{ '绑定邮箱' if cn else 'Bound Email' }}</dt>
+          <dd id="pass-email"></dd>
+        </div>
+        <div>
+          <dt>{{ '本月剩余额度' if cn else 'Remaining This Month' }}</dt>
+          <dd><strong id="pass-remaining"></strong></dd>
+        </div>
+        <div>
+          <dt>{{ '下次重置时间 (UTC)' if cn else 'Next Monthly Reset (UTC)' }}</dt>
+          <dd id="pass-reset"></dd>
+        </div>
+      </dl>
+      <div class="pass-actions">
+        <a href="/" class="btn-primary">{{ '立即去修复 PDF →' if cn else 'Start Fixing a PDF Now →' }}</a>
+        <button type="button" id="btn-clear-pass" class="btn-ghost">{{ '更换授权码' if cn else 'Switch License Code' }}</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="redeem-guide">
+    <h3>{{ '使用说明（3 步完成）' if cn else 'How It Works (3 Quick Steps)' }}</h3>
+    <ol class="guide-steps">
+      <li>{{ '在左侧粘贴 AppSumo 提供的唯一兑换码并填写邮箱，点击激活（同一邮箱可在多台电脑浏览器重新绑定）。' if cn else 'Paste your unique AppSumo code and email on the left and click Activate. You can reuse the same code + email on another browser anytime.' }}</li>
+      <li>{{ '点击「立即去修复 PDF」上传 Canva / 排版 PDF，先看免费印前体检报告和单页预览。' if cn else 'Click "Start Fixing a PDF Now", upload your Canva or layout PDF, and review the free preflight report and 1-page preview.' }}</li>
+      <li>{{ '确认印刷预设后，直接点击「使用 1 次终身额度免费转换」即可下载通过质检的 PDF/X-1a:2001 文件；若转换失败或质检拦截，额度会自动退回。' if cn else 'Confirm your print preset and click "Fix with 1 License Credit ($0)" to download your verified PDF/X-1a:2001 file. Failed fixes automatically refund your credit.' }}</li>
+    </ol>
+    <p class="muted tiny-note">
+      {{ '需要帮助或退款后核对状态？' if cn else 'Need help with redemption or plan upgrades?' }}
+      {% if support_email %}<a href="mailto:{{ support_email }}">{{ support_email }}</a>{% endif %}
+      · <a href="/pricing">{{ '查看套餐说明' if cn else 'View Pricing' }}</a>
+    </p>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "inkcap_license_key_v1";
+  const cn = (window.INKCAP_CONFIG && window.INKCAP_CONFIG.lang === "zh");
+  const zh = (en, z) => (cn ? z : en);
+  const form = document.getElementById("redeem-form");
+  const codeInput = document.getElementById("redeem-code");
+  const emailInput = document.getElementById("redeem-email");
+  const submitBtn = document.getElementById("btn-redeem");
+  const errBox = document.getElementById("redeem-error");
+  const passCard = document.getElementById("active-pass-card");
+  const clearBtn = document.getElementById("btn-clear-pass");
+
+  function showErr(msg) {
+    errBox.textContent = msg;
+    errBox.classList.remove("hidden");
+  }
+  function hideErr() {
+    errBox.textContent = "";
+    errBox.classList.add("hidden");
+  }
+  function renderLicense(lic) {
+    if (!lic) return;
+    document.getElementById("pass-tier-name").textContent = lic.tier_label || lic.tier;
+    document.getElementById("pass-code").textContent = lic.code;
+    document.getElementById("pass-email").textContent = lic.email_masked || "—";
+    document.getElementById("pass-remaining").textContent =
+      `${lic.remaining_this_month} / ${lic.monthly_limit} ` + zh("fixes left", "次可用");
+    document.getElementById("pass-reset").textContent = lic.resets_on;
+    passCard.classList.remove("hidden");
+  }
+
+  async function loadSaved() {
+    let saved = "";
+    try { saved = localStorage.getItem(STORAGE_KEY) || ""; } catch (_) {}
+    if (!saved || codeInput.value.trim()) return;
+    try {
+      const resp = await fetch(`/api/licenses/status?code=${encodeURIComponent(saved)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.license && data.license.status === "active") {
+        codeInput.value = data.license.code;
+        renderLicense(data.license);
+      } else if (resp.status === 404 || (data.license && data.license.status === "revoked")) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    hideErr();
+    const code = codeInput.value.trim();
+    const email = emailInput.value.trim();
+    if (!code) {
+      showErr(zh("Please enter your AppSumo redemption code.", "请输入 AppSumo 兑换码。"));
+      return;
+    }
+    if (!email || !email.includes("@")) {
+      showErr(zh("Please enter a valid email address.", "请输入有效的邮箱地址。"));
+      return;
+    }
+    submitBtn.disabled = true;
+    const orig = submitBtn.textContent;
+    submitBtn.textContent = zh("Activating…", "正在激活…");
+    try {
+      const resp = await fetch("/api/licenses/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, email }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || zh("Could not redeem code.", "激活失败，请核对兑换码。"));
+      }
+      if (data.license && data.license.code) {
+        try { localStorage.setItem(STORAGE_KEY, data.license.code); } catch (_) {}
+        codeInput.value = data.license.code;
+        renderLicense(data.license);
+      }
+    } catch (err) {
+      showErr(err.message);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = orig;
+    }
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    passCard.classList.add("hidden");
+    codeInput.value = "";
+    emailInput.value = "";
+    codeInput.focus();
+  });
+
+  loadSaved();
+})();
+</script>
+{% endblock %}

@@ -546,3 +546,79 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
   #kdp-cover select { padding-inline:6px; }
   .cover-next-actions button { width:100%; }
 }
+
+/* Pricing & AppSumo Redemption */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 12px 0 28px;
+}
+.price-card {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.price-card-featured {
+  border: 2px solid var(--ink);
+  box-shadow: 0 10px 26px rgba(20, 20, 19, 0.08);
+}
+.badge-accent { background: var(--ink); color: #faf8f4; }
+.price-card h2 { margin: 2px 0 0; font-family: var(--serif); font-size: 1.32rem; }
+.price-big { display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); }
+.price-big span { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
+.price-big small { color: var(--muted); font-size: 0.86rem; }
+.price-anchor { margin: 0; font-size: 0.85rem; color: var(--pass); font-weight: 600; }
+.price-list { margin: 4px 0 10px; padding-left: 18px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.price-cta { text-align: center; text-decoration: none; display: inline-flex; justify-content: center; align-items: center; }
+.card-panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin-bottom: 36px; }
+.card-panel h3 { margin: 0 0 8px; font-family: var(--serif); }
+.pricing-note-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.pricing-note-actions a { text-decoration: none; }
+
+.redeem-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr); gap: 22px; margin: 12px 0 44px; align-items: start; }
+.redeem-card, .redeem-guide { background: var(--card); border: 1px solid var(--border-strong); border-radius: 10px; padding: 24px; }
+.redeem-card h2, .redeem-guide h3 { margin: 0 0 14px; font-family: var(--serif); }
+.redeem-form { display: flex; flex-direction: column; gap: 10px; }
+.field-label { font-size: 0.88rem; font-weight: 600; margin-top: 4px; }
+.redeem-form input, .license-input-row input {
+  width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border-strong);
+  border-radius: 6px; font: 0.98rem var(--mono); background: #fff; color: var(--ink);
+}
+.redeem-form input[type="email"] { font-family: var(--sans); }
+.pass-status-card { margin-top: 18px; padding: 18px; background: var(--pass-bg); border: 1px solid var(--pass-border); border-radius: 8px; }
+.pass-status-card h3 { margin: 8px 0 12px; font-family: var(--serif); }
+.pass-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 16px; }
+.pass-meta dt { font-size: 0.78rem; color: var(--muted); }
+.pass-meta dd { margin: 2px 0 0; font-size: 0.94rem; }
+.pass-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.pass-actions a { text-decoration: none; }
+.guide-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 0.92rem; }
+.tiny-note { font-size: 0.84rem; margin-top: 16px; }
+
+.license-box { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-strong); }
+.license-active-bar { background: var(--pass-bg); border: 1px solid var(--pass-border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.license-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.88rem; }
+.license-pill { font-family: var(--mono); font-size: 0.74rem; font-weight: 700; background: var(--pass); color: #fff; padding: 2px 8px; border-radius: 4px; }
+.license-bar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn-license {
+  background: var(--pass); color: #fff; border: 1px solid var(--pass); border-radius: 6px;
+  padding: 10px 16px; font: 600 0.94rem var(--sans); cursor: pointer; min-height: 44px;
+}
+.btn-license:hover:not(:disabled) { opacity: 0.92; }
+.btn-license:disabled { opacity: 0.45; cursor: not-allowed; }
+.license-drawer { font-size: 0.88rem; color: var(--muted); }
+.license-drawer summary { cursor: pointer; user-select: none; font-weight: 600; color: var(--ink); }
+.license-input-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.license-input-row input { flex: 1; min-width: 200px; }
+.license-hint { margin: 8px 0 0; font-size: 0.82rem; color: var(--muted); }
+.license-msg { margin: 8px 0 0; font-size: 0.85rem; color: var(--danger); }
+.license-msg.is-ok { color: var(--pass); }
+
+@media (max-width: 740px) {
+  .pricing-grid, .redeem-layout, .pass-meta { grid-template-columns: minmax(0, 1fr); }
+}

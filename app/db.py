@@ -9,6 +9,13 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from app.analytics import experiment
+from app.licenses import (
+    current_usage_month,
+    mask_email,
+    next_reset_date_iso,
+    normalize_email,
+    normalize_license_code,
+)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -49,6 +56,37 @@ CREATE TABLE IF NOT EXISTS funnel_events (
 CREATE INDEX IF NOT EXISTS idx_events_type_time ON funnel_events(event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_events_job_type ON funnel_events(job_id, event_type);
 CREATE INDEX IF NOT EXISTS idx_events_time ON funnel_events(created_at);
+
+CREATE TABLE IF NOT EXISTS licenses (
+    code TEXT PRIMARY KEY,
+    tier TEXT NOT NULL,
+    monthly_limit INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'appsumo',
+    status TEXT NOT NULL DEFAULT 'unused',
+    email TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    redeemed_at TEXT,
+    revoked_at TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses(email);
+CREATE INDEX IF NOT EXISTS idx_licenses_status ON licenses(status);
+
+CREATE TABLE IF NOT EXISTS license_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    license_code TEXT NOT NULL,
+    job_id TEXT NOT NULL UNIQUE,
+    usage_month TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'charged',
+    refund_reason TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (license_code) REFERENCES licenses(code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_license_usage_code_month ON license_usage(license_code, usage_month, status);
 """
 
 
@@ -329,3 +367,301 @@ class Database:
     def experiment_metrics(self, start: dt.date | None = None) -> dict[str, Any]:
         with self.connect() as conn:
             return experiment(conn, start)
+
+    # ── AppSumo / Lifetime Pass Licensing ──────────────────────────────────
+
+    def _license_summary_from_conn(
+        self,
+        conn: sqlite3.Connection,
+        row: sqlite3.Row,
+        *,
+        usage_month: str,
+    ) -> dict[str, Any]:
+        code = str(row["code"])
+        limit_val = int(row["monthly_limit"])
+        used_row = conn.execute(
+            """
+            SELECT COUNT(*) AS cnt FROM license_usage
+             WHERE license_code = ?
+               AND usage_month = ?
+               AND status = 'charged'
+            """,
+            (code, usage_month),
+        ).fetchone()
+        used = int(used_row["cnt"]) if used_row else 0
+        return {
+            "code": code,
+            "tier": str(row["tier"]),
+            "monthly_limit": limit_val,
+            "source": str(row["source"]),
+            "status": str(row["status"]),
+            "email_masked": mask_email(row["email"]),
+            "redeemed_at": row["redeemed_at"],
+            "revoked_at": row["revoked_at"],
+            "usage_month": usage_month,
+            "used_this_month": used,
+            "remaining_this_month": max(0, limit_val - used),
+            "resets_on": next_reset_date_iso(usage_month),
+        }
+
+    def seed_licenses(
+        self,
+        entries: list[dict[str, Any]],
+    ) -> dict[str, int]:
+        """Idempotently insert generated license codes (never overwrites existing rows)."""
+        now = utcnow_iso()
+        inserted = 0
+        skipped = 0
+        with self.connect() as conn:
+            for item in entries:
+                code = normalize_license_code(item["code"])
+                if not code:
+                    skipped += 1
+                    continue
+                cur = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO licenses (
+                        code, tier, monthly_limit, source, status, notes, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, 'unused', ?, ?, ?)
+                    """,
+                    (
+                        code,
+                        str(item["tier"]),
+                        int(item["monthly_limit"]),
+                        str(item.get("source") or "appsumo"),
+                        item.get("notes"),
+                        now,
+                        now,
+                    ),
+                )
+                if cur.rowcount == 1:
+                    inserted += 1
+                else:
+                    skipped += 1
+        return {"inserted": inserted, "skipped": skipped}
+
+    def get_license_summary(
+        self,
+        raw_code: str,
+        *,
+        now: dt.datetime | None = None,
+    ) -> dict[str, Any] | None:
+        code = normalize_license_code(raw_code)
+        if not code:
+            return None
+        month = current_usage_month(now)
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
+            if not row:
+                return None
+            return self._license_summary_from_conn(conn, row, usage_month=month)
+
+    def redeem_license(
+        self,
+        raw_code: str,
+        raw_email: str,
+        *,
+        now: dt.datetime | None = None,
+    ) -> tuple[str, dict[str, Any] | None]:
+        """Atomically redeem an unused code or confirm re-activation for the same bound email."""
+        code = normalize_license_code(raw_code)
+        email = normalize_email(raw_email)
+        ref = now or dt.datetime.now(dt.timezone.utc)
+        now_iso = ref.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat()
+        month = current_usage_month(ref)
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            row = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
+            if not row:
+                conn.execute("ROLLBACK;")
+                return "not_found", None
+            status = str(row["status"])
+            if status == "revoked":
+                summary = self._license_summary_from_conn(conn, row, usage_month=month)
+                conn.execute("ROLLBACK;")
+                return "revoked", summary
+            if status == "active":
+                existing_email = normalize_email(row["email"])
+                if existing_email == email:
+                    summary = self._license_summary_from_conn(conn, row, usage_month=month)
+                    conn.execute("COMMIT;")
+                    return "already_active", summary
+                conn.execute("ROLLBACK;")
+                return "already_redeemed_other", None
+            conn.execute(
+                """
+                UPDATE licenses
+                   SET status = 'active',
+                       email = ?,
+                       redeemed_at = ?,
+                       updated_at = ?
+                 WHERE code = ? AND status = 'unused'
+                """,
+                (email, now_iso, now_iso, code),
+            )
+            updated = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
+            summary = self._license_summary_from_conn(conn, updated, usage_month=month)
+            conn.execute("COMMIT;")
+            return "redeemed", summary
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def unlock_job_with_license(
+        self,
+        *,
+        job_id: str,
+        preset: str,
+        review_id: str | None,
+        raw_code: str,
+        now: dt.datetime | None = None,
+    ) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None]:
+        """Atomically verify license + monthly quota and transition job to 'paid' in one SQLite write lock."""
+        code = normalize_license_code(raw_code)
+        ref = now or dt.datetime.now(dt.timezone.utc)
+        now_iso = ref.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat()
+        month = current_usage_month(ref)
+        order_ref = f"lic_{job_id[:12]}"
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            lic = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
+            if not lic:
+                conn.execute("ROLLBACK;")
+                return "not_found", None, None
+            lic_status = str(lic["status"])
+            summary = self._license_summary_from_conn(conn, lic, usage_month=month)
+            if lic_status == "revoked":
+                conn.execute("ROLLBACK;")
+                return "revoked", None, summary
+            if lic_status != "active":
+                conn.execute("ROLLBACK;")
+                return "not_redeemed", None, summary
+            if summary["remaining_this_month"] <= 0:
+                conn.execute("ROLLBACK;")
+                return "quota_exceeded", None, summary
+
+            cur = conn.execute(
+                """
+                UPDATE jobs
+                   SET status = 'paid',
+                       preset = ?,
+                       creem_order_id = COALESCE(creem_order_id, ?),
+                       paid_at = COALESCE(paid_at, ?),
+                       updated_at = ?
+                 WHERE id = ?
+                   AND paid_at IS NULL
+                   AND status IN ('inspected', 'creating_checkout', 'checkout_pending', 'failed')
+                   AND expires_at > ?
+                   AND json_extract(inspect_json, '$.layout_review.id') IS ?
+                """,
+                (preset, order_ref, now_iso, now_iso, job_id, now_iso, review_id),
+            )
+            if cur.rowcount != 1:
+                conn.execute("ROLLBACK;")
+                return "job_conflict", None, summary
+
+            conn.execute(
+                """
+                INSERT INTO license_usage (
+                    license_code, job_id, usage_month, status, created_at, updated_at
+                ) VALUES (?, ?, ?, 'charged', ?, ?)
+                """,
+                (code, job_id, month, now_iso, now_iso),
+            )
+            job_row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            updated_summary = self._license_summary_from_conn(conn, lic, usage_month=month)
+            conn.execute("COMMIT;")
+            return "unlocked", self._decode(job_row) if job_row else None, updated_summary
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def refund_license_usage_for_job(self, job_id: str, reason: str) -> bool:
+        """Idempotently refund a monthly license credit if conversion fails or quality gate blocks delivery."""
+        now = utcnow_iso()
+        with self.connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE license_usage
+                   SET status = 'refunded',
+                       refund_reason = ?,
+                       updated_at = ?
+                 WHERE job_id = ?
+                   AND status = 'charged'
+                """,
+                (reason[:200], now, job_id),
+            )
+            return cur.rowcount == 1
+
+    def revoke_licenses(self, raw_codes: list[str], reason: str | None = None) -> dict[str, Any]:
+        """Revoke one or more license codes (e.g. AppSumo 60-day refund batch)."""
+        now = utcnow_iso()
+        revoked: list[str] = []
+        not_found: list[str] = []
+        with self.connect() as conn:
+            for raw in raw_codes:
+                code = normalize_license_code(raw)
+                if not code:
+                    continue
+                row = conn.execute("SELECT code FROM licenses WHERE code = ?", (code,)).fetchone()
+                if not row:
+                    not_found.append(code)
+                    continue
+                conn.execute(
+                    """
+                    UPDATE licenses
+                       SET status = 'revoked',
+                           revoked_at = COALESCE(revoked_at, ?),
+                           notes = COALESCE(?, notes),
+                           updated_at = ?
+                     WHERE code = ?
+                    """,
+                    (now, reason, now, code),
+                )
+                revoked.append(code)
+        return {"revoked_count": len(revoked), "revoked": revoked, "not_found": not_found}
+
+    def license_admin_stats(self, *, now: dt.datetime | None = None) -> dict[str, Any]:
+        month = current_usage_month(now)
+        with self.connect() as conn:
+            tier_rows = conn.execute(
+                """
+                SELECT tier, status, COUNT(*) AS cnt
+                  FROM licenses
+                 GROUP BY tier, status
+                 ORDER BY tier, status
+                """
+            ).fetchall()
+            usage_rows = conn.execute(
+                """
+                SELECT status, COUNT(*) AS cnt
+                  FROM license_usage
+                 WHERE usage_month = ?
+                 GROUP BY status
+                """,
+                (month,),
+            ).fetchall()
+        by_tier: dict[str, dict[str, int]] = {}
+        for r in tier_rows:
+            by_tier.setdefault(str(r["tier"]), {})[str(r["status"])] = int(r["cnt"])
+        usage_month_counts = {str(r["status"]): int(r["cnt"]) for r in usage_rows}
+        return {
+            "usage_month": month,
+            "resets_on": next_reset_date_iso(month),
+            "licenses_by_tier": by_tier,
+            "usage_this_month": usage_month_counts,
+        }

@@ -1031,8 +1031,10 @@
       }
     }
     reportNav.classList.toggle("hidden", !editing);
-    btnCheckout.disabled = Boolean(currentJob.paid_at) || !(pending || (canBuy && consent.checked &&
+    const canSubmitCheckout = !currentJob.paid_at && (pending || (canBuy && consent.checked &&
       (!partial || dpiConsent.checked) && !previewFailed && !needsChoice && (!optIn || optional.checked)));
+    btnCheckout.disabled = !canSubmitCheckout;
+    updateLicenseButtonState(canSubmitCheckout && !pending);
   }
 
   function initGuidance(job) {
@@ -1671,6 +1673,164 @@
   }
 
   renderRecentJobs();
+
+  const LICENSE_STORAGE_KEY = "inkcap_license_key_v1";
+  const licActiveBar = byId("license-active-bar");
+  const licTierPill = byId("license-tier-pill");
+  const licBalanceText = byId("license-balance-text");
+  const btnLicenseUnlock = byId("btn-license-unlock");
+  const btnLicenseChange = byId("btn-license-change");
+  const licDrawer = byId("license-drawer");
+  const licKeyInput = byId("license-key-input");
+  const btnLicenseApply = byId("btn-license-apply");
+  const licRedeemLink = byId("license-redeem-link");
+  const licMsg = byId("license-msg");
+  const originalLicenseText = btnLicenseUnlock?.textContent.trim() || zh("Fix with 1 License Credit ($0)", "使用 1 次终身额度免费转换 ($0)");
+  let activeLicense = null;
+  let lastCanLicenseUnlock = false;
+
+  function showLicMsg(text, ok = false) {
+    if (!licMsg) return;
+    licMsg.textContent = text;
+    licMsg.classList.toggle("is-ok", ok);
+    show(licMsg);
+  }
+  function hideLicMsg() {
+    if (!licMsg) return;
+    licMsg.textContent = "";
+    hide(licMsg);
+  }
+  function updateLicenseButtonState(canUnlock) {
+    lastCanLicenseUnlock = Boolean(canUnlock);
+    if (!btnLicenseUnlock) return;
+    const hasCredits = Boolean(activeLicense && activeLicense.status === "active" && activeLicense.remaining_this_month > 0);
+    btnLicenseUnlock.disabled = !(lastCanLicenseUnlock && hasCredits);
+  }
+  function renderLicenseWidget(lic) {
+    activeLicense = (lic && lic.status === "active") ? lic : null;
+    if (!licActiveBar || !licDrawer) return;
+    if (!activeLicense) {
+      hide(licActiveBar);
+      show(licDrawer);
+      updateLicenseButtonState(lastCanLicenseUnlock);
+      return;
+    }
+    licTierPill.textContent = activeLicense.tier_label || activeLicense.tier;
+    licBalanceText.textContent = activeLicense.remaining_this_month > 0
+      ? zh(`${activeLicense.remaining_this_month} / ${activeLicense.monthly_limit} fixes left this month (resets ${activeLicense.resets_on})`,
+           `本月剩余 ${activeLicense.remaining_this_month} / ${activeLicense.monthly_limit} 次（${activeLicense.resets_on} 重置）`)
+      : zh(`Monthly limit reached (0 / ${activeLicense.monthly_limit}). Resets ${activeLicense.resets_on} UTC.`,
+           `本月额度已用完（0 / ${activeLicense.monthly_limit}），将于 ${activeLicense.resets_on} UTC 重置。`);
+    show(licActiveBar);
+    hide(licDrawer);
+    updateLicenseButtonState(lastCanLicenseUnlock);
+  }
+
+  async function lookupLicense(code, { silent = false } = {}) {
+    const cleaned = (code || "").trim();
+    if (!cleaned) return null;
+    try {
+      const resp = await fetch(`/api/licenses/status?code=${encodeURIComponent(cleaned)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.license) {
+        if (!silent) showLicMsg(data.detail || zh("License code not found.", "未找到该授权码。"));
+        return null;
+      }
+      const lic = data.license;
+      if (lic.status === "unused") {
+        if (licRedeemLink) licRedeemLink.href = `/redeem?code=${encodeURIComponent(lic.code)}`;
+        if (!silent) {
+          showLicMsg(zh("Code is valid but not activated yet. Activate it at /redeem with your email first.",
+            "该兑换码有效但尚未激活，请先点击下方链接前往 /redeem 绑定邮箱激活。"));
+        }
+        return null;
+      }
+      if (lic.status === "revoked") {
+        try { localStorage.removeItem(LICENSE_STORAGE_KEY); } catch (_) {}
+        renderLicenseWidget(null);
+        if (!silent) showLicMsg(zh("This license code has been revoked.", "该授权码已作废。"));
+        return null;
+      }
+      try { localStorage.setItem(LICENSE_STORAGE_KEY, lic.code); } catch (_) {}
+      hideLicMsg();
+      renderLicenseWidget(lic);
+      return lic;
+    } catch (err) {
+      if (!silent) showLicMsg(err.message);
+      return null;
+    }
+  }
+
+  if (licActiveBar) {
+    let savedLic = "";
+    try { savedLic = localStorage.getItem(LICENSE_STORAGE_KEY) || ""; } catch (_) {}
+    if (savedLic) lookupLicense(savedLic, { silent: true });
+  }
+
+  btnLicenseApply?.addEventListener("click", async () => {
+    hideLicMsg();
+    const val = (licKeyInput?.value || "").trim();
+    if (!val) {
+      showLicMsg(zh("Please paste your AppSumo license code.", "请先粘贴你的 AppSumo 授权码。"));
+      return;
+    }
+    btnLicenseApply.disabled = true;
+    try {
+      await lookupLicense(val, { silent: false });
+    } finally {
+      btnLicenseApply.disabled = false;
+    }
+  });
+
+  btnLicenseChange?.addEventListener("click", () => {
+    try { localStorage.removeItem(LICENSE_STORAGE_KEY); } catch (_) {}
+    if (licKeyInput) licKeyInput.value = "";
+    hideLicMsg();
+    renderLicenseWidget(null);
+    if (licDrawer) licDrawer.open = true;
+    licKeyInput?.focus();
+  });
+
+  btnLicenseUnlock?.addEventListener("click", async () => {
+    if (!currentJob || !currentToken || currentJob.paid_at || !activeLicense || btnLicenseUnlock.disabled) return;
+    output.disabled = platform.disabled = optional.disabled = dpiConsent.disabled = consent.disabled = layoutConsent.disabled = true;
+    byId("layout-panel").inert = true;
+    previewButton.disabled = btnNewFile.disabled = byId("dpi-recheck").disabled = true;
+    btnCheckout.disabled = btnLicenseUnlock.disabled = true;
+    btnLicenseUnlock.textContent = zh("Unlocking with License Credit…", "正在使用终身额度解锁…");
+    hide(errorPanel);
+    hideLicMsg();
+    try {
+      const resp = await fetch(`/api/jobs/${encodeURIComponent(currentJob.job_id)}/unlock-with-license?token=${encodeURIComponent(currentToken)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          license_code: activeLicense.code,
+          preset: selectedPreset(),
+          platform: platform.value,
+          confirmed: consent.checked,
+          acknowledged_low_dpi: dpiConsent.checked,
+          optional_conversion: optional.checked,
+          layout_id: layout.review?.id,
+          acknowledged_layout: layoutConsent.checked,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || `License unlock error (HTTP ${resp.status})`);
+      if (data.license) renderLicenseWidget(data.license);
+      btnLicenseUnlock.textContent = originalLicenseText;
+      if (data.job) {
+        saveRecentJob(data.job.job_id, currentToken);
+        renderJob(data.job, currentToken);
+      }
+    } catch (err) {
+      byId("layout-panel").inert = false;
+      output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = byId("dpi-recheck").disabled = false;
+      guidance();
+      btnLicenseUnlock.textContent = originalLicenseText;
+      showLicMsg(err.message);
+    }
+  });
 
   btnDownload?.addEventListener("click", () => record("download_clicked", currentJob, currentToken));
 

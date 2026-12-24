@@ -370,6 +370,37 @@
         <button type="button" id="btn-checkout" class="btn-primary">
           {{ t.btn_checkout }}
         </button>
+        <div id="license-unlock-box" class="license-box">
+          <div id="license-active-bar" class="license-active-bar hidden">
+            <div class="license-summary">
+              <span class="license-pill" id="license-tier-pill"></span>
+              <span id="license-balance-text" class="muted"></span>
+            </div>
+            <div class="license-bar-actions">
+              <button type="button" id="btn-license-unlock" class="btn-license" disabled>
+                {{ '使用 1 次终身额度免费转换 ($0)' if cn else 'Fix with 1 License Credit ($0)' }}
+              </button>
+              <button type="button" id="btn-license-change" class="more-details">
+                {{ '更换码' if cn else 'Change' }}
+              </button>
+            </div>
+          </div>
+          <details id="license-drawer" class="license-drawer">
+            <summary>{{ '有 AppSumo 终身授权码？使用额度免费解锁' if cn else 'Have an AppSumo Lifetime Code? Unlock with 1 credit' }}</summary>
+            <div class="license-input-row">
+              <input id="license-key-input" type="text" autocomplete="off" spellcheck="false"
+                     placeholder="ICAS1-XXXX-XXXX-XXXX" />
+              <button type="button" id="btn-license-apply" class="btn-ghost">
+                {{ '校验授权码' if cn else 'Apply Code' }}
+              </button>
+            </div>
+            <p class="license-hint">
+              {{ '新买的 AppSumo 兑换码？' if cn else 'First time using your AppSumo code?' }}
+              <a href="/redeem" id="license-redeem-link">{{ '先去 /redeem 激活 →' if cn else 'Activate it at /redeem →' }}</a>
+            </p>
+          </details>
+          <p id="license-msg" class="license-msg hidden" role="status"></p>
+        </div>
         <p class="checkout-footnote">{{ t.checkout_footnote }}</p>
         <div class="purchase-help">
           <p>{{ '无法补回模糊照片的细节、缺失的自定义字体或修正文字边距。文件从上传起 ' if cn else 'Conversion cannot restore photo detail, supply missing custom fonts or adjust text margins. Files expire ' }}{{ ttl_hours }}{{ ' 小时内删除。' if cn else 'h after upload.' }}</p>

@@ -31,6 +31,15 @@ from app.creem import (
     verify_creem_signature,
 )
 from app.db import Database
+from app.licenses import (
+    LICENSE_TIERS,
+    generate_unique_codes,
+    is_valid_code_format,
+    is_valid_email,
+    normalize_email,
+    normalize_license_code,
+    tier_label,
+)
 from app.analytics import ENTRY_EVENTS, EntryEvent, page_touch, suspected_agent, upload_touch
 from app.i18n import SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
 from app.service import (
@@ -81,6 +90,37 @@ class Interaction(BaseModel):
 
 class RecoverRequest(BaseModel):
     order_ref: str
+
+
+class LicenseRedeemRequest(BaseModel):
+    code: str
+    email: str
+
+
+class LicenseUnlockRequest(CheckoutRequest):
+    license_code: str
+
+
+class AdminSeedLicenseItem(BaseModel):
+    code: str
+    tier: str
+    monthly_limit: int | None = None
+    source: str = "appsumo"
+    notes: str | None = None
+
+
+class AdminSeedLicensesRequest(BaseModel):
+    codes: list[AdminSeedLicenseItem] = Field(default_factory=list)
+    generate_tier: str | None = None
+    generate_count: int = Field(default=0, ge=0, le=5000)
+    generate_prefix: str | None = None
+    source: str = "appsumo"
+    notes: str | None = None
+
+
+class AdminRevokeLicensesRequest(BaseModel):
+    codes: list[str]
+    reason: str | None = None
 
 
 def _client_ip(request: Request, *, client_ip_header: str = "") -> str:
@@ -379,6 +419,65 @@ def create_app(
         )
         return attach_lang_cookie(resp, request, lang)
 
+    @app.get("/pricing", response_class=HTMLResponse)
+    async def pricing_page(request: Request):
+        lang = resolve_lang(request)
+        ctx = _base_ctx(request, lang)
+        touch = log_view(request, lang)
+        title = (
+            f"定价与 AppSumo 终身版 — {cfg.brand_name}"
+            if lang == "zh"
+            else f"Pricing & Lifetime Plans — {cfg.brand_name}"
+        )
+        desc = (
+            f"免费印前体检；按份 {cfg.price_usd_display} 一次性转换，或选择 AppSumo 终身版 Tier 1 ($39, 15次/月) 与 Tier 2 ($69, 50次/月)。"
+            if lang == "zh"
+            else f"Free PDF preflight checks, {cfg.price_usd_display} pay-per-file PDF/X-1a:2001 fix, or AppSumo Lifetime plans (Tier 1 $39 for 15 fixes/mo, Tier 2 $69 for 50 fixes/mo)."
+        )
+        resp = TEMPLATES.TemplateResponse(
+            request=request,
+            name="pricing.html",
+            context={
+                **ctx,
+                "touch": touch,
+                "page_title": title,
+                "meta_description": desc,
+                "canonical_path": "/pricing",
+                "default_preset": "ingramspark_cover",
+            },
+        )
+        return attach_lang_cookie(resp, request, lang)
+
+    @app.get("/redeem", response_class=HTMLResponse)
+    async def redeem_page(request: Request, code: str = Query(default="")):
+        lang = resolve_lang(request)
+        ctx = _base_ctx(request, lang)
+        title = (
+            f"激活 AppSumo 终身兑换码 — {cfg.brand_name}"
+            if lang == "zh"
+            else f"Redeem AppSumo Lifetime Code — {cfg.brand_name}"
+        )
+        desc = (
+            f"激活你的 {cfg.brand_name} AppSumo 终身版兑换码，每月自动重置 PDF/X-1a 转换额度。"
+            if lang == "zh"
+            else f"Activate your {cfg.brand_name} AppSumo Lifetime Deal code in seconds — no credit card required."
+        )
+        resp = TEMPLATES.TemplateResponse(
+            request=request,
+            name="redeem.html",
+            context={
+                **ctx,
+                "prefill_code": normalize_license_code(code),
+                "page_title": title,
+                "meta_description": desc,
+                "canonical_path": "/redeem",
+                "default_preset": "ingramspark_cover",
+            },
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return attach_lang_cookie(resp, request, lang)
+
     if index_key:
         @app.get(f"/{index_key}.txt", response_class=PlainTextResponse, include_in_schema=False)
         async def indexnow_proof():
@@ -437,7 +536,7 @@ def create_app(
 
     @app.get("/sitemap.xml")
     async def sitemap_xml():
-        paths = ["/", *("/" + slug for slug in SEO_COPY["en"]), "/privacy", "/terms"]
+        paths = ["/", "/pricing", *("/" + slug for slug in SEO_COPY["en"]), "/privacy", "/terms"]
         urls = "\n".join(f"  <url><loc>{cfg.public_base_url}{p}</loc></url>" for p in paths)
         xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
         return Response(content=xml, media_type="application/xml")
@@ -733,6 +832,178 @@ def create_app(
             background_tasks.add_task(service.process_paid_job, job_id)
         return _public_job_view(job, tok or "")
 
+    def _format_license_public(summary: dict[str, Any], lang: str = "en") -> dict[str, Any]:
+        return {
+            **summary,
+            "tier_label": tier_label(summary["tier"], lang=lang),
+        }
+
+    def _validate_job_for_fix(job: dict[str, Any], body: CheckoutRequest) -> tuple[dict[str, Any], str]:
+        if job["status"] == "expired":
+            raise HTTPException(status_code=410, detail="This file has expired. Please upload your PDF again.")
+        if body.preset not in PRESETS:
+            raise HTTPException(status_code=400, detail=f"Unknown print preset: {body.preset}")
+        if job.get("paid_at") or job["status"] in ("paid", "processing"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"This file has already been paid (Job ID: {job['id']}). "
+                    "Please do not pay again — refresh status or contact support for assistance/refund."
+                ),
+            )
+        nonstd_fonts = list((job.get("inspect_json") or {}).get("unembedded_nonstandard_fonts") or [])
+        if nonstd_fonts:
+            names = ", ".join(nonstd_fonts)
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Cannot start paid fix: missing custom font data ({names}) is not embedded in this PDF "
+                    "and would be substituted with a different font. Re-export your PDF with all fonts embedded "
+                    "and upload again — no charge was made."
+                ),
+            )
+        remaining = dt.datetime.fromisoformat(job["expires_at"]) - dt.datetime.now(dt.timezone.utc)
+        if remaining <= dt.timedelta(minutes=20):
+            raise HTTPException(410, "File expires soon. Upload again before checkout.")
+        findings = summarize_issues(job["inspect_json"])
+        advice = findings["guidance"][body.platform]
+        if advice in ("clear", "manual"):
+            raise HTTPException(422, "No paid fix recommended. Check the free report.")
+        if not body.confirmed:
+            raise HTTPException(422, "Please confirm the output settings before checkout.")
+        if advice == "optional" and not body.optional_conversion:
+            raise HTTPException(422, "Conversion is optional. Choose it explicitly to continue.")
+        if advice == "partial" and not body.acknowledged_low_dpi:
+            raise HTTPException(422, "Please acknowledge that conversion cannot restore image detail.")
+        _checked_layout(job, body, checkout=True)
+        return findings, advice
+
+    @app.post("/api/licenses/redeem")
+    async def redeem_license_api(body: LicenseRedeemRequest, request: Request):
+        ip_hash = _req_ip_hash(request)
+        if db.count_recent_events("license_redeem_attempt", ip_hash, window_seconds=3600) >= 20:
+            raise HTTPException(status_code=429, detail="Too many redemption attempts. Please try again later.")
+        db.log_event("license_redeem_attempt", client_ip_hash=ip_hash)
+        code = normalize_license_code(body.code)
+        email = normalize_email(body.email)
+        if not is_valid_code_format(code):
+            raise HTTPException(status_code=400, detail="Please enter a valid AppSumo redemption code.")
+        if not is_valid_email(email):
+            raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+        outcome, summary = db.redeem_license(code, email)
+        if outcome == "not_found":
+            raise HTTPException(status_code=404, detail="Redemption code not found. Please check for typos.")
+        if outcome == "revoked":
+            raise HTTPException(status_code=403, detail="This redemption code has been revoked or refunded.")
+        if outcome == "already_redeemed_other":
+            raise HTTPException(
+                status_code=409,
+                detail="This code has already been redeemed by a different email address. Use the original email or contact support.",
+            )
+        lang = resolve_lang(request)
+        db.log_event(
+            "license_redeemed",
+            client_ip_hash=ip_hash,
+            meta={"tier": summary["tier"], "outcome": outcome},
+        )
+        return JSONResponse(
+            {"ok": True, "outcome": outcome, "license": _format_license_public(summary, lang)},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/licenses/status")
+    async def license_status_api(
+        request: Request,
+        code: str | None = Query(default=None),
+        x_license_code: str | None = Header(default=None),
+    ):
+        ip_hash = _req_ip_hash(request)
+        if db.count_recent_events("license_status_attempt", ip_hash, window_seconds=3600) >= 60:
+            raise HTTPException(status_code=429, detail="Too many license lookup requests. Please try again later.")
+        db.log_event("license_status_attempt", client_ip_hash=ip_hash)
+        cleaned = normalize_license_code(code or x_license_code)
+        if not is_valid_code_format(cleaned):
+            raise HTTPException(status_code=400, detail="Please enter a valid license code.")
+        summary = db.get_license_summary(cleaned)
+        if not summary:
+            raise HTTPException(status_code=404, detail="License code not found.")
+        lang = resolve_lang(request)
+        return JSONResponse(
+            {"ok": True, "license": _format_license_public(summary, lang)},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/jobs/{job_id}/unlock-with-license")
+    async def unlock_job_with_license_api(
+        job_id: str,
+        body: LicenseUnlockRequest,
+        request: Request,
+        background_tasks: BackgroundTasks,
+        token: str | None = Query(default=None),
+        x_job_token: str | None = Header(default=None),
+    ):
+        tok = token or x_job_token
+        job = _require_job_token(db.get_job(job_id), tok)
+        if job["status"] == "ready":
+            return {"status": "ready", "job": _public_job_view(job, tok or "")}
+        ip_hash = _req_ip_hash(request)
+        if db.count_recent_events("license_unlock_attempt", ip_hash, window_seconds=3600) >= 30:
+            raise HTTPException(status_code=429, detail="Too many unlock attempts. Please try again later.")
+        db.log_event("license_unlock_attempt", job_id=job_id, client_ip_hash=ip_hash)
+        findings, advice = _validate_job_for_fix(job, body)
+        code = normalize_license_code(body.license_code)
+        if not is_valid_code_format(code):
+            raise HTTPException(status_code=400, detail="Please enter a valid license code.")
+        outcome, unlocked_job, summary = db.unlock_job_with_license(
+            job_id=job_id,
+            preset=body.preset,
+            review_id=body.layout_id,
+            raw_code=code,
+        )
+        if outcome == "not_found":
+            raise HTTPException(status_code=404, detail="License code not found.")
+        if outcome == "revoked":
+            raise HTTPException(status_code=403, detail="This license code has been revoked or refunded.")
+        if outcome == "not_redeemed":
+            raise HTTPException(
+                status_code=409,
+                detail="Please activate your AppSumo code with your email at /redeem before unlocking a PDF fix.",
+            )
+        if outcome == "quota_exceeded":
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    f"Monthly license quota reached ({summary['used_this_month']}/{summary['monthly_limit']} used "
+                    f"in {summary['usage_month']}). Resets on {summary['resets_on']} UTC."
+                ),
+            )
+        if outcome != "unlocked" or not unlocked_job:
+            raise HTTPException(status_code=409, detail="Job state changed or already paid. Refresh status.")
+
+        db.log_event(
+            "license_unlock",
+            job_id=job_id,
+            client_ip_hash=ip_hash,
+            meta={
+                "preset": body.preset,
+                "platform": body.platform,
+                "guidance": advice,
+                "tier": summary["tier"],
+                "usage_month": summary["usage_month"],
+                "critical_dpi_acknowledged": bool(findings["critical_dpi"]),
+            },
+        )
+        background_tasks.add_task(service.process_paid_job, job_id)
+        lang = resolve_lang(request)
+        return JSONResponse(
+            {
+                "ok": True,
+                "job": _public_job_view(unlocked_job, tok or ""),
+                "license": _format_license_public(summary, lang),
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.post("/api/jobs/{job_id}/checkout")
     async def start_checkout(
         job_id: str,
@@ -750,45 +1021,14 @@ def create_app(
             raise HTTPException(status_code=400, detail=f"Unknown print preset: {body.preset}")
         if job["status"] == "ready":
             return {"status": "ready", "download_url": f"/api/jobs/{job_id}/download?token={tok}"}
-        if job.get("paid_at") or job["status"] in ("paid", "processing"):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    f"This file has already been paid (Job ID: {job_id}). "
-                    "Please do not pay again — refresh status or contact support for assistance/refund."
-                ),
-            )
-        nonstd_fonts = list((job.get("inspect_json") or {}).get("unembedded_nonstandard_fonts") or [])
-        if nonstd_fonts:
-            names = ", ".join(nonstd_fonts)
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Cannot start paid fix: missing custom font data ({names}) is not embedded in this PDF "
-                    "and would be substituted with a different font. Re-export your PDF with all fonts embedded "
-                    "and upload again — no charge was made."
-                ),
-            )
-
-        # Allow time for payment, queueing and the longest supported conversion.
-        remaining = dt.datetime.fromisoformat(job["expires_at"]) - dt.datetime.now(dt.timezone.utc)
-        if remaining <= dt.timedelta(minutes=20):
-            raise HTTPException(410, "File expires soon. Upload again before checkout.")
         if job["status"] == "checkout_pending" and job.get("creem_checkout_url"):
             if job["preset"] != body.preset:
-                raise HTTPException(409, "Checkout already started. Upload again to change the preset.")
+                raise HTTPException(status_code=409, detail="Checkout already started. Upload again to change the preset.")
+            remaining = dt.datetime.fromisoformat(job["expires_at"]) - dt.datetime.now(dt.timezone.utc)
+            if remaining <= dt.timedelta(minutes=20):
+                raise HTTPException(410, "File expires soon. Upload again before checkout.")
             return {"checkout_id": job["creem_checkout_id"], "checkout_url": job["creem_checkout_url"]}
-        findings = summarize_issues(job["inspect_json"])
-        advice = findings["guidance"][body.platform]
-        if advice in ("clear", "manual"):
-            raise HTTPException(422, "No paid fix recommended. Check the free report.")
-        if not body.confirmed:
-            raise HTTPException(422, "Please confirm the output settings before checkout.")
-        if advice == "optional" and not body.optional_conversion:
-            raise HTTPException(422, "Conversion is optional. Choose it explicitly to continue.")
-        if advice == "partial" and not body.acknowledged_low_dpi:
-            raise HTTPException(422, "Please acknowledge that conversion cannot restore image detail.")
-        _checked_layout(job, body, checkout=True)
+        findings, advice = _validate_job_for_fix(job, body)
         if not db.reserve_checkout(job_id, body.preset, body.layout_id):
             raise HTTPException(409, "Checkout already in progress. Refresh the job status.")
         success_url = f"{cfg.public_base_url}/?job={job_id}&token={tok}&paid=1"
@@ -950,18 +1190,78 @@ def create_app(
         return FileResponse(APP_DIR / "templates" / "dashboard.html",
                             headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
 
-    @app.get("/api/admin/metrics")
-    def admin_metrics(authorization: str | None = Header(default=None), start: dt.date | None = None):
+    def _require_admin(authorization: str | None) -> None:
         if not cfg.admin_metrics_token:
-            raise HTTPException(status_code=404, detail="Metrics endpoint disabled.")
+            raise HTTPException(status_code=404, detail="Admin endpoint disabled.")
         expected = f"Bearer {cfg.admin_metrics_token}"
         if not authorization or not hmac.compare_digest(authorization.strip(), expected):
             raise HTTPException(status_code=401, detail="Unauthorized.")
+
+    @app.get("/api/admin/metrics")
+    def admin_metrics(authorization: str | None = Header(default=None), start: dt.date | None = None):
+        _require_admin(authorization)
         try:
             metrics = db.experiment_metrics(start)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="Invalid start date.") from exc
         return JSONResponse(metrics, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/licenses/stats")
+    def admin_license_stats(authorization: str | None = Header(default=None)):
+        _require_admin(authorization)
+        return JSONResponse(db.license_admin_stats(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/licenses/seed")
+    def admin_seed_licenses(
+        body: AdminSeedLicensesRequest,
+        authorization: str | None = Header(default=None),
+    ):
+        _require_admin(authorization)
+        entries: list[dict[str, Any]] = []
+        for item in body.codes:
+            tier_info = LICENSE_TIERS.get(item.tier)
+            limit_val = item.monthly_limit if item.monthly_limit is not None else (tier_info["monthly_limit"] if tier_info else None)
+            if not limit_val or limit_val < 1:
+                raise HTTPException(status_code=400, detail=f"Unknown tier or invalid monthly_limit: {item.tier}")
+            entries.append({
+                "code": item.code,
+                "tier": item.tier,
+                "monthly_limit": int(limit_val),
+                "source": item.source,
+                "notes": item.notes,
+            })
+        generated: list[str] = []
+        if body.generate_count > 0:
+            if not body.generate_tier or body.generate_tier not in LICENSE_TIERS:
+                raise HTTPException(status_code=400, detail="Invalid generate_tier.")
+            tier_info = LICENSE_TIERS[body.generate_tier]
+            generated = generate_unique_codes(body.generate_tier, body.generate_count, prefix=body.generate_prefix)
+            for code in generated:
+                entries.append({
+                    "code": code,
+                    "tier": body.generate_tier,
+                    "monthly_limit": tier_info["monthly_limit"],
+                    "source": body.source,
+                    "notes": body.notes,
+                })
+        if not entries:
+            raise HTTPException(status_code=400, detail="No codes supplied or generated.")
+        result = db.seed_licenses(entries)
+        return JSONResponse(
+            {**result, "generated_codes": generated},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/admin/licenses/revoke")
+    def admin_revoke_licenses(
+        body: AdminRevokeLicensesRequest,
+        authorization: str | None = Header(default=None),
+    ):
+        _require_admin(authorization)
+        if not body.codes:
+            raise HTTPException(status_code=400, detail="No codes provided.")
+        result = db.revoke_licenses(body.codes, reason=body.reason)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     return app
 

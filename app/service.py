@@ -349,12 +349,18 @@ class PreflightService:
                 result = await asyncio.wait_for(self._convert(job_id, job), timeout=remaining)
                 if result and result["status"] == "failed":
                     self.db.log_event("fix_failed", job_id=job_id)
-                    self.db.log_event("refund_required", job_id=job_id, meta={"reason": "paid_fix_failed"})
+                    if self.db.refund_license_usage_for_job(job_id, "paid_fix_failed"):
+                        self.db.log_event("license_credit_refunded", job_id=job_id, meta={"reason": "paid_fix_failed"})
+                    else:
+                        self.db.log_event("refund_required", job_id=job_id, meta={"reason": "paid_fix_failed"})
                 return result
         except asyncio.TimeoutError:
             pass
         self.db.log_event("fix_failed", job_id=job_id)
-        self.db.log_event("refund_required", job_id=job_id, meta={"reason": "expired_during_conversion"})
+        if self.db.refund_license_usage_for_job(job_id, "expired_during_conversion"):
+            self.db.log_event("license_credit_refunded", job_id=job_id, meta={"reason": "expired_during_conversion"})
+        else:
+            self.db.log_event("refund_required", job_id=job_id, meta={"reason": "expired_during_conversion"})
         self.db.update_job(job_id, status="failed", error_message="Expired during conversion. Contact support for a refund.")
         self.cleanup_expired_jobs()
         return self.db.get_job(job_id)

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% set cn = lang == 'zh' %}
+{% block content %}
+<section class="hero pricing-hero">
+  <p class="eyebrow">{{ '透明定价 · 免费印前检测' if cn else 'SIMPLE PRICING · FREE PREFLIGHT CHECKS' }}</p>
+  <h1>{{ '一次付费或终身额度，告别高价月付印前软件' if cn else 'Pay per file or lock in Lifetime Print-Ready fixes' }}</h1>
+  <p class="lead">
+    {{ '所有 IngramSpark、Amazon KDP 与 Canva 印前体检均 100% 免费、免登录。仅在需要生成严格 PDF/X-1a:2001 印刷成品时按份付费，或使用 AppSumo 终身额度每月自动重置。' if cn else 'Every IngramSpark, Amazon KDP, and Canva preflight inspection is 100% free with zero signup. Pay only when you convert to strict PDF/X-1a:2001 — per file or with a Lifetime monthly allowance.' }}
+  </p>
+</section>
+
+<section class="pricing-grid" aria-label="{{ '价格方案' if cn else 'Pricing plans' }}">
+  <article class="price-card">
+    <span class="dropzone-badge">{{ '免费体检' if cn else 'FREE FOREVER' }}</span>
+    <h2>{{ '在线印前检测' if cn else 'Preflight Checker' }}</h2>
+    <div class="price-big"><span>$0</span><small>{{ '/ 不限次' if cn else '/ unlimited' }}</small></div>
+    <p class="muted">{{ '上传前查清拒稿原因，零注册。' if cn else 'Diagnose printer rejections before paying.' }}</p>
+    <ul class="price-list">
+      <li>{{ '逐页 CMYK 总墨量（TAC %）像素扫描' if cn else 'Pixel-level CMYK Total Ink Coverage (TAC %) scan' }}</li>
+      <li>{{ 'ICC / RGB / 透明图层 / 未嵌入字体检测' if cn else 'Object ICC, RGB, live transparency & font checks' }}</li>
+      <li>{{ '本地 KDP 封面尺寸、书脊与出血核对' if cn else 'Local KDP cover size, spine & bleed checker' }}</li>
+      <li>{{ '单页修复前后免费预览对比' if cn else 'Free 1-page before/after conversion preview' }}</li>
+    </ul>
+    <a href="/" class="btn-ghost price-cta">{{ '免费检测 PDF' if cn else 'Check a PDF Free' }}</a>
+  </article>
+
+  <article class="price-card">
+    <span class="dropzone-badge">{{ '按份付费' if cn else 'PAY AS YOU GO' }}</span>
+    <h2>{{ '单份 PDF/X-1a 修复' if cn else 'Single File Fix' }}</h2>
+    <div class="price-big"><span>{{ price_display }}</span><small>{{ '/ 每份 · 无订阅' if cn else '/ file · one-time' }}</small></div>
+    <p class="muted">{{ '适合偶尔出书、临时救火的独立作者。' if cn else 'Best for one-off books and urgent printer rejections.' }}</p>
+    <ul class="price-list">
+      <li>{{ '全部 5 套 IngramSpark / KDP 预设' if cn else 'All 5 IngramSpark & KDP print presets' }}</li>
+      <li>{{ 'LittleCMS2 ≤240% 控墨 + 保留纯黑 K=100% 矢量文字' if cn else 'LittleCMS2 ≤240% TAC + pure K=100% vector text' }}</li>
+      <li>{{ '单文件最高 ' ~ max_upload_mb ~ ' MB / ' ~ max_pages ~ ' 页' if cn else 'Up to ' ~ max_upload_mb ~ ' MB / ' ~ max_pages ~ ' pages per file' }}</li>
+      <li>{{ '质量门禁未通过不收费 · 3 个工作日退款保障' if cn else 'Strict post-fix quality gate · 3-business-day refund policy' }}</li>
+    </ul>
+    <a href="/" class="btn-primary price-cta">{{ '上传 PDF 立即体检' if cn else 'Upload PDF to Start' }}</a>
+  </article>
+
+  <article class="price-card price-card-featured">
+    <span class="dropzone-badge badge-accent">{{ 'APPSUMO 终身版 · TIER 1' if cn else 'APPSUMO LIFETIME · TIER 1' }}</span>
+    <h2>{{ '独立作者终身包' if cn else 'Author Lifetime Pass' }}</h2>
+    <div class="price-big"><span>$39</span><small>{{ '一次性买断' if cn else 'one-time · lifetime' }}</small></div>
+    <p class="price-anchor">{{ '常规年付价值 $149/年 · 修 5 份即回本' if cn else 'Regular value $149/yr · Pays for itself in 5 fixes' }}</p>
+    <ul class="price-list">
+      <li><strong>{{ '每月 15 次 PDF/X-1a 转换额度（终身每月重置）' if cn else '15 PDF/X-1a fixes / month (resets monthly forever)' }}</strong></li>
+      <li>{{ '不限次免费印前体检与单页预览' if cn else 'Unlimited free preflight checks & 1-page previews' }}</li>
+      <li>{{ '全套 5 种 IngramSpark / KDP 封面与内页预设' if cn else 'All 5 IngramSpark & KDP cover & interior presets' }}</li>
+      <li>{{ '失败或质检拦截自动退回当月额度 + 终身更新' if cn else 'Failed fixes auto-refund credit + lifetime updates' }}</li>
+    </ul>
+    <a href="/redeem" class="btn-primary price-cta">{{ '兑换 AppSumo 激活码 →' if cn else 'Redeem AppSumo Code →' }}</a>
+  </article>
+
+  <article class="price-card">
+    <span class="dropzone-badge">{{ 'APPSUMO 终身版 · TIER 2' if cn else 'APPSUMO LIFETIME · TIER 2' }}</span>
+    <h2>{{ '高产卖家 / 工作室终身包' if cn else 'Studio Lifetime Pass' }}</h2>
+    <div class="price-big"><span>$69</span><small>{{ '一次性买断' if cn else 'one-time · lifetime' }}</small></div>
+    <p class="price-anchor">{{ '常规年付价值 $299/年 · 对标 Acrobat $275/年' if cn else 'Regular value $299/yr · Replaces Acrobat ($275/yr)' }}</p>
+    <ul class="price-list">
+      <li><strong>{{ '每月 50 次 PDF/X-1a 转换额度（终身每月重置）' if cn else '50 PDF/X-1a fixes / month (resets monthly forever)' }}</strong></li>
+      <li>{{ '适合高频 KDP 出版商、排版师与多书系工作室' if cn else 'Built for prolific KDP publishers, formatters & agencies' }}</li>
+      <li>{{ '单文件最高 ' ~ max_upload_mb ~ ' MB / ' ~ max_pages ~ ' 页 · 24h 自动删档' if cn else 'Up to ' ~ max_upload_mb ~ ' MB / ' ~ max_pages ~ ' pages · 24h auto-delete' }}</li>
+      <li>{{ '失败自动退回额度 + 未来新增印厂预设终身包含' if cn else 'Auto credit refund on failure + all future print presets' }}</li>
+    </ul>
+    <a href="/redeem" class="btn-ghost price-cta">{{ '兑换 AppSumo 激活码 →' if cn else 'Redeem AppSumo Code →' }}</a>
+  </article>
+</section>
+
+<section class="pricing-note card-panel">
+  <h3>{{ '已有 AppSumo 兑换码？30 秒激活' if cn else 'Already bought InkCap on AppSumo?' }}</h3>
+  <p class="muted">
+    {{ '前往兑换页输入你的专属激活码和邮箱（无需信用卡、无需手机号），激活后本机自动记住额度，回到首页即可一键免付转换，每月 1 日 UTC 自动重置。' if cn else 'Activate your unique code on our Redemption page using just your code and email (no credit card or phone number required). Your monthly allowance resets automatically on the 1st of every UTC month.' }}
+  </p>
+  <div class="pricing-note-actions">
+    <a href="/redeem" class="btn-primary">{{ '立即激活兑换码' if cn else 'Go to Redemption Page' }}</a>
+    <a href="/terms" class="btn-ghost">{{ '查看退款与使用条款' if cn else 'Read Refund & Usage Terms' }}</a>
+  </div>
+</section>
+{% endblock %}
