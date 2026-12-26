@@ -168,6 +168,7 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "tac_method": report.get("tac_method"),
         "ink_comparison": report.get("ink_comparison"),
         "has_pdfx_output_intent": bool(report.get("has_pdfx_output_intent")),
+        "color_scan": report.get("color_scan"),
         "object_icc_count": int(report.get("object_icc_count") or 0),
         "device_rgb_object_count": int(report.get("device_rgb_object_count") or 0),
         "transparency_issue_count": int(report.get("transparency_issue_count") or 0),
@@ -286,7 +287,7 @@ class PreflightService:
         finally:
             result_path.unlink(missing_ok=True)
 
-    async def run_inspect(self, pdf_path: Path) -> dict[str, Any]:
+    async def run_inspect(self, pdf_path: Path, *, color_scan: bool = False) -> dict[str, Any]:
         gs_exe = self._resolve_gs_bin()
         async with self._semaphore:
             if self.inspect_fn is pe.inspect_pdf:
@@ -294,6 +295,7 @@ class PreflightService:
                 data = await self._run_worker(
                     {
                         "mode": "inspect",
+                        "color_scan": color_scan,
                         "input_pdf": str(pdf_path),
                         "result_json_path": str(result_path),
                         "gs_exe": gs_exe,

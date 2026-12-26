@@ -698,14 +698,22 @@
     if (currentJob?.status === "inspected") comparison.scrollIntoView({block:"nearest"});
   }
   let viewedSample = "";
-  const example = cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
+  const printTool = byId("preflight-tool")?.dataset.tool;
+  const example = printTool === "size" ? "interior" :
+    ["pdfx", "cmyk"].includes(printTool) ? "colour" :
+    cfg.defaultPreset?.startsWith("kdp_") ? "interior" :
     /icc-profile|canva-to-pdf-x|flatten-pdf-transparency|inkcap-vs-printpdfx/.test(location.pathname) ? "colour" : "cover";
   const sampleTitles = {
     cover: zh("See an ink fix · No upload", "查看降墨效果 · 无需上传"),
     colour: zh("Compare ICC & transparency · No upload", "查看 ICC 和透明层对比 · 无需上传"),
     interior: zh("See KDP bleed before & after · No upload", "查看 KDP 出血对比 · 无需上传")
   };
-  demoButton.textContent = sampleTitles[example];
+  const sampleActions = {
+    pdfx: zh("Compare the sample page", "查看样页转换对比"),
+    cmyk: zh("See the sample color report", "查看样稿颜色报告"),
+    size: zh("Compare sample bleed sizes", "对比样稿出血尺寸")
+  };
+  demoButton.textContent = sampleActions[printTool] || sampleTitles[example];
   const sampleBack = byId("sample-back");
   demoButton.addEventListener("click", () => showSample(example));
   document.querySelectorAll("[data-sample]").forEach(button => {
@@ -1153,18 +1161,73 @@
     }
   }
 
+  function pageRanges(numbers) {
+    const ranges = [];
+    for (let i = 0; i < numbers.length; i++) {
+      const start = numbers[i];
+      while (numbers[i+1] === numbers[i]+1) i++;
+      ranges.push(start === numbers[i] ? start : start + "–" + numbers[i]);
+    }
+    return ranges.join(", ");
+  }
+
+  function paperName(size) {
+    const [w,h] = size.map(v => v*25.4).sort((a,b) => a-b);
+    const formats = [["A3",297,420],["A4",210,297],["A5",148,210],["US Letter",215.9,279.4],
+      ["US Legal",215.9,355.6],["6 × 9",152.4,228.6],["5 × 8",127,203.2],["5.5 × 8.5",139.7,215.9]];
+    return formats.find(([,x,y]) => Math.abs(w-x)<0.2 && Math.abs(h-y)<0.2)?.[0] || zh("Custom","自定义");
+  }
+
   function renderFocusScan(pre) {
     const panel = byId("focus-scan");
     if (!panel) return;
     const list = byId("focus-items");
     list.replaceChildren();
-    const add = text => {
+    const add = (text, value) => {
       const li = document.createElement("li");
       li.textContent = text;
+      if (value !== undefined) {
+        const detail = document.createElement("strong");
+        detail.textContent = value;
+        li.append(" ", detail);
+      }
       list.appendChild(li);
     };
     const summary = byId("focus-summary"), advice = byId("focus-advice");
-    if (panel.dataset.check === "fonts") {
+    if (panel.dataset.check === "cmyk") {
+      const groups = pre.color_scan;
+      panel.hidden = !groups;
+      if (!groups) return;
+      const labels = {RGB:"RGB", CMYK:"CMYK", Gray:zh("Gray","灰度"), Lab:"Lab",
+        Spot:zh("Spot","专色"), DeviceN:"DeviceN", Mixed:zh("Mixed","混色"), ICC:"ICC",
+        Unknown:zh("Unresolved or no explicit color","未识别或未明确指定颜色")};
+      const types = Object.keys(labels).filter(k => groups[k] && !["Mixed","ICC","Unknown"].includes(k));
+      summary.textContent = types.map(k => labels[k]).join(" + ") || zh("Color undetermined","颜色待核实");
+      panel.classList.toggle("has-issues", !!groups.RGB || !!groups.Unknown || !types.length);
+      for (const [key,label] of Object.entries(labels)) {
+        if (groups[key]) add(label, zh(groups[key].length === 1 ? "Page " : "Pages ", "页码 ") + pageRanges(groups[key]));
+      }
+      add(zh("Embedded ICC objects","内嵌 ICC 对象数"), pre.object_icc_count);
+      advice.textContent = (groups.RGB
+        ? zh("If your printer requires CMYK, check the RGB pages for color shifts in a proof. ","若印厂要求 CMYK，请用样张核对上述 RGB 页面的色差。")
+        : zh("No RGB detected. This alone cannot confirm a CMYK-only file. ","未检出 RGB，仍需核实是否全稿均为 CMYK。")) +
+        zh("The scan may miss patterns, annotations and implicit colors.",
+           "检查可能遗漏图案、批注和隐式颜色。");
+    } else if (panel.dataset.check === "pdfx") {
+      const manual = pre.guidance.other === "manual";
+      panel.classList.toggle("has-issues", manual || !pre.pdfx_checks_passed);
+      summary.textContent = manual ? zh("Edit the source first.","请先修改源稿。") :
+        pre.pdfx_checks_passed ? zh("Source passes InkCap’s PDF/X checks.","原稿通过 InkCap 的 PDF/X 检查。") :
+        zh("Source does not pass all PDF/X checks.","原稿未通过全部 PDF/X 检查。");
+      add(zh("Output intent","输出意图"), pre.has_pdfx_output_intent ? zh("Present","已设置") : zh("Missing","未设置"));
+      add(zh("Transparency flags","透明项"), pre.transparency_issue_count);
+      add(zh("Unembedded fonts","未嵌入字体"), pre.unembedded_fonts.length);
+      advice.textContent = manual ? zh("Replace missing fonts or low-resolution images and recheck.","请替换缺失字体或低清图片，再免费复检。") :
+        pre.guidance.other === "clear"
+          ? zh("No conversion recommended. Check your printer’s proof before printing.","当前无需转换。请在印刷前核对印厂样张。")
+          : zh("Review the print settings below. If eligible, preview one page for free and compare the colors and edges.",
+               "请核对下方印刷设置。符合条件时，可免费预览一页，检查颜色和边缘变化。");
+    } else if (panel.dataset.check === "fonts") {
       const fonts = pre.unembedded_fonts || [];
       const custom = new Set(pre.unembedded_nonstandard_fonts || []);
       panel.classList.toggle("has-issues", fonts.length > 0);
@@ -1554,7 +1617,24 @@
         (file.size < 1048576 ? Math.ceil(file.size / 1024) + " KB" : (file.size / 1048576).toFixed(1) + " MB"));
       line(inches + " in", "local-dimensions");
       line(mm + " mm · " + zh("Page 1 MediaBox, before rotation", "第 1 页原始纸张尺寸，未应用旋转"));
-      const pages = list => list.slice(0,8).join(", ") + (list.length > 8 ? "…" : "");
+      if (printTool === "size" && data.groups?.length) {
+        const section = document.createElement("div");
+        section.className = "paper-groups";
+        for (const {size, pages} of data.groups) {
+          const row = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = paperName(size) + zh(pages.length === 1 ? " · Page " : " · Pages ", " · 页码 ") + pageRanges(pages);
+          row.append(title);
+          for (const [scale, unit] of [[25.4,"mm"], [1,"in"], [72,"pt"]]) {
+            const dim = document.createElement("span");
+            dim.textContent = size.map(v => +(v*scale).toFixed(3)).join(" × ") + " " + unit;
+            row.append(dim);
+          }
+          section.append(row);
+        }
+        result.append(section);
+      }
+      const pages = list => printTool === "size" ? pageRanges(list) : list.slice(0,8).join(", ") + (list.length > 8 ? "…" : "");
       if (mixed.length) line(zh("Size differs from page 1. Check pages ", "与第 1 页尺寸不同，请核对页码 ") + pages(mixed), "local-warning");
       else if (count > 1) line(zh("All pages have the same MediaBox size.", "所有页面的原始纸张尺寸一致。"));
       if (rotated.length) line(zh("Rotation set on pages ", "以下页面设置了旋转 ") + pages(rotated), "local-warning");
@@ -1590,12 +1670,12 @@
       return;
     }
     try {
-      worker = new Worker("/static/local-check.js");
+      worker = new Worker("/static/local-check.js?v=print3");
       const unavailable = () => display({error:"unavailable"});
       timer = setTimeout(unavailable, 15000);
       worker.onerror = unavailable;
       worker.onmessage = event => display(event.data);
-      worker.postMessage({file, maxPages:cfg.maxPages, maxSide:cfg.maxSide, maxArea:cfg.maxArea});
+      worker.postMessage({file, groupSizes:printTool === "size", maxPages:cfg.maxPages, maxSide:cfg.maxSide, maxArea:cfg.maxArea});
     } catch {
       display({error:"unavailable"});
     }
@@ -1613,6 +1693,7 @@
     const form = new FormData();
     const notice = baseline ? currentJob.notice : readNotice();
     form.append("file", file);
+    if (printTool === "cmyk") form.append("color_scan", "true");
     form.append("preset", cfg.defaultPreset || "ingramspark_cover");
     form.append("touch", JSON.stringify(firstTouch()));
     if (viewedSample) form.append("after_sample", viewedSample);

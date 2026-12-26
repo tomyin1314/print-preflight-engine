@@ -515,6 +515,54 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #local-check button:focus-visible { outline:2px solid #16583f; outline-offset:3px; }
 #local-close { margin-top:12px; }
 
+@media (min-width:800px) {
+  .print-hero { position:relative; padding-right:168px; }
+  .print-figure { position:absolute; right:0; top:50%; width:166px; transform:translateY(-50%); }
+}
+@media (max-width:799px) { .print-figure { display:none; } }
+/* The three print tools share a local picker and a sample report. */
+.print-hero .eyebrow { color:#245942; font-weight:700; }
+.print-hero h1 { max-width:none; font-size:clamp(1.75rem,3.2vw,2.5rem); }
+.print-hero .lead { max-width:65ch; }
+.print-terms { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:14px 0 0; color:var(--muted); font-size:.91rem; }
+.print-terms strong { color:#16583f; border:1px solid #b4d2be; background:#eaf4eb; padding:3px 9px; border-radius:5px; }
+.print-start { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr); gap:18px; margin-bottom:6px; }
+.print-picker { display:flex; flex-direction:column; gap:12px; }
+.print-picker .dropzone { flex:1; display:grid; align-content:center; justify-items:center; gap:6px; }
+.print-picker .dropzone-title { max-width:100%; padding-inline:16px; }
+.print-picker #upload-help { max-width:35ch; text-wrap:pretty; }
+.print-picker #upload-privacy { font-size:.82rem; }
+.print-example { background:#123f35; border-radius:9px; padding:18px 21px 10px; color:#fffdf4; }
+.example-caption { display:flex; gap:8px; justify-content:space-between; align-items:center; color:#c3ddc9; font:600 .71rem var(--mono); text-transform:uppercase; letter-spacing:.06em; }
+.example-caption span { letter-spacing:.13em; }
+.print-example h2 { color:inherit; font:600 1.3rem/1.3 var(--serif); margin:9px 0 13px; }
+.print-example dl { font-size:.9rem; margin:0; }
+.print-example dl div, #focus-scan:is([data-check="pdfx"],[data-check="cmyk"]) li { display:flex; align-items:baseline; justify-content:space-between; gap:10px; border-top:1px solid #ffffff36; padding:5px 0; }
+.print-example dt { color:#daebe2; }
+.print-example dd { margin:0; font:600 .86rem var(--mono); text-align:right; }
+.print-example .sample-link { display:flex; align-items:center; justify-content:space-between; gap:8px; border:0; border-top:1px solid #ffffff36; border-radius:0; color:#ffedac; background:transparent; text-align:left; width:100%; padding:9px 0 3px; margin:4px 0 0; white-space:normal; }
+.print-example .sample-link::after { content:"→"; font-size:1.2rem; }
+.print-example .sample-link:hover { text-decoration:underline; text-underline-offset:4px; }
+.print-example .sample-link:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+#focus-scan:is([data-check="pdfx"],[data-check="cmyk"]) #focus-items { padding:0; margin:14px 0; }
+#focus-scan:is([data-check="pdfx"],[data-check="cmyk"]) li { border-color:currentColor; border-color:color-mix(in srgb,currentColor 20%,transparent); font-size:.93rem; }
+#focus-items strong { text-align:right; font-variant-numeric:tabular-nums; }
+@media(max-width:760px) {
+  .print-start { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .print-hero { padding:24px 0 16px; }
+  .print-hero h1 { font-size:clamp(1.6rem,6.8vw,2rem); }
+  .print-hero .lead { font-size:.96rem; }
+  .print-terms { margin-top:10px; font-size:.84rem; }
+  .print-picker .dropzone { padding:18px 10px; gap:2px; }
+  .print-picker .dropzone-title { font-size:.98rem; padding-inline:12px; }
+  .print-example { padding:14px 16px 7px; }
+  .print-example h2 { margin:6px 0 9px; font-size:1.15rem; }
+}
+.paper-groups { max-height:38vh; overflow:auto; margin:10px 0; }
+.paper-groups div { border-top:1px solid #c7dbcf; padding:8px 0; }
+.paper-groups span { display:inline-block; margin-right:12px; font:500 .84rem/1.55 var(--mono); }
+.paper-groups strong { display:block; }
+#focus-items { max-height:16rem; overflow:auto; padding-left:1.25rem; }
 .tool-links { margin-bottom:28px; }
 #interior-bleed { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); margin:12px 0 22px; border:1px solid var(--border-strong); border-radius:12px; overflow:hidden; background:white; }
 .bleed-settings, .bleed-answer { min-width:0; display:grid; align-content:center; padding:22px; gap:5px; }

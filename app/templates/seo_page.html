@@ -7,7 +7,33 @@
     {% endfor %}
   </ol>
 {% endset %}
-<section class="hero">
+{% set print_check = seo.tool in ('pdfx','cmyk','size') %}
+<section class="hero{% if print_check %} print-hero{% endif %}">
+  {% if print_check %}
+  <svg class="print-figure" aria-hidden="true" viewBox="0 0 172 144" fill="none">
+    <path d="M36 6v10H26m110-10v10h10M36 138v-10H26m110 10v-10h10" stroke="#69756c"/>
+    <path d="M42 22h88v100H42z" fill="white" stroke="#bcbbae"/>
+    {% if seo.tool == 'cmyk' %}
+    <g style="mix-blend-mode:multiply">
+      {% for x,y,c in [(74,61,'#00aeef'),(98,61,'#ec008c'),(86,82,'#fff200')] %}
+      <circle cx="{{ x }}" cy="{{ y }}" r="22" fill="{{ c }}" style="mix-blend-mode:multiply"/>
+      {% endfor %}
+    </g>
+    <path d="M52 112h68" stroke="#191d1b" stroke-width="4"/>
+    {% elif seo.tool == 'size' %}
+    <path d="M55 36h62v72H55z" fill="#e5f2eb" stroke="#22614c" stroke-dasharray="3 2"/>
+    <path d="M42 10h88M42 6v8m88-8v8M20 22v100m-4-100h8m-8 100h8" stroke="#22614c"/>
+    <text x="86" y="77" text-anchor="middle" font-family="monospace" font-size="16" fill="#22614c">A4</text>
+    {% else %}
+    <path d="M54 39h64m-64 9h44" stroke="#a6b9af" stroke-width="4"/>
+    <path d="M54 60h64v34H54z" fill="#1b5042"/>
+    <text x="86" y="82" text-anchor="middle" font-family="monospace" font-size="15" fill="white">X-1a</text>
+    {% for ink in ['#00aeef','#ec008c','#f2db08','#191d1b'] %}
+    <path d="M{{ 54 + loop.index0*16 }} 106h16" stroke="{{ ink }}" stroke-width="7"/>
+    {% endfor %}
+    {% endif %}
+  </svg>
+  {% endif %}
   <p class="eyebrow">{{ seo.eyebrow }}</p>
   <h1>{{ seo.h1 }}</h1>
   <p class="lead">{{ seo.lead }}</p>
@@ -23,6 +49,16 @@
     <summary>{{ seo.guide_heading }}</summary>
     {{ guide_steps }}
   </details>
+  {% elif print_check %}
+  <p class="print-terms">
+    {% if seo.tool == 'size' %}
+    <strong>{{ '免费查尺寸' if lang == 'zh' else 'Free size check' }}</strong>
+    <span>{{ '在本机完成，无需上传或注册' if lang == 'zh' else 'On your device. No upload or account needed.' }}</span>
+    {% else %}
+    <strong>{{ ('免费检查与单页预览' if lang == 'zh' else 'Free check & preview') if seo.tool == 'pdfx' else ('免费颜色报告' if lang == 'zh' else 'Free color report') }}</strong>
+    <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional full conversion · ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per PDF, no subscription' }}</span>
+    {% endif %}
+  </p>
   {% elif seo.tool %}
   <p class="seo-price">{{ '免费检查 · 可选 PDF/X-1a 转换每份 ' if lang == 'zh' else 'Free check · Optional PDF/X-1a conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug == 'mixam-ink-coverage-checker' %}
@@ -71,6 +107,9 @@
   {% for slug, en, zh in [
     ('kdp-bleed-calculator','Calculate KDP interior bleed','计算 KDP 内页出血'),
     ('pdf-font-embedding-checker','Check font embedding','检查字体嵌入'),
+    ('pdf-to-pdf-x-1a-converter', 'Convert PDF to PDF/X-1a', '转换 PDF/X-1a'),
+    ('pdf-cmyk-checker', 'Check CMYK and RGB', '检查 CMYK 与 RGB'),
+    ('pdf-page-size-checker', 'Check PDF page size', '查看 PDF 页面尺寸'),
     ('pdf-dpi-checker','Find low-DPI images','查看低清图片'),
     ('kdp-cover-size-checker','Check KDP cover size','核对 KDP 封面尺寸')
   ] if slug != seo.slug %}
@@ -138,7 +177,17 @@
   <h2>{{ seo.steps or seo.guide_heading or t.seo_explain_heading }}</h2>
   {{ guide_steps }}
   {% endif %}
-  {% if seo.tool %}
+  {% if print_check %}
+  <p class="study-links">
+    {% for slug, en, zh in [
+      ('canva-to-pdf-x-1a-2001','Exporting from Canva','从 Canva 导出'),
+      ('fix-ingramspark-icc-profile-rejected','Understand ICC profile warnings','了解 ICC 配置警告'),
+      ('flatten-pdf-transparency-keep-text','Flatten transparency','拼合透明效果')
+    ] %}
+    <a href="/{{ slug }}{{ '?lang=zh' if lang == 'zh' else '' }}">{{ zh if lang == 'zh' else en }}</a>
+    {% endfor %}
+  </p>
+  {% elif seo.tool %}
   <p class="study-links">
     <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ 'KDP 平装书文件要求' if lang == 'zh' else 'KDP paperback submission guidelines' }}</a>
     {% if seo.tool == 'bleed' %}<a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6">{{ 'KDP 开本、出血及页边距' if lang == 'zh' else 'KDP trim, bleed and margins' }}</a>{% endif %}
@@ -163,15 +212,20 @@
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
   </p>
   {% endif %}
-  {% if not seo.study %}
+  {% if not seo.study and not print_check %}
   <p class="study-links">
     <a href="/flatten-pdf-transparency-keep-text">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
     <a href="/inkcap-vs-printpdfx">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">
+    {% if print_check %}
+    <span>{{ seo.h1 }}</span>
+    <a href="#preflight-tool" class="btn-ghost">{{ '返回检查工具' if lang == 'zh' else 'Back to the checker' }}</a>
+    {% else %}
     <span>{{ t.seo_cta_summary }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ t.seo_cta_btn }}</a>
+    {% endif %}
   </div>
 </section>
 

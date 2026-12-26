@@ -1,7 +1,7 @@
 // Runs in a short-lived worker. Read page geometry only, never render PDF content.
 importScripts("/static/pdf-lib-1.17.1.min.js");
 
-self.onmessage = async ({data: {file, maxPages, maxSide, maxArea}}) => {
+self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) => {
   const {PDFDocument, PDFName, PDFNumber, EncryptedPDFError} = PDFLib;
   try {
     if (await file.slice(0, 5).text() !== "%PDF-") return postMessage({error:"invalid"});
@@ -10,6 +10,7 @@ self.onmessage = async ({data: {file, maxPages, maxSide, maxArea}}) => {
     if (!count) return postMessage({error:"invalid"});
     if (count > maxPages) return postMessage({count, error:"pages"});
     let first;
+    const groups = [];
     const mixed = [], cropped = [], rotated = [], oversized = [];
     for (const [i, page] of pdf.getPages().entries()) {
       const unit = page.node.lookupMaybe(PDFName.of("UserUnit"), PDFNumber)?.asNumber() ?? 1;
@@ -17,13 +18,18 @@ self.onmessage = async ({data: {file, maxPages, maxSide, maxArea}}) => {
       const media = page.getMediaBox(), crop = page.getCropBox();
       const size = dims(media), [w,h] = dims(crop);
       if (![...size,w,h].every(n => Number.isFinite(n) && n > 0)) return postMessage({error:"invalid"});
+      if (groupSizes) {
+        const group = groups.find(g => size.every((n,j) => Math.abs(n - g.size[j]) < 0.001));
+        if (group) group.pages.push(i+1);
+        else groups.push({size, pages:[i+1]});
+      }
       if (!i) first = size;
       if (size.some((n,j) => Math.abs(n - first[j]) >= 0.001)) mixed.push(i+1);
       if (["x","y","width","height"].some(k => Math.abs(media[k] - crop[k]) * unit >= 0.072)) cropped.push(i+1);
       if (page.getRotation().angle % 360) rotated.push(i+1);
       if (Math.max(w,h) > maxSide || w*h > maxArea) oversized.push(i+1);
     }
-    postMessage({count, first, mixed, cropped, rotated, oversized});
+    postMessage({count, first, groups, mixed, cropped, rotated, oversized});
   } catch (err) {
     // In the browser bundle some Error subclasses lose their prototype.
     const locked = err instanceof EncryptedPDFError || err?.message === new EncryptedPDFError().message;

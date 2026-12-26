@@ -372,6 +372,9 @@ def create_app(
     @app.get("/kdp-bleed-calculator", response_class=HTMLResponse)
     @app.get("/pdf-font-embedding-checker", response_class=HTMLResponse)
     @app.get("/pdf-dpi-checker", response_class=HTMLResponse)
+    @app.get("/pdf-to-pdf-x-1a-converter", response_class=HTMLResponse)
+    @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
+    @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
     @app.get("/kdp-cover-size-checker", response_class=HTMLResponse)
     @app.get("/lulu-white-bleed-margin-checker", response_class=HTMLResponse)
     @app.get("/mixam-ink-coverage-checker", response_class=HTMLResponse)
@@ -525,6 +528,9 @@ def create_app(
             f"- KDP interior bleed calculator: {cfg.public_base_url}/kdp-bleed-calculator\n"
             f"- Check PDF font embedding: {cfg.public_base_url}/pdf-font-embedding-checker\n"
             f"- Find low-resolution PDF images by page: {cfg.public_base_url}/pdf-dpi-checker\n"
+            f"- Convert PDF to PDF/X-1a: {cfg.public_base_url}/pdf-to-pdf-x-1a-converter\n"
+            f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
+            f"- Check PDF page size: {cfg.public_base_url}/pdf-page-size-checker\n"
             f"- KDP paperback spine calculator and local cover PDF size check: {cfg.public_base_url}/kdp-cover-size-checker\n"
             f"- Lulu white margin and full-bleed interior size calculator: {cfg.public_base_url}/lulu-white-bleed-margin-checker\n"
             f"- Mixam CMYK calculator and PDF ink coverage check: {cfg.public_base_url}/mixam-ink-coverage-checker\n"
@@ -553,7 +559,10 @@ def create_app(
             "/kdp-cover-size-checker?lang=zh": "2026-12-26",
             "/pricing?lang=zh": "2026-12-24",
         }
-        for slug in ("kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker"):
+        for slug in (
+            "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
+            "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
+        ):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-26"
         entries = []
         for path in paths:
@@ -614,7 +623,7 @@ def create_app(
                 with tempfile.TemporaryDirectory() as td:
                     path = Path(td) / "sample.pdf"
                     sample(path, interior=scenario == "interior", colour=scenario == "colour")
-                    report = summarize_issues(await service.run_inspect(path))
+                    report = summarize_issues(await service.run_inspect(path, color_scan=scenario == "colour"))
                     comparison = await service.preview(path, page, preset)
                     demo[scenario] = dict(status="demo", scenario=scenario, page_count=2,
                                           filename="TIDELINES · InkCap sample", file_size_bytes=path.stat().st_size,
@@ -698,6 +707,7 @@ def create_app(
         touch: str = Form(""),
         after_sample: Literal["cover", "interior", "colour"] | None = Form(None),
         after_notice: bool = Form(False),
+        color_scan: bool = Form(False),
         revision_of: str | None = Form(None),
         x_job_token: str | None = Header(default=None),
     ):
@@ -767,7 +777,7 @@ def create_app(
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
             try:
-                report_dict = await service.run_inspect(in_path)
+                report_dict = await service.run_inspect(in_path, color_scan=color_scan)
             except asyncio.TimeoutError as exc:
                 logger.warning("Inspect timeout for job %s", job_id)
                 raise HTTPException(status_code=504, detail="PDF inspection timed out. Try a smaller file.") from exc

@@ -34,6 +34,84 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "pdf-to-pdf-x-1a-converter": {
+            "slug": "pdf-to-pdf-x-1a-converter",
+            "tool": "pdfx",
+            "title": "PDF/X-1a:2001 Converter | Free PDF Check & Preview",
+            "meta_description": "Check your PDF for free. If it qualifies, compare one page before and after conversion. Pay only if you want the full converted file.",
+            "eyebrow": "PDF/X-1a converter",
+            "h1": "Convert PDF to PDF/X-1a:2001",
+            "lead": "Check what needs fixing and compare one page before and after conversion. Review color, transparency and page size before you pay.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to save your file as PDF/X-1a",
+            "why_rejected": [
+                "Confirm that your printer wants PDF/X-1a:2001. If they ask for PDF/X-4 or a specific press profile, check with them first.",
+                "Upload the PDF for a source report. Review missing fonts, low-resolution images, transparency and color before choosing the print settings.",
+                "Choose the file type, color and bleed. Compare the sample page for color shifts and changes at the edges before ordering the full PDF."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I convert without Acrobat?",
+                    "a": "Yes. Export a PDF from your design app, then check it here. The free preview covers one selected page. Full-file conversion is optional."
+                },
+                {
+                    "q": "Will conversion fix every print issue?",
+                    "a": "Missing glyphs, blurry images and incorrect artwork may need edits in the source file. Check the final proof with your printer."
+                }
+            ]
+        },
+        "pdf-cmyk-checker": {
+            "slug": "pdf-cmyk-checker",
+            "tool": "cmyk",
+            "title": "Free PDF CMYK Checker | Find RGB and Mixed Color Pages",
+            "meta_description": "Confirm upload to see where your PDF uses RGB, CMYK or grayscale. Find mixed pages and check for embedded ICC profiles before printing.",
+            "eyebrow": "PDF color checker",
+            "h1": "Is your PDF CMYK or RGB?",
+            "lead": "Find the pages that use RGB, CMYK or both. See where ICC profiles appear and which pages to review before printing.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to read your PDF color report",
+            "why_rejected": [
+                "Look for RGB in photos and illustrations, even when the text is black. A single page can contain several color spaces.",
+                "Check which color spaces your printer accepts. An embedded ICC profile can describe RGB, CMYK or gray. It does not automatically mean a problem.",
+                "If CMYK is required, compare a converted page with the original. Check bright colors and ask your printer about spot inks."
+            ],
+            "faqs": [
+                {
+                    "q": "Does no RGB mean my PDF is CMYK?",
+                    "a": "No. Gray, spot colors and unrecognized objects may be present. The scan looks for color instructions and image definitions, not the final printed appearance."
+                },
+                {
+                    "q": "Do I need to upload the file?",
+                    "a": "Only the size check runs locally. Confirm the upload to inspect page colors and get a free preflight report."
+                }
+            ]
+        },
+        "pdf-page-size-checker": {
+            "slug": "pdf-page-size-checker",
+            "tool": "size",
+            "title": "PDF Page Size Checker | Dimensions in mm, Inches and Points",
+            "meta_description": "See dimensions in millimeters, inches and points. Identify A4, US Letter and book sizes, and find pages that differ. Your PDF stays on this device for the size check.",
+            "eyebrow": "PDF page size checker",
+            "h1": "Check every page size in your PDF",
+            "lead": "Spot a stray Letter page in an A4 document. Group pages by size and see the exact dimensions in millimeters, inches and points.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Which page size should you use?",
+            "why_rejected": [
+                "Start with the paper size (MediaBox). A cropped PDF can display a smaller area in a viewer.",
+                "Compare each group with your printer’s required dimensions. Check the orientation of rotated pages separately.",
+                "If a book has one odd page, check its export settings. For artwork that reaches the edge, allow for bleed before resizing."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I find a single page with a different size?",
+                    "a": "Yes. Pages are grouped by their original paper dimensions before rotation. Each group lists its page numbers."
+                },
+                {
+                    "q": "Is MediaBox the finished book size?",
+                    "a": "It can include bleed and printer marks. Use the printer’s trim specification to confirm the finished size."
+                }
+            ]
+        },
         "kdp-bleed-calculator": {
             "slug": "kdp-bleed-calculator",
             "tool": "bleed",
@@ -552,6 +630,84 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "pdf-to-pdf-x-1a-converter": {
+            "slug": "pdf-to-pdf-x-1a-converter",
+            "tool": "pdfx",
+            "title": "PDF/X-1a:2001 转换器｜免费检查与单页对比",
+            "meta_description": "先免费检查原稿。符合条件时，可对比一页转换前后的效果，需要整份转换时再付费。",
+            "eyebrow": "PDF/X-1a 转换器",
+            "h1": "将 PDF 转为 PDF/X-1a:2001",
+            "lead": "先查看原稿问题。符合转换条件时，可免费对比一页的颜色、透明效果和尺寸，再决定是否转换整份文件。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何生成印刷用 PDF/X-1a 文件",
+            "why_rejected": [
+                "先向印厂确认需要 PDF/X-1a:2001。如要求 PDF/X-4 或指定印刷配置，请先核对输出标准。",
+                "确认上传后查看原稿报告，检查字体、低清图片、透明效果和颜色问题。",
+                "选择文件类型、颜色和出血设置，对照样张检查偏色与边缘变化，再决定是否转换整份文件。"
+            ],
+            "faqs": [
+                {
+                    "q": "没有 Acrobat 也能转换吗？",
+                    "a": "可以。从设计软件导出 PDF，先在这里预检。符合条件时可免费预览一页，整份转换另行收费。"
+                },
+                {
+                    "q": "转换能解决所有印刷问题吗？",
+                    "a": "缺字、图片模糊和排版错误可能需要回到源文件处理。请与印厂核对最终样张。"
+                }
+            ]
+        },
+        "pdf-cmyk-checker": {
+            "slug": "pdf-cmyk-checker",
+            "tool": "cmyk",
+            "title": "免费 PDF CMYK 检测｜定位 RGB 和混色页面",
+            "meta_description": "确认上传后，逐页查看 RGB、CMYK 和灰度线索，定位混色页面，核对嵌入的 ICC 配置。",
+            "eyebrow": "PDF 颜色检测",
+            "h1": "PDF 是 CMYK 还是 RGB？",
+            "lead": "找出使用 RGB、CMYK 或两者混用的页面，查看 ICC 配置所在页，印刷前有针对性地核对颜色。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何看懂颜色报告",
+            "why_rejected": [
+                "黑色文字旁边的照片或插图仍可能使用 RGB。同一页可以同时包含多种色彩空间。",
+                "向印厂确认接受的颜色模式。ICC 配置可描述 RGB、CMYK 或灰度，检出配置本身不代表出错。",
+                "如果印厂要求 CMYK，请用样张对照转换前后的鲜艳颜色，并向印厂核对专色处理方式。"
+            ],
+            "faqs": [
+                {
+                    "q": "没检出 RGB 就说明是 CMYK 吗？",
+                    "a": "不能。还可能存在灰度、专色和未识别的对象。检查依据是颜色指令与图像定义，实际印刷效果请以打样为准。"
+                },
+                {
+                    "q": "需要上传文件吗？",
+                    "a": "尺寸在本机核对。确认上传后才会逐页检查颜色并生成免费预检报告。"
+                }
+            ]
+        },
+        "pdf-page-size-checker": {
+            "slug": "pdf-page-size-checker",
+            "tool": "size",
+            "title": "PDF 页面尺寸检测｜毫米、英寸与点数",
+            "meta_description": "本机识别 A4、美国 Letter 和常用开本，同时显示毫米、英寸和点数。按尺寸分组，找出不同大小的页面，无需上传。",
+            "eyebrow": "PDF 页面尺寸检测",
+            "h1": "找出 PDF 里尺寸不同的页面",
+            "lead": "按纸张尺寸自动分组，列出对应页码。毫米、英寸和点数同时显示，A4 文档中混入的 Letter 纸也能一眼找到。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何核对印刷尺寸",
+            "why_rejected": [
+                "先看纸张尺寸（MediaBox）。裁切后的 PDF 在阅读器里显示的区域可能更小。",
+                "逐组与印厂要求比对。页面设置了旋转时，需要另外核对方向。",
+                "若只有某一页尺寸不同，先检查该页导出设置。图案延伸到纸边时，应在调整尺寸前确认出血。"
+            ],
+            "faqs": [
+                {
+                    "q": "能找出单独一页的尺寸问题吗？",
+                    "a": "可以。按旋转前的原始纸张尺寸分组，每组列出对应页码。"
+                },
+                {
+                    "q": "纸张尺寸就是书籍成品尺寸吗？",
+                    "a": "纸张尺寸可能包含出血和印刷标记。成品尺寸请按印厂的裁切规格核对。"
+                }
+            ]
+        },
         "kdp-bleed-calculator": {
             "slug": "kdp-bleed-calculator",
             "tool": "bleed",

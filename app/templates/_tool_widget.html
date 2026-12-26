@@ -1,4 +1,4 @@
-<section class="tool-shell" id="preflight-tool" aria-label="{{ t.aria_tool }}">
+<section class="tool-shell" id="preflight-tool" data-tool="{{ seo.tool|default('') if seo is defined else '' }}" aria-label="{{ t.aria_tool }}">
   <div class="crop-mark tl" aria-hidden="true"></div>
   <div class="crop-mark tr" aria-hidden="true"></div>
   <div class="crop-mark bl" aria-hidden="true"></div>
@@ -18,6 +18,7 @@
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   {% set home = canonical_path == '/' %}
   {% set tool = seo.tool if seo is defined else '' %}
+  {% set specialty = tool in ('pdfx','cmyk','size') %}
   {% set sample_button %}
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
   {% endset %}
@@ -27,10 +28,19 @@
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
     <span class="dropzone-title" id="upload-title">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
-      {{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}
+      {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Check page sizes' }}
+      {% elif tool == 'cmyk' %}{{ '选择 PDF 查颜色' if cn else 'Choose PDF for color check' }}
+      {% elif tool == 'pdfx' %}{{ '选择 PDF 开始预检' if cn else 'Choose PDF to check' }}
+      {% else %}{{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}{% endif %}
     </span>
     <small id="upload-help">
-      {% if tool == 'bleed' %}
+      {% if tool == 'size' %}
+        {{ '也可将 PDF 拖到这里，直接查看所有页码。' if cn else 'Or drop your PDF here to see all page sizes.' }}
+      {% elif tool == 'cmyk' %}
+        {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再查颜色。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload to scan colors.' }}
+      {% elif tool == 'pdfx' %}
+        {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再检查转换条件。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload for a conversion report.' }}
+      {% elif tool == 'bleed' %}
         {{ '在本机比较第一页与计算尺寸，无需上传。' if cn else 'Compare page 1 with the calculated size on this device. No upload needed.' }}
       {% elif tool == 'fonts' %}
         {{ '本机先核对尺寸。确认上传后免费检查字体嵌入。' if cn else 'Check dimensions locally, then confirm upload for a free font report.' }}
@@ -52,12 +62,34 @@
         {{ '也可将 PDF 拖到这里，查看页数、页面尺寸和尺寸不一致的页码。' if cn else 'Or drop it here to check page count, dimensions and mixed page sizes.' }}
       {% endif %}
     </small>
-    <p class="dropzone-sub" id="upload-limits">{% if kdp_cover %}{{ max_upload_mb }} MB · {{ '单页整封 · 上传后 ' if cn else 'One cover page · Deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除' if cn else 'h of upload' }}{% else %}{{ t.drop_sub_2 }}{% endif %}</p>
+    <p class="dropzone-sub" id="upload-limits">{% if specialty %}{{ max_upload_mb }} MB · {{ '最多 ' ~ max_pages ~ ' 页' if cn else max_pages ~ ' pages max' }}{% elif kdp_cover %}{{ max_upload_mb }} MB · {{ '单页整封 · 上传后 ' if cn else 'One cover page · Deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除' if cn else 'h of upload' }}{% else %}{{ t.drop_sub_2 }}{% endif %}</p>
   </div>
-  <p class="upload-trust" id="upload-privacy">{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}
+  <p class="upload-trust" id="upload-privacy">{% if specialty %}
+    {% if tool == 'size' %}{{ '尺寸以旋转前的原始纸张为准。' if cn else 'Paper sizes are measured before rotation.' }}
+    {% else %}{{ '上传后 ' ~ ttl_hours ~ ' 小时内删除，不用于 AI 训练。' if cn else 'Uploads deleted within ' ~ ttl_hours ~ ' hours. No AI training.' }}{% endif %}
+    {% else %}{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}{% endif %}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
   {% endset %}
-  {% if not diagnosis %}{{ file_entry }}{% endif %}
+  {% if specialty %}
+  <div class="print-start">
+    <div class="print-picker">{{ file_entry }}</div>
+    <aside class="print-example">
+      <div class="example-caption">{{ '示例文件' if cn else 'Sample PDF' }} <span>TIDELINES</span></div>
+      {% if tool == 'pdfx' %}
+      <h2>{{ '第 2 页转换前后' if cn else 'Page 2 before and after' }}</h2>
+      {% set rows = [('RGB 对象' if cn else 'RGB flags', '1 → 0'), ('透明项' if cn else 'Transparency flags', '1 → 0'), ('页面尺寸' if cn else 'Page size', '6 × 9 in')] %}
+      {% elif tool == 'cmyk' %}
+      <h2>{{ '按页查看颜色' if cn else 'Color by page' }}</h2>
+      {% set rows = [('RGB','第 1–2 页' if cn else 'Pages 1–2'), ('CMYK','第 1 页' if cn else 'Page 1'), ('ICC','第 2 页' if cn else 'Page 2')] %}
+      {% else %}
+      <h2>{{ '第 2 页的纸张尺寸' if cn else 'Page 2 dimensions' }}</h2>
+      {% set rows = [('英寸' if cn else 'Inches','6.25 × 9.25'), ('毫米' if cn else 'Millimeters','158.75 × 234.95'), ('点数' if cn else 'Points','450 × 666')] %}
+      {% endif %}
+      <dl>{% for label,value in rows %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+      {{ sample_button }}
+    </aside>
+  </div>
+  {% elif not diagnosis %}{{ file_entry }}{% endif %}
   {% if home %}
   {{ sample_button }}
   <p class="upload-trust">{{ '检查免费。可选技术转换每份 ' if cn else 'Free checks. Optional conversion costs ' }}{{ price_display }}{{ '，无订阅。' if cn else ' per file. No subscription.' }}</p>
@@ -127,14 +159,14 @@
     </div>
     <div id="local-result" aria-live="polite"></div>
     <div id="local-offer" hidden>
-      <p id="local-offer-copy">{% if tool in ('fonts','dpi') %}{{ '目前仅检查了尺寸。上传后运行免费专项检查，文件将在 ' if cn else 'Only dimensions have been checked. Upload for a free detailed scan. Files are deleted within ' }}{% elif kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
-      <button type="button" class="btn-primary" id="local-upload">{% if tool == 'fonts' %}{{ '上传并免费检查字体' if cn else 'Upload PDF for a free font check' }}{% elif tool == 'dpi' %}{{ '上传并免费检查图片 DPI' if cn else 'Upload PDF for a free DPI check' }}{% elif kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
+      <p id="local-offer-copy">{% if tool == 'size' %}{{ '需要检查字体、图片清晰度和颜色时，可选择上传。文件将在 ' if cn else 'You can stop here or upload for a free font, image and color check. Files are deleted within ' }}{% elif tool == 'cmyk' %}{{ '上传后可查看 RGB、CMYK 和 ICC 所在页。文件将在 ' if cn else 'Upload to locate RGB, CMYK and ICC by page. Files are deleted within ' }}{% elif tool == 'pdfx' %}{{ '上传后可免费查看转换建议，符合条件时可预览一页。文件将在 ' if cn else 'Upload for a free report and a one-page preview if eligible. Files are deleted within ' }}{% elif tool in ('fonts','dpi') %}{{ '目前仅检查了尺寸。上传后运行免费专项检查，文件将在 ' if cn else 'Only dimensions have been checked. Upload for a free detailed scan. Files are deleted within ' }}{% elif kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
+      <button type="button" class="btn-primary" id="local-upload">{% if tool == 'size' %}{{ '上传并免费检查印刷问题' if cn else 'Upload for free print checks' }}{% elif tool == 'cmyk' %}{{ '上传并免费检查颜色' if cn else 'Upload for a free color report' }}{% elif tool == 'pdfx' %}{{ '上传并免费检查转换条件' if cn else 'Upload to check conversion options' }}{% elif tool == 'fonts' %}{{ '上传并免费检查字体' if cn else 'Upload PDF for a free font check' }}{% elif tool == 'dpi' %}{{ '上传并免费检查图片 DPI' if cn else 'Upload PDF for a free DPI check' }}{% elif kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
     </div>
     <button type="button" class="btn-ghost" id="local-close" autofocus>{{ '关闭，不上传' if cn else 'Close without uploading' }}</button>
   </dialog>
   <!-- Recent checks (localStorage) & Creem Order Recovery -->
   <div id="recovery-area" class="recovery-area">
-    {% if not home %}{{ sample_button }}{% endif %}
+    {% if not home and not specialty %}{{ sample_button }}{% endif %}
     {% if rpg_check %}
     <p class="upload-trust">{{ '大幅地图可按原比例导出局部。每页最长边 24 英寸，面积上限 320 平方英寸。' if cn else 'Large map? Export a section at its original scale. Each page can be up to 24 inches on its longest side and 320 square inches in area.' }}</p>
     {% elif mixam %}
@@ -145,7 +177,7 @@
     <p class="upload-trust">{{ '修正白边请编辑源文件。可选转换无法补画背景。' if cn else 'Fix white borders in your source file. Optional conversion cannot extend your artwork.' }}</p>
     {% elif home %}
     <p class="upload-trust">{{ '检查装订边距须使用完整内页。' if cn else 'For gutter checks, use the full interior.' }}</p>
-    {% elif not ink_check %}
+    {% elif not ink_check and not specialty %}
     <p class="upload-trust">{{ '可先用几页不含敏感信息的样稿试查。检查装订边距须使用完整内页。' if cn else 'Try a few non-sensitive pages first. For gutter checks, use the full interior.' }}</p>
     {% endif %}
     <details class="recover-drawer">
@@ -215,9 +247,10 @@
       <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
     </div>
 
-    {% if tool in ('fonts','dpi') %}
+    {% if tool in ('fonts','dpi','cmyk','pdfx') %}
     <section id="focus-scan" data-check="{{ tool }}" aria-live="polite">
-      <h3>{{ ('原始 PDF · 字体嵌入' if cn else 'Original PDF · Font embedding') if tool == 'fonts' else ('原始 PDF · 图片分辨率' if cn else 'Original PDF · Image resolution') }}</h3>
+      <h3>{{ {'fonts':('字体嵌入','Font embedding'), 'dpi':('图片分辨率','Image resolution'),
+              'cmyk':('原稿颜色分布','Original color spaces'), 'pdfx':('PDF/X-1a 转换检查','PDF/X-1a conversion check')}[tool][0 if cn else 1] }}</h3>
       <strong id="focus-summary"></strong>
       <ul id="focus-items"></ul>
       <p id="focus-advice"></p>

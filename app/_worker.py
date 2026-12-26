@@ -49,7 +49,11 @@ def main() -> None:
             tac_sample_pages=sample_pages,
             tac_dpi=tac_dpi,
         )
-        result_path.write_text(json.dumps({"report": _to_dict(raw)}, ensure_ascii=False), encoding="utf-8")
+        report = _to_dict(raw)
+        if req.get("color_scan"):
+            from app.color_scan import scan_colors
+            report["color_scan"] = scan_colors(req["input_pdf"])
+        result_path.write_text(json.dumps({"report": report}, ensure_ascii=False), encoding="utf-8")
         return
 
     out_pdf = Path(req["output_pdf"])

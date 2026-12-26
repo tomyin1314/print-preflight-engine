@@ -1276,14 +1276,51 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 9
-                    assert links.count("?lang=zh") == (9 if url == zh else 0)
-                    for slug in ("kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker"):
+                    assert links.count("<a ") == 12
+                    assert links.count("?lang=zh") == (12 if url == zh else 0)
+                    for slug in (
+                        "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
+                        "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
+                    ):
                         assert f'href="/{slug}' in links
                         assert urls[url.split("?")[0] + slug + ("?lang=zh" if url == zh else "")] == "2026-12-26"
                 if path in ("/", "/kdp-cover-size-checker"):
                     assert urls[url] == "2026-12-26"
         assert "hreflang=" not in client.get("/redeem").text
+
+
+def test_page_color_signals(tmp_path):
+    from app.color_scan import scan_colors
+
+    path = tmp_path / "signals.pdf"
+    with pikepdf.Pdf.new() as pdf:
+        def sheet(data):
+            p = pdf.add_blank_page()
+            p.Contents = pdf.make_stream(data)
+            return p
+
+        sheet(b"0 1 1 0 k 10 10 20 20 re f")
+        sheet(b"0.2 G 10 10 20 20 re S")
+        sheet(b"0 1 0 rg 10 10 20 20 re f 1 1 0 0 K 10 10 20 20 re S")
+        sheet(b"")
+        profile = pdf.make_stream(bytes(16) + b"RGB ")
+        profile.N = 3
+        page = sheet(b"/Photo Do")
+        photo = pdf.make_stream(b"\0\0\0")
+        photo.Subtype = pikepdf.Name.Image
+        photo.ColorSpace = pikepdf.Array([pikepdf.Name.ICCBased, profile])
+        page.Resources.XObject = pikepdf.Dictionary(Photo=photo)
+        page = sheet(b"/Inside Do")
+        form = pdf.make_stream(b"0.1 0.4 0.8 rg")
+        form.Subtype = pikepdf.Name.Form
+        page.Resources.XObject = pikepdf.Dictionary(Inside=form)
+        lab = pdf.make_stream(bytes(16) + b"Lab ")
+        lab.N = 3
+        page = sheet(b"/LabProfile cs")
+        page.Resources.ColorSpace = pikepdf.Dictionary(LabProfile=pikepdf.Array([pikepdf.Name.ICCBased, lab]))
+        pdf.save(path)
+    assert scan_colors(path) == {"CMYK": [1, 3], "Gray": [2], "RGB": [3, 5, 6],
+                                 "Mixed": [3], "Unknown": [4], "ICC": [5, 7], "Lab": [7]}
 
 
 def test_print_tools_in_browser(tmp_path):
@@ -1335,8 +1372,19 @@ def test_print_tools_in_browser(tmp_path):
             page.select_option("#bleed-mode", "none")
             page.set_input_files("#pdf-input", sample)
             assert "Page 1 size matches" in page.inner_text(".interior-comparison")
+            page.goto("https://inkcap.test/pdf-page-size-checker")
+            page.set_input_files("#pdf-input", dict(name="bad.pdf", mimeType="application/pdf", buffer=b"bad"))
+            page.locator("#local-result .local-warning").wait_for()
+            assert not page.is_visible("#local-upload")
+            page.click("#local-close")
+            page.set_input_files("#pdf-input", sample)
+            dims = page.inner_text(".paper-groups")
+            assert "432 × 648 pt" in dims and "152.4 × 228.6 mm" in dims
+            page.click("#local-close")
             assert not uploads
-            for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI")):
+            for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI"),
+                                ("pdf-cmyk-checker", "RGB"),
+                                ("pdf-to-pdf-x-1a-converter", "Output intent")):
                 page.goto("https://inkcap.test/" + slug)
                 before = len(uploads)
                 page.set_input_files("#pdf-input", sample)
@@ -1346,6 +1394,8 @@ def test_print_tools_in_browser(tmp_path):
                 page.locator("#focus-scan").wait_for()
                 assert len(uploads) == before + 1
                 assert name in page.inner_text("#focus-items")
+                if slug == "pdf-cmyk-checker":
+                    assert page.locator("#focus-items li").filter(has_text="RGB").locator("strong").inner_text() == "Page 1"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors[:1]
         finally:
