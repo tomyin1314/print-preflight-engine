@@ -47,8 +47,11 @@
       </svg>
       <strong>{% if tool == 'resize' %}{{ '混合尺寸 → 3 页统一为 6 × 9 英寸' if cn else 'Mixed sizes → 3 pages at 6 × 9 in' }}
       {% elif tool == 'crop' %}{{ '裁掉标记，四边保留 3.18 mm 出血' if cn else 'Marks removed · 0.125 in bleed kept' }}
-      {% else %}{{ '3 页拆为 4 页，封面封底保持单页' if cn else '3 → 4 pages · Both covers kept' }}{% endif %}</strong>
-      <button id="ed-demo">{{ '用样稿试一试' if cn else 'Try this sample' }} →</button>
+      {% else %}{{ '横向 A3 → 两张竖向 A4' if cn else 'Landscape A3 → two A4 pages' }}{% endif %}</strong>
+      {% if tool == 'split' %}
+      <button id="ed-a3">{{ '试拆这张 A3' if cn else 'Split this A3 sample' }}</button>
+      {% endif %}
+      <button id="ed-demo">{{ ('另试带封面样稿 · 3 → 4 页' if cn else 'Try with covers · 3 → 4 pages') if tool == 'split' else ('用样稿试一试' if cn else 'Try this sample') }} →</button>
     </aside>
   </div>
   <div id="ed-work" hidden>
@@ -138,4 +141,4 @@
   <noscript>{{ '请启用 JavaScript。' if cn else 'Enable JavaScript to use this tool.' }}</noscript>
 </section>
 <script defer src="/static/pdf-lib-1.17.1.min.js"></script>
-<script defer src="/static/page-editor.js?v=2"></script>
+<script defer src="/static/page-editor.js?v=3"></script>

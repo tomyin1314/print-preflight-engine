@@ -1533,6 +1533,39 @@
   }
 
   // The picker, drop zone, example and revision flow all enter through this gate.
+  function reviewPaper(paper) {
+    const panel = byId("paper-target").content.firstElementChild.cloneNode(true);
+    const target = panel.querySelector("[data-paper]");
+    const orientation = panel.querySelector("[data-orientation]");
+    const tolerance = panel.querySelector("[data-mm]");
+    const status = panel.querySelector("p");
+    function compare() {
+      const [w,h] = target.value.split(",").map(Number);
+      const mode = orientation.value;
+      const close = (inch,mm) => Math.abs(inch * 25.4 - mm) <= +tolerance.value + 1e-7;
+      const failed = [];
+      paper.forEach(([x,y],i) => {
+        if (mode !== "landscape" && close(x,w) && close(y,h)) return;
+        if (mode !== "portrait" && close(x,h) && close(y,w)) return;
+        failed.push(i+1);
+      });
+      status.textContent = target.selectedOptions[0].text + " · " + (paper.length-failed.length) +
+        "/" + paper.length + zh(" match"," 页符合") + (failed.length ?
+        zh(" · Check pages "," · 请核对第 ") + pageRanges(failed) + zh(""," 页") : "");
+      status.classList.toggle("local-warning", failed.length > 0);
+      panel.querySelector("a").hidden = !failed.length;
+    }
+    panel.onchange = compare;
+    compare();
+    return panel;
+  }
+
+  const paperDemo = document.querySelector(".paper-demo");
+  if (paperDemo) {
+    const a4 = [210/25.4,297/25.4];
+    paperDemo.append(reviewPaper([a4,[a4[1],a4[0]],[8.5,11]]));
+  }
+
   function handleFile(file, baseline = null) {
     if (!file) return;
     const dialog = byId("local-check");
@@ -1620,6 +1653,7 @@
       if (printTool === "size" && data.groups?.length) {
         const section = document.createElement("div");
         section.className = "paper-groups";
+        if (data.paper?.length) result.prepend(reviewPaper(data.paper));
         for (const {size, pages} of data.groups) {
           const row = document.createElement("div");
           const title = document.createElement("strong");
@@ -1670,7 +1704,7 @@
       return;
     }
     try {
-      worker = new Worker("/static/local-check.js?v=print3");
+      worker = new Worker("/static/local-check.js?v=academic1");
       const unavailable = () => display({error:"unavailable"});
       timer = setTimeout(unavailable, 15000);
       worker.onerror = unavailable;

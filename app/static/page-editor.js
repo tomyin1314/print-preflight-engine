@@ -143,9 +143,9 @@
     return output.save();
   }
 
-  async function sample() {
+  async function sample(a3) {
     const doc = await PDFDocument.create();
-    const sizes = tool === "resize" ? [[432,648],[612,792],[432,648]] :
+    const sizes = a3 ? [[420*mm,297*mm]] : tool === "resize" ? [[432,648],[612,792],[432,648]] :
       tool === "split" ? [[360,504],[720,504],[360,504]] : [[504,720]];
     for (const [i,[w,h]] of sizes.entries()) {
       const page = doc.addPage([w,h]);
@@ -225,7 +225,7 @@
     } else {
       summary.textContent = sheets.length + " → " + count + tr(" pages · "," 页 · ") +
         (count-sheets.length) + tr(count-sheets.length === 1 ? " spread split" : " spreads split"," 个跨页拆分");
-      detail.textContent = (item.side ? tr("Half width ","半页宽度 ") + fmt(sheet.w/2/mm) +
+      detail.textContent = (item.side ? tr("Each page ","每页 ") + fmt(item.w/mm) + " × " + fmt(item.h/mm) +
         " mm · " : tr("Kept single · ","本页保留 · ")) +
         tr("No new outer bleed. Check the fold.","外侧不会新增出血，请检查中缝。");
       if (count === sheets.length) warning = tr("All pages are kept. Uncheck a keep option to split.",
@@ -319,6 +319,7 @@
 
   function lock(value) {
     busy = value;
+    if (tool === "split") el("a3").disabled = value;
     for (const id of ["options","reset","choose","demo","page","save"]) el(id).disabled = value;
   }
   function reset() {
@@ -341,13 +342,13 @@
     status("");
   }
 
-  async function open(file) {
+  async function open(file, a3 = false) {
     if (busy || source) return;
     lock(true);
     status(tr("Reading on this device…","正在本机读取…"));
     try {
       if (file && file.size > 40*1024*1024) throw failure("Select a PDF up to 40 MB.","请选择 40 MB 以内的 PDF。");
-      const bytes = file ? new Uint8Array(await file.arrayBuffer()) : await sample();
+      const bytes = file ? new Uint8Array(await file.arrayBuffer()) : await sample(a3);
       source = await PDFDocument.load(bytes,{updateMetadata:false});
       if (!source.getPageCount() || source.getPageCount() > 300) {
         throw failure("Choose a PDF with 1–300 pages.","请选择 1 至 300 页的 PDF。");
@@ -369,7 +370,7 @@
       if (viewer.numPages !== sheets.length) throw failure("Page count mismatch.","文件页数无法核对。");
       configure();
       isSample = !file;
-      el("name").textContent = file ? file.name : "TIDELINES.pdf";
+      el("name").textContent = file ? file.name : a3 ? "TIDELINES-A3.pdf" : "TIDELINES.pdf";
       el("start").hidden = true;
       el("work").hidden = false;
     } catch (error) {
@@ -415,6 +416,7 @@
   };
   el("choose").onclick = () => el("file").click();
   el("file").onchange = e => { if (e.target.files.length) open(e.target.files[0]); };
+  if (tool === "split") el("a3").onclick = () => open(null, true);
   el("demo").onclick = () => open(null);
   el("start").ondragover = e => { e.preventDefault(); el("start").classList.add("over"); };
   el("start").ondragleave = () => el("start").classList.remove("over");

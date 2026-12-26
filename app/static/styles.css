@@ -720,3 +720,14 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 @media (max-width: 740px) {
   .pricing-grid, .redeem-layout, .pass-meta { grid-template-columns: minmax(0, 1fr); }
 }
+
+.paper-demo { font-size:.87rem; margin:12px 0 0; }
+.paper-demo summary { cursor:pointer; font-weight:600; color:#18503b; }
+.paper-demo .local-warning { color:var(--warn); }
+.paper-demo .paper-review a { display:none }
+.paper-review { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-bottom:12px; margin-bottom:10px; border-bottom:1px solid #b9d1c5; }
+.paper-review label { font-size:.8rem; font-weight:600; display:grid; gap:4px; min-width:0; }
+.paper-review select { min-width:0; width:100%; padding:7px; color:#124b3a; border:1px solid #acbfb6; border-radius:5px; background:white; font-size:.94rem; }
+.paper-review label:first-child, .paper-review :is(p,small,a) { grid-column:1/-1; }
+.paper-review p { font-weight:650; color:#18503b; }
+.paper-review :is(small,a) { font-size:.81rem; }

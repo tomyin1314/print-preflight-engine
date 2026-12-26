@@ -10,7 +10,7 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) 
     if (!count) return postMessage({error:"invalid"});
     if (count > maxPages) return postMessage({count, error:"pages"});
     let first;
-    const groups = [];
+    const groups = [], paper = [];
     const mixed = [], cropped = [], rotated = [], oversized = [];
     for (const [i, page] of pdf.getPages().entries()) {
       const unit = page.node.lookupMaybe(PDFName.of("UserUnit"), PDFNumber)?.asNumber() ?? 1;
@@ -19,6 +19,8 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) 
       const size = dims(media), [w,h] = dims(crop);
       if (![...size,w,h].every(n => Number.isFinite(n) && n > 0)) return postMessage({error:"invalid"});
       if (groupSizes) {
+        // Compare each page before rounding/grouping, oriented as displayed.
+        paper.push(page.getRotation().angle % 180 ? [size[1], size[0]] : size);
         const group = groups.find(g => size.every((n,j) => Math.abs(n - g.size[j]) < 0.001));
         if (group) group.pages.push(i+1);
         else groups.push({size, pages:[i+1]});
@@ -29,7 +31,7 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) 
       if (page.getRotation().angle % 360) rotated.push(i+1);
       if (Math.max(w,h) > maxSide || w*h > maxArea) oversized.push(i+1);
     }
-    postMessage({count, first, groups, mixed, cropped, rotated, oversized});
+    postMessage({count, first, groups, paper, mixed, cropped, rotated, oversized});
   } catch (err) {
     // In the browser bundle some Error subclasses lose their prototype.
     const locked = err instanceof EncryptedPDFError || err?.message === new EncryptedPDFError().message;

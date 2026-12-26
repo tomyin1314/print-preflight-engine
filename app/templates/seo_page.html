@@ -56,6 +56,9 @@
     <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional full conversion · ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per PDF' }}</span>
     <a href="#canva-export">{{ '查看导出步骤' if lang == 'zh' else 'Canva export steps' }} ↓</a>
   </p>
+  {% elif seo.tool == 'poster' %}
+  <p class="print-terms"><strong>{{ '免费查尺寸' if lang == 'zh' else 'Free size check' }}</strong>
+  <span>{{ '文件留在本机，无需注册' if lang == 'zh' else 'Your PDF stays on this device. No account needed.' }}</span></p>
   {% elif seo.editor %}
   <p class="print-terms"><strong>{{ '免费导出' if lang == 'zh' else 'Free download' }}</strong>
   <span>{{ '浏览器本地处理，无需上传或注册。' if lang == 'zh' else 'Works in your browser. No upload or account.' }}</span></p>
@@ -112,7 +115,9 @@
 {% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
-{% if seo.editor %}
+{% if seo.tool == 'poster' %}
+{% include "_poster.html" %}
+{% elif seo.editor %}
 {% include "_page_editor.html" %}
 {% else %}
 {% include "_tool_widget.html" %}
@@ -165,6 +170,7 @@
     ('pdf-to-pdf-x-1a-converter', 'Convert PDF to PDF/X-1a', '转换 PDF/X-1a'),
     ('pdf-cmyk-checker', 'Check CMYK and RGB', '检查 CMYK 与 RGB'),
     ('pdf-page-size-checker', 'Check PDF page size', '查看 PDF 页面尺寸'),
+    ('research-poster-size-checker', 'Check research poster size', '核对学术海报尺寸'),
     ('make-pdf-pages-same-size', 'Make PDF pages the same size', '统一 PDF 页面尺寸'),
     ('remove-crop-marks-from-pdf', 'Remove crop marks from a PDF', '去掉 PDF 裁切标记'),
     ('split-pdf-spreads', 'Split PDF spreads into single pages', '将 PDF 跨页拆为单页'),
@@ -280,6 +286,9 @@
     <a href="/{{ slug }}{{ '?lang=zh' if lang == 'zh' else '' }}">{{ zh if lang == 'zh' else en }}</a>
     {% endfor %}
   </p>
+  {% elif seo.tool == 'poster' %}
+  <p class="study-links"><a href="/pdf-dpi-checker{{ lang_suffix }}">{{ '另行上传检查图片分辨率' if lang == 'zh' else 'Upload separately for an image resolution check' }}</a>
+  <a href="/pdf-font-embedding-checker{{ lang_suffix }}">{{ '检查字体嵌入' if lang == 'zh' else 'Check font embedding' }}</a></p>
   {% elif seo.tool and not seo.editor %}
   <p class="study-links">
     <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ 'KDP 平装书文件要求' if lang == 'zh' else 'KDP paperback submission guidelines' }}</a>
@@ -305,14 +314,14 @@
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
   </p>
   {% endif %}
-  {% if not seo.study and not print_check %}
+  {% if not seo.study and not print_check and seo.tool != 'poster' %}
   <p class="study-links">
     <a href="/flatten-pdf-transparency-keep-text{{ lang_suffix }}">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
     <a href="/inkcap-vs-printpdfx{{ lang_suffix }}">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">
-    {% if seo.editor %}
+    {% if seo.editor or seo.tool == 'poster' %}
     <span>{{ seo.h1 }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ '返回工具' if lang == 'zh' else 'Back to the tool' }}</a>
     {% elif print_check %}

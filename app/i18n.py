@@ -92,11 +92,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "slug": "split-pdf-spreads",
             "tool": "split",
             "editor": True,
-            "title": "Split PDF Spreads into Single Pages Free | Books & Comics",
-            "meta_description": "Separate two-page layouts down the center. Keep single covers, choose left-to-right or right-to-left reading order and preview the page sequence.",
+            "title": "Split PDF Spreads into Single Pages | A3 to A4, Books & Comics",
+            "meta_description": "Split landscape A3 into two A4 pages or separate InDesign portfolio spreads. Preview reading order, keep single covers and download locally.",
             "eyebrow": "Books, magazines & comics",
             "h1": "Split PDF spreads into single pages",
-            "lead": "Turn two-page layouts into reading order. Keep the covers intact and preview each pair from left to right or right to left.",
+            "lead": "Turn a landscape A3 spread into two A4 pages. Preview a portfolio in reading order and keep single covers intact.",
             "default_preset": "no_bleed_cmyk",
             "steps": "How to check a split book",
             "why_rejected": [
@@ -105,6 +105,14 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "Overlap repeats artwork from across the fold. It does not create new bleed on the outer edges. Check the dimensions against your printer’s template."
             ],
             "faqs": [
+                {
+                    "q": "How can I split an A3 PDF into two A4 pages?",
+                    "a": "Use a 420 × 297 mm landscape page with no overlap. Each half measures 210 × 297 mm. Check for crop marks or extra bleed before splitting."
+                },
+                {
+                    "q": "Can I split an imposed booklet or an InDesign portfolio?",
+                    "a": "For an InDesign portfolio, export as Pages when the source is available. This tool splits adjacent reading pairs. Printer spreads such as 8 | 1 and 2 | 7 need reordering, so request the original single pages."
+                },
                 {
                     "q": "Can I split manga in right-to-left order?",
                     "a": "Yes. The right half is placed first within each pair. Single pages stay in sequence."
@@ -167,14 +175,40 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "research-poster-size-checker": {
+            "slug": "research-poster-size-checker",
+            "tool": "poster",
+            "title": "Research Poster Size Checker | Check PDF Dimensions Free",
+            "meta_description": "Compare a research poster PDF with a conference size or print order. Preview scaling, white space, roll width and estimated image resolution locally.",
+            "eyebrow": "Research poster size checker",
+            "h1": "Will your poster fit the print order?",
+            "lead": "Check the exported PDF against the size you ordered. Preview the fit before sending it to the print desk.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to check a conference poster",
+            "why_rejected": [
+                "Choose the final PDF exported from PowerPoint, Canva or InDesign. The preview uses its visible page area after rotation.",
+                "Enter the print width first, then the height. Check your conference limits separately. Fit keeps the whole design in proportion.",
+                "If the size differs, confirm scaling with the print desk or export again at the requested dimensions. The checker leaves your PDF unchanged."
+            ],
+            "faqs": [
+                {
+                    "q": "Can a 36 × 48 inch poster fit a 36 inch roll?",
+                    "a": "The shorter side fits exactly if rotation is allowed. Leave room for any margins or bleed required by the printer."
+                },
+                {
+                    "q": "What happens when a poster is printed at twice its size?",
+                    "a": "Scaling 18 × 24 in to 36 × 48 in halves the effective image resolution. An image at 300 PPI becomes 150 PPI. Text and vector artwork behave differently."
+                }
+            ]
+        },
         "pdf-page-size-checker": {
             "slug": "pdf-page-size-checker",
             "tool": "size",
-            "title": "PDF Page Size Checker | Dimensions in mm, Inches and Points",
-            "meta_description": "See dimensions in millimeters, inches and points. Identify A4, US Letter and book sizes, and find pages that differ. Your PDF stays on this device for the size check.",
+            "title": "PDF Page Size Checker | Check A4, Letter & Mixed Pages",
+            "meta_description": "Check all PDF pages against A4 or US Letter, allow rotation and set a tolerance in mm. Find wrong page numbers in a thesis or appendix without uploading.",
             "eyebrow": "PDF page size checker",
             "h1": "Check every page size in your PDF",
-            "lead": "Spot a stray Letter page in an A4 document. Group pages by size and see the exact dimensions in millimeters, inches and points.",
+            "lead": "Check every page against A4 or US Letter. Find a mismatched appendix by page number, with dimensions in mm, inches and points.",
             "default_preset": "no_bleed_cmyk",
             "steps": "Which page size should you use?",
             "why_rejected": [
@@ -183,6 +217,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "If a book has one odd page, check its export settings. For artwork that reaches the edge, allow for bleed before resizing."
             ],
             "faqs": [
+                {
+                    "q": "How do I check if all PDF pages are A4?",
+                    "a": "Choose A4 and set your tolerance. A4 is 210 × 297 mm. If a merged appendix uses US Letter, the report lists its page numbers. Check binding margins separately."
+                },
                 {
                     "q": "Can I find a single page with a different size?",
                     "a": "Yes. Pages are grouped by their original paper dimensions before rotation. Each group lists its page numbers."
@@ -773,11 +811,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "slug": "split-pdf-spreads",
             "tool": "split",
             "editor": True,
-            "title": "免费将 PDF 跨页拆成单页｜书籍、杂志和漫画",
-            "meta_description": "沿中线把双页稿拆成单页，可保留独立封面、封底，选择从左到右或从右到左，下载前预览页序。",
+            "title": "PDF 跨页拆成单页｜A3 拆 A4、作品集和漫画",
+            "meta_description": "将横向 A3 拆成两张 A4，或拆分 InDesign 作品集跨页。本机预览页序，保留单页封面并导出。",
             "eyebrow": "书籍、杂志与漫画",
             "h1": "将 PDF 跨页拆为单页",
-            "lead": "从中缝拆开书刊或漫画，保留独立封面和封底。左右两种阅读顺序都能预览。",
+            "lead": "将一张横向 A3 拆为两张 A4。预览作品集阅读顺序，保留单页封面和封底。",
             "default_preset": "no_bleed_cmyk",
             "steps": "如何检查拆页结果？",
             "why_rejected": [
@@ -786,6 +824,14 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "中缝重叠会借用对页的画面，外侧不会自动补出血。请按印厂模板核对成品和出血尺寸。"
             ],
             "faqs": [
+                {
+                    "q": "怎样把一页 A3 拆成两页 A4？",
+                    "a": "使用 420 × 297 毫米的横向页面，重叠设为零。两半各为 210 × 297 毫米。先检查是否带有裁切标记或额外出血。"
+                },
+                {
+                    "q": "已拼版的小册子和 InDesign 作品集都能拆吗？",
+                    "a": "有 InDesign 源文件时优先按单页导出。本工具适用于连续阅读的对页。第 8 页与 1 页、第 2 页与 7 页拼在一起的印刷拼版需要重新排序，请索取原始单页。"
+                },
                 {
                     "q": "支持从右往左读的漫画吗？",
                     "a": "支持。选择从右到左后，每组先输出右半页，保留的单页仍在原位置。"
@@ -848,14 +894,40 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "research-poster-size-checker": {
+            "slug": "research-poster-size-checker",
+            "tool": "poster",
+            "title": "学术海报尺寸检测｜免费核对 PDF 尺寸与打印比例",
+            "meta_description": "本地查看学术海报 PDF，将尺寸与会议或打印订单对照，预览缩放、留白、纸卷宽度和估算分辨率。",
+            "eyebrow": "学术海报尺寸检测",
+            "h1": "你的海报符合打印尺寸吗？",
+            "lead": "把导出的 PDF 与订单尺寸对照，交印前先看打印比例、留白和纸卷能否容纳。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "学术会议海报如何核对尺寸",
+            "why_rejected": [
+                "选择 PowerPoint、Canva 或 InDesign 导出的最终 PDF。预览按旋转后的可见页面计算。",
+                "先填打印宽度，再填高度。等比适配会保留整张海报，会议的展板上限还需另外核对。",
+                "尺寸不一致时，请与印刷中心确认缩放要求，或按目标尺寸重新导出。本工具不会改动文件。"
+            ],
+            "faqs": [
+                {
+                    "q": "36 英寸纸卷能印 36 × 48 英寸的海报吗？",
+                    "a": "允许旋转排纸时短边刚好可放下。请另行确认设备不可印区域及出血要求。"
+                },
+                {
+                    "q": "海报尺寸放大一倍会发生什么？",
+                    "a": "18 × 24 英寸放大到 36 × 48 英寸，位图有效分辨率减半，300 PPI 变为 150 PPI。文字和矢量图形不适用此估算。"
+                }
+            ]
+        },
         "pdf-page-size-checker": {
             "slug": "pdf-page-size-checker",
             "tool": "size",
-            "title": "PDF 页面尺寸检测｜毫米、英寸与点数",
-            "meta_description": "本机识别 A4、美国 Letter 和常用开本，同时显示毫米、英寸和点数。按尺寸分组，找出不同大小的页面，无需上传。",
+            "title": "PDF 页面尺寸检测｜检查 A4、Letter 和混合尺寸",
+            "meta_description": "无需上传，检查 PDF 每页是否符合 A4 或 Letter，支持方向与毫米误差设置，找出论文及附录中的异常页码。",
             "eyebrow": "PDF 页面尺寸检测",
             "h1": "找出 PDF 里尺寸不同的页面",
-            "lead": "按纸张尺寸自动分组，列出对应页码。毫米、英寸和点数同时显示，A4 文档中混入的 Letter 纸也能一眼找到。",
+            "lead": "按 A4 或美式 Letter 逐页核对，定位论文和附录中不符合要求的页码，查看毫米、英寸和点数。",
             "default_preset": "no_bleed_cmyk",
             "steps": "如何核对印刷尺寸",
             "why_rejected": [
@@ -864,6 +936,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "若只有某一页尺寸不同，先检查该页导出设置。图案延伸到纸边时，应在调整尺寸前确认出血。"
             ],
             "faqs": [
+                {
+                    "q": "如何确认论文每一页都是 A4？",
+                    "a": "选择 A4 并设定误差。A4 为 210 × 297 毫米。合并的附录若混有 Letter，结果会列出异常页码。装订边距需另外检查。"
+                },
                 {
                     "q": "能找出单独一页的尺寸问题吗？",
                     "a": "可以。按旋转前的原始纸张尺寸分组，每组列出对应页码。"

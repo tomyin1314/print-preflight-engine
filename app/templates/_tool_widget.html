@@ -69,7 +69,7 @@
     <p class="dropzone-sub" id="upload-limits">{% if specialty %}{{ max_upload_mb }} MB · {{ '最多 ' ~ max_pages ~ ' 页' if cn else max_pages ~ ' pages max' }}{% elif kdp_cover %}{{ max_upload_mb }} MB · {{ '单页整封 · 上传后 ' if cn else 'One cover page · Deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除' if cn else 'h of upload' }}{% else %}{{ t.drop_sub_2 }}{% endif %}</p>
   </div>
   <p class="upload-trust" id="upload-privacy">{% if specialty %}
-    {% if tool == 'size' %}{{ '尺寸以旋转前的原始纸张为准。' if cn else 'Paper sizes are measured before rotation.' }}
+    {% if tool == 'size' %}{{ '选择 PDF 后设置目标尺寸，原始尺寸按旋转前显示。' if cn else 'Choose a target after opening a PDF. Raw dimensions are shown before rotation.' }}
     {% else %}{{ '上传后 ' ~ ttl_hours ~ ' 小时内删除，不用于 AI 训练。' if cn else 'Uploads deleted within ' ~ ttl_hours ~ ' hours. No AI training.' }}{% endif %}
     {% else %}{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}{% endif %}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
@@ -78,6 +78,12 @@
   <div class="print-start">
     <div class="print-picker">
       {{ file_entry }}
+      {% if tool == 'size' %}
+      <details class="paper-demo">
+        <summary>{{ '用混合尺寸的论文试查' if cn else 'Try a thesis with mixed page sizes' }}</summary>
+        <p>{{ '示例 · 第 1、2 页为 A4，第 3 页为 Letter。第 2 页已横放。' if cn else 'Sample · A4 pages 1–2 and a Letter appendix on page 3. Page 2 is landscape.' }}</p>
+      </details>
+      {% endif %}
       {% if canva_export %}{{ sample_button }}{% endif %}
     </div>
     <aside class="print-example">
@@ -171,6 +177,36 @@
   <script src="/static/layout.js"></script>
 
   </div>
+  {% if tool == 'size' %}
+  <template id="paper-target">
+    <div class="paper-review">
+      <label>{{ '目标纸张' if cn else 'Target paper' }}
+        <select data-paper>
+          <option value="210,297">A4</option>
+          <option value="215.9,279.4">US Letter</option>
+          <option value="297,420">A3</option>
+          <option value="148,210">A5</option>
+          <option value="215.9,355.6">US Legal</option>
+        </select>
+      </label>
+      <label>{{ '页面方向' if cn else 'Orientation' }}
+        <select data-orientation>
+          <option value="any">{{ '横竖均可' if cn else 'Either' }}</option>
+          <option value="portrait">{{ '仅竖版' if cn else 'Portrait' }}</option>
+          <option value="landscape">{{ '仅横版' if cn else 'Landscape' }}</option>
+        </select>
+      </label>
+      <label>{{ '允许误差' if cn else 'Tolerance' }}
+        <select data-mm>
+          {% for v in [0.1,0.5,1,2,3] %}<option value="{{ v }}" {{ 'selected' if v == 1 }}>±{{ v }} mm</option>{% endfor %}
+        </select>
+      </label>
+      <p role="status"></p>
+      <small>{{ '按旋转后的纸张尺寸核对，不检查论文页边距。' if cn else 'Checks paper after rotation. Thesis margins are separate.' }}</small>
+      <a href="/make-pdf-pages-same-size{{ lang_suffix }}" hidden>{{ '重新选择文件，统一纸张尺寸' if cn else 'Choose your file again to resize pages' }} →</a>
+    </div>
+  </template>
+  {% endif %}
   <dialog id="local-check" aria-labelledby="local-heading">
     <div class="local-head">
       <span>{{ '本机预检 · 未上传' if cn else 'On this device · Nothing uploaded' }}</span>

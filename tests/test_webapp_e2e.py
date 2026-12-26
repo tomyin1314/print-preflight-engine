@@ -1280,16 +1280,19 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 15
-                    assert links.count("?lang=zh") == (15 if url == zh else 0)
+                    assert links.count("<a ") == 16
+                    assert links.count("?lang=zh") == (16 if url == zh else 0)
                     for slug in (
                         "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
                         "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
+                        "research-poster-size-checker", "split-pdf-spreads",
                     ):
                         assert f'href="/{slug}' in links
-                        assert urls[url.split("?")[0] + slug + ("?lang=zh" if url == zh else "")] == "2026-12-26"
+                        academic = slug in ("research-poster-size-checker", "pdf-page-size-checker", "split-pdf-spreads")
+                        expected = "2026-12-27" if academic else "2026-12-26"
+                        assert urls[url.split("?")[0] + slug + ("?lang=zh" if url == zh else "")] == expected
                 if path in ("/", "/kdp-cover-size-checker"):
-                    assert urls[url] == "2026-12-26"
+                    assert urls[url] == ("2026-12-27" if path == "/" else "2026-12-26")
         assert "hreflang=" not in client.get("/redeem").text
 
 
@@ -1402,7 +1405,7 @@ def test_page_editor_print_copies(tmp_path):
                 with pikepdf.open(target) as pdf:
                     assert not pdf.check_pdf_syntax()
                 assert page.is_visible("#ed-next")
-                sample = page.inner_text("#ed-name") == "TIDELINES.pdf"
+                sample = page.inner_text("#ed-name") in ("TIDELINES.pdf", "TIDELINES-A3.pdf")
                 assert page.is_visible("#ed-own") == sample
                 assert page.is_visible("#ed-check") != sample
                 assert page.inner_text("#ed-output")
@@ -1488,6 +1491,13 @@ def test_page_editor_print_copies(tmp_path):
                 assert "retained" in doc[0].get_text()
 
             page.goto("https://inkcap.test/split-pdf-spreads?lang=en")
+            page.click("#ed-a3")
+            with download() as a3:
+                assert len(a3) == 2
+                for half in a3:
+                    assert half.rect.width * 25.4 / 72 == pytest.approx(210, abs=.01)
+                    assert half.rect.height * 25.4 / 72 == pytest.approx(297, abs=.01)
+            page.click("#ed-reset")
             with fitz.open() as src:
                 for title in ["Front", "Inside", "Back"]:
                     sheet = src.new_page(width=760, height=544)
@@ -1577,9 +1587,27 @@ def test_print_tools_in_browser(tmp_path):
             assert not page.is_visible("#local-upload")
             page.click("#local-close")
             page.set_input_files("#pdf-input", sample)
+            assert "0/1" in page.inner_text("#local-result .paper-review p")
             dims = page.inner_text(".paper-groups")
             assert "432 × 648 pt" in dims and "152.4 × 228.6 mm" in dims
             page.click("#local-close")
+            page.click(".paper-demo summary")
+            assert "2/3" in page.inner_text(".paper-demo .paper-review p")
+            page.select_option(".paper-demo [data-orientation]", "portrait")
+            assert "1/3" in page.inner_text(".paper-demo .paper-review p")
+            page.goto("https://inkcap.test/research-poster-size-checker")
+            assert page.inner_text("#po-scale") == "200%"
+            assert page.inner_text("#po-resolution") == "150"
+            page.set_input_files("#po-file", sample)
+            page.locator("#po-canvas").wait_for()
+            assert page.inner_text("#po-original") == "6 × 9 in"
+            assert page.inner_text("#po-resolution") == "—"
+            page.select_option("#po-size", "48,72")
+            assert page.is_visible("#po-width.warn")
+            page.fill("#po-w", "0")
+            assert page.is_hidden("#po-paper")
+            page.click("#po-reset")
+            assert page.is_visible("#po-example")
             assert not uploads
             for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI"),
                                 ("pdf-cmyk-checker", "RGB"),

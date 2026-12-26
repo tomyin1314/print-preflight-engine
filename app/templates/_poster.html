@@ -1,0 +1,77 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/poster.css">
+<section data-tool="poster" class="tool-shell poster" id="preflight-tool" aria-label="{{ seo.h1 }}">
+  <div class="po-pick">
+    <div>
+      <input id="po-file" type="file" accept=".pdf,application/pdf" hidden>
+      <button type="button" id="po-choose" class="primary">{{ '选择海报 PDF' if cn else 'Choose poster PDF' }}</button>
+      <span>{{ '或拖入一份单页 PDF · 最大 50 MB' if cn else 'or drop a single-page PDF · 50 MB max' }}</span>
+    </div>
+    <button id="po-reset" type="button">{{ '恢复示例' if cn else 'Reset sample' }}</button>
+  </div>
+  <p id="po-error" role="alert" hidden></p>
+  <div class="po-layout">
+    <div class="po-sheet">
+      <div class="po-row"><strong id="po-name" dir="auto"></strong><span id="po-badge"></span></div>
+      <div class="po-stage">
+        <div id="po-paper">
+          <div id="po-art">
+            <canvas id="po-canvas" hidden></canvas>
+            <svg id="po-example" viewBox="0 0 300 400" aria-label="Coastal research poster" role="img">
+              <rect width="300" height="400" fill="#fffaed"/>
+              <g fill="#103f37" font-family="Georgia,serif">
+                <text x="18" y="23" font-family="monospace" font-size="8" letter-spacing="1.5">COASTAL STUDIES    /    04</text>
+                <text x="18" y="60" font-size="31">Changing tides</text>
+                <text x="19" y="77" font-size="10">Seasonal variation in coastal water levels</text>
+                <rect x="18" y="91" width="264" height="151" fill="#f5dfaf"/>
+                <circle cx="203" cy="145" r="37" fill="#db6336"/>
+                <path d="M18 171 Q63 146 135 178 T282 153 V242H18Z" fill="#70b5ad"/>
+                <path d="M18 195 Q70 227 138 185 T282 190 V242H18Z" fill="#155e59"/>
+                {% for i in range(7) %}<path d="M18 {{ 197+i*6 }} q50 19 122 -3 t142 0" stroke="#bce6ce" stroke-width=".85" fill="none"/>{% endfor %}
+                <text x="18" y="268" font-size="14">01   Observations</text>
+                <text x="158" y="268" font-size="14">02   Results</text>
+                {% for i in range(8) %}<rect x="19" y="{{ 280+i*7 }}" width="{{ 88 if i in (3,7) else 117 }}" height="2" fill="#7d9990"/>{% endfor %}
+                {% for h in [20,27,36,29,38,42,49,45,51] %}<rect x="{{ 159+loop.index0*14 }}" y="{{ 335-h }}" width="9" height="{{ h }}" fill="{{ '#d46133' if loop.last else '#327b6a' }}"/>{% endfor %}
+                <path d="M18 353H282" stroke="#154137"/>
+                <text x="18" y="378" font-size="9" font-family="monospace" letter-spacing="1.2">FIELD NOTES   /   VOL. 06</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="po-row"><span>{{ '可见页面' if cn else 'Visible page' }}</span><strong id="po-original"></strong></div>
+      <div class="po-row"><span>{{ '等比打印' if cn else 'Fitted artwork' }}</span><strong id="po-fitted"></strong></div>
+    </div>
+    <div class="po-settings">
+      <label>{{ '目标尺寸 · 宽 × 高' if cn else 'Print size · width × height' }}
+        <select id="po-size">
+          {% for v,name in [('24,36','24 × 36 in'),('36,48','36 × 48 in'),('48,72','48 × 72 in'),('32,40','32 × 40 in'),('A0','A0 · 841 × 1189 mm'),('A1','A1 · 594 × 841 mm'),('A2','A2 · 420 × 594 mm'),('custom','自定义' if cn else 'Custom')] %}
+          <option value="{{ v }}" {{ 'selected' if v == '36,48' }}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="po-fields">
+        <label>{{ '宽' if cn else 'Width' }}<input id="po-w" type="number" min="0.01" step="any" value="36"></label>
+        <button id="po-swap" title="{{ '交换宽高' if cn else 'Swap width and height' }}" aria-label="{{ '交换宽高' if cn else 'Swap width and height' }}">⇄</button>
+        <label>{{ '高' if cn else 'Height' }}<input id="po-h" type="number" min="0.01" step="any" value="48"></label>
+        <label>{{ '单位' if cn else 'Units' }}<select id="po-unit"><option>in</option><option>mm</option></select></label>
+      </div>
+      <div class="po-pair">
+        <label>{{ '纸卷宽度' if cn else 'Roll width' }}
+          <select id="po-roll"><option value="0">{{ '不限' if cn else 'Any' }}</option>{% for n in [36,42,44] %}<option value="{{ n }}" {{ 'selected' if n == 36 }}>{{ n }} in</option>{% endfor %}</select>
+        </label>
+        <label>{{ '原图 PPI（选填）' if cn else 'Source PPI (optional)' }}<input type="number" id="po-ppi" min="1" max="9999" value="300" placeholder="—"></label>
+      </div>
+      <div class="po-result" aria-live="polite">
+        <b id="po-verdict"></b>
+        <div id="po-metrics"><div>{{ '等比缩放' if cn else 'Fit scale' }}<strong id="po-scale"></strong></div><div>{{ '预计图像 PPI' if cn else 'Est. image PPI' }}<strong id="po-resolution"></strong></div></div>
+        <div id="po-quality"></div>
+        <div id="po-margin"></div>
+        <div id="po-width"></div>
+      </div>
+      <small>{{ 'PPI 按输入的原稿有效分辨率估算。假定纸卷允许旋转，未扣设备边距。' if cn else 'PPI is estimated from your input. Roll fit assumes rotation is allowed and excludes printer margins.' }}</small>
+    </div>
+  </div>
+</section>
+<noscript>{{ "请启用 JavaScript 以检查海报。" if cn else "Enable JavaScript to check a poster." }}</noscript>
+<script defer src="/static/poster.js"></script>
