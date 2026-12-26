@@ -1255,6 +1255,34 @@ def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
     assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
 
 
+def test_localized_sitemap_and_issue_links(tmp_path):
+    import xml.etree.ElementTree as ET
+    from app.i18n import SEO_COPY
+
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        root = ET.fromstring(client.get("/sitemap.xml").raise_for_status().content)
+        urls = {item.findtext("{*}loc"): item.findtext("{*}lastmod") for item in root}
+        paths = ["/", "/pricing", "/privacy", "/terms", *("/" + key for key in SEO_COPY["en"])]
+        assert len(root) == len(urls) == 2 * len(paths)
+        for path in paths:
+            en = "https://inkcap.test" + path
+            zh = en + "?lang=zh"
+            for url in (en, zh):
+                assert url in urls
+                client.cookies.clear()
+                html = client.get(url).raise_for_status().text
+                assert f'rel="canonical" href="{url}"' in html
+                for language, target in (("en", en), ("zh-CN", zh), ("x-default", en)):
+                    assert f'hreflang="{language}" href="{target}"' in html
+                if path == "/":
+                    links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
+                    assert links.count("<a ") == 6
+                    assert links.count("?lang=zh") == (6 if url == zh else 0)
+                if path in ("/", "/kdp-cover-size-checker"):
+                    assert urls[url] == "2026-12-26"
+        assert "hreflang=" not in client.get("/redeem").text
+
+
 def test_kdp_cover_checker_routes(tmp_path):
     path = "/kdp-cover-size-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
@@ -1265,7 +1293,8 @@ def test_kdp_cover_checker_routes(tmp_path):
             home = client.get(f"/?lang={lang}").text
             assert f'href="{path}"' in home and 'id="kdp-cover"' not in home
             page = client.get(f"{path}?lang={lang}").raise_for_status().text
-            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="kdp-cover"') < page.index('id="upload-panel"')
             assert label in page and "12.7004" in page and "FAQPage" in page
@@ -1281,7 +1310,8 @@ def test_mixam_ink_checker_uses_own_guidance_and_keeps_technical_preset(tmp_path
         for lang, label in (("en", "Find pages above 250%"), ("zh", "峰值超过 250%")):
             assert f'href="{path}"' in client.get(f"/?lang={lang}").text
             page = client.get(f"{path}?lang={lang}").text
-            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="mixam-ink"') < page.index('id="upload-panel"')
             assert 'id="mixam-report"' in page and label in page
@@ -1299,7 +1329,8 @@ def test_lulu_bleed_checker_routes_and_attribution(tmp_path):
         for lang, label in (("en", "Compare page 1"), ("zh", "非敏感内页")):
             assert f'href="{path}"' in client.get(f"/?lang={lang}").text
             page = client.get(f"{path}?lang={lang}").text
-            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="lulu-size"') < page.index('id="upload-panel"')
             assert 'id="lulu-report"' in page and label in page
@@ -1317,7 +1348,8 @@ def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
         for lang, prompt in (("en", "Drop a map"), ("zh", "拖入一页")):
             assert f'href="{path}"' in client.get(f"/?lang={lang}").text
             page = client.get(f"{path}?lang={lang}").text
-            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert prompt in page and "240%" in page
             assert "help.drivethrupartners.com" in page
@@ -1336,7 +1368,8 @@ def test_ingram_rejection_checker_starts_with_notice_and_keeps_attribution(tmp_p
         assert 'open data-ingram' not in home
         for lang in ("en", "zh"):
             page = client.get(f"{path}?lang={lang}").text
-            assert f'rel="canonical" href="https://inkcap.test{path}"' in page
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'id="notice-panel" open data-ingram' in page
             assert page.count('id="notice-input"') == page.count('id="pdf-input"') == 1
             assert page.index('id="notice-input"') < page.index('id="upload-panel"')
@@ -1638,6 +1671,24 @@ def test_local_check_requires_explicit_upload(tmp_path, path):
             page.goto("https://inkcap.test" + path)
             if path != "/":
                 assert page.inner_text("#cover-target") == "—"
+                page.click("#cover-example")
+                assert "Width short by 0.25 in" in page.inner_text("#cover-analysis")
+                assert "0.125 in bleed" in page.inner_text("#cover-analysis")
+                assert page.input_value("#cover-mode") == "paper"
+                page.click("#cover-apply")
+                assert page.inner_text("#cover-target") == "12.75 × 9.25 in"
+                assert page.locator("#cover-result").is_hidden()
+                assert page.locator("#cover-next").is_hidden()
+                for invalid in ("expected cover size 1x2", "expected cover size is 45x20 but submitted file size is 12x9",
+                                "expected cover size is 12x9 cm but submitted file size is 10x9 cm"):
+                    page.fill("#cover-error", invalid)
+                    assert page.locator("#cover-apply").is_hidden()
+                page.fill("#cover-error", "Your expected cover size is 12,75 × 9,25 but the submitted file size is 12.50 X 9.25.")
+                assert "Check the spine" in page.inner_text("#cover-analysis")
+                page.click("#cover-reset")
+                assert page.inner_text("#cover-analysis") == ""
+                assert page.inner_text("#cover-target") == "12.75 × 9.25 in"
+                page.select_option("#cover-mode", "paper")
                 page.fill("#cover-pages", "199")
                 assert "200" in page.inner_text("#cover-note")
                 for stock, width in (("cream", 12.75), ("ground", 12.72), ("premium", 12.7194),

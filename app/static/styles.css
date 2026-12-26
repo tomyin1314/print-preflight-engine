@@ -515,6 +515,20 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #local-check button:focus-visible { outline:2px solid #16583f; outline-offset:3px; }
 #local-close { margin-top:12px; }
 
+.issue-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 20px; margin:14px 0 0; }
+.issue-links a { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.9rem; line-height:1.35; color:#15543d; font-weight:600; text-decoration:none; }
+.issue-links a::after { content:"›"; font-size:1.15rem; }
+.issue-links a:hover { text-decoration:underline; text-underline-offset:3px; }
+@media (max-width:760px) { .issue-links { grid-template-columns:1fr 1fr; column-gap:12px; } }
+.cover-message { grid-column:1/-1; background:#f4faf6; padding:16px; border:1px solid #acc9bb; border-radius:10px; }
+#kdp-cover .cover-message label { font-size:1rem; color:#174d45; }
+#cover-help { font-size:.86rem; color:var(--muted); margin:3px 0 9px; }
+#cover-error { display:block; font:inherit; font-size:1rem; width:100%; padding:10px; line-height:1.4; border:1px solid #92af9f; border-radius:6px; resize:vertical; }
+.cover-actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; }
+.cover-message button { white-space:normal; max-width:100%; }
+.cover-message [hidden] { display:none; }
+#cover-analysis:not(:empty) { margin-top:12px; color:#174d45; font-size:.94rem; white-space:pre-line; overflow-wrap:anywhere; }
+#cover-apply { margin-top:10px; }
 #kdp-cover { display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; align-items:stretch; margin:8px 0 18px; }
 #kdp-cover > *, .cover-pair > * { min-width:0; }
 #kdp-cover label { display:block; font-size:.88rem; font-weight:600; }

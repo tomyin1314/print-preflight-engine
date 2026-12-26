@@ -1,5 +1,17 @@
 {% set cn = lang == 'zh' %}
 <section id="kdp-cover" aria-label="{{ 'KDP 整封尺寸' if cn else 'KDP cover dimensions' }}">
+  <div class="cover-message">
+    <label for="cover-error">{{ '粘贴 KDP 封面尺寸报错（英文）' if cn else 'Paste your KDP cover size error' }}</label>
+    <p id="cover-help">{{ '仅在浏览器内解析，请先移除个人信息。' if cn else 'Remove personal details first. Your message stays in this tab.' }}</p>
+    <textarea id="cover-error" rows="2" maxlength="1500" autocomplete="off" spellcheck="false" aria-describedby="cover-help" placeholder="Your expected cover size is … but the submitted file size is …"></textarea>
+    <div class="cover-actions">
+      <button id="cover-example" type="button" class="btn-ghost">{{ '试用示例' if cn else 'Try an example' }}</button>
+      <button id="cover-reset" type="button" class="btn-ghost" hidden>{{ '清空报错' if cn else 'Clear message' }}</button>
+    </div>
+    <div id="cover-analysis" role="status" aria-live="polite"></div>
+    <button id="cover-apply" type="button" class="btn-primary" hidden>{{ '使用目标尺寸核对 PDF' if cn else 'Use expected size for PDF check' }}</button>
+    <noscript>{{ '请开启 JavaScript 以计算尺寸差异。' if cn else 'Enable JavaScript to compare dimensions.' }}</noscript>
+  </div>
   <div class="cover-inputs">
     <label>{{ '核对方式' if cn else 'Cover settings' }}
       <select id="cover-mode">
@@ -59,4 +71,4 @@
     </div>
   </div>
 </section>
-<script src="/static/kdp-cover.js?v=cover2"></script>
+<script src="/static/kdp-cover.js?v=seo1"></script>

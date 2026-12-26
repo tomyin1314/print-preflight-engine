@@ -52,10 +52,14 @@ window.inkCapCover = (() => {
     if (count !== 1)
       return {state:"multipage", text:say("Found " + count + " pages. Export the entire cover as one page.", "检测到 " + count + " 页。请将整封合并导出为一页。")};
     if (!size) return {state:"no_target", text:note};
-    const prefix = say("Expected ", "目标 ") + pair(size) + ". ";
     if (rotated.length || cropped.length)
-      return {state:"mismatch", text:prefix + say("Check rotation and cropping. Export a flat page without rotation or a different CropBox before comparing.",
+      return {state:"mismatch", text:say("Expected ", "目标 ") + pair(size) + ". " + say("Check rotation and cropping. Export a flat page without rotation or a different CropBox before comparing.",
         "页面含旋转或裁切设置，请先导出未旋转且裁切范围与纸张一致的单页，再进行核对。")};
+    return compareSizes(first, size, get("mode").value === "paper");
+  }
+
+  function compareSizes(first, size, checkBleed) {
+    const prefix = say("Expected ", "目标 ") + pair(size) + ". ";
     // A display threshold for rounded PDF coordinates, not a KDP tolerance.
     const [dw,dh] = first.map((n,i) => n - size[i]);
     const same = d => Math.abs(d) < 0.001 - 1e-9;
@@ -71,8 +75,8 @@ window.inkCapCover = (() => {
     let hint = say("Resize your canvas in the source file.", "请在源文件调整画布大小。");
     if (same(first[0] - size[1]) && same(first[1] - size[0]))
       hint = say("Width and height are reversed. Check orientation.", "宽高颠倒，请检查导出方向。");
-    else if (get("mode").value === "paper" && same(dw + 0.25) && same(dh + 0.25))
-      hint = say("Check for missing outer bleed.", "请核对是否漏加外围出血。");
+    else if (checkBleed && same(dw + 0.25) && same(dh + 0.25))
+      hint = say("For a paperback, check for missing 0.125 in bleed on each outer edge.", "若是平装书，请核对是否漏加四周各 0.125 英寸的出血。");
     else if (same(dh))
       hint = say("Check the spine, final page count and paper type.", "请核对书脊、最终页数和纸张。");
     return {state:"mismatch", text:prefix + diff(dw,0) + " · " + diff(dh,1) + ". " + hint};
@@ -95,7 +99,59 @@ window.inkCapCover = (() => {
       return message + say(" Close this dialog to edit the settings — your PDF stays ready below for a one-click free check.", " 关闭弹窗填写页数即可自动比对；所选 PDF 会暂留在下方，无需重选即可一键免费检查。");
     return message;
   }
-  panel.addEventListener("input", refresh);
+  // A pasted rejection is never a measured PDF. Only copy its target on request.
+  const message = get("error");
+  const apply = get("apply");
+  const sample = "Your expected cover size is 12.750 x 9.250 but the submitted file size is 12.500 x 9.000.";
+  const value = String.raw`(\d{1,2}(?:[.,]\d{1,6})?)`;
+  const unit = String.raw`(?:["″”]|inches\b|in\b\.?)?`;
+  const dimensions = new RegExp(
+    String.raw`\b(expected cover|submitted file) size\s*(?:is\s*)?:?\s*` +
+    value + String.raw`\s*` + unit + String.raw`\s*(?:x|×|by)\s*` +
+    value + String.raw`(?!\d|[.,]\d)(?:\s*(?:["″”]|inches\b|in\b\.?))?(?!\s*(?:mm|cm|px|millimeters?|centimeters?|pixels?)\b)`, "gi");
+  function parseMessage() {
+    const text = message.value.trim();
+    get("reset").hidden = !text;
+    get("example").hidden = !!text;
+    const matches = Array.from(text.matchAll(dimensions));
+    const valid = matches.length === 2 && /^expected/i.test(matches[0][1]) && /^submitted/i.test(matches[1][1]);
+    const sizes = matches.map(m => m.slice(2).map(v => Number(v.replace(",", "."))));
+    const result = get("analysis");
+    apply.hidden = true;
+    if (!valid || sizes.some(size => size.some(n => n < 0.001 || n > 24))) {
+      result.textContent = text ? say("Paste one complete KDP message with the expected cover size and submitted file size in inches, or enter the target below.",
+        "请粘贴一条完整的英文报错，包含目标和提交尺寸（英寸），或在下方手动填写目标。") : "";
+      return;
+    }
+    const [expected, submitted] = sizes;
+    const comparison = compareSizes(submitted, expected, true);
+    result.textContent = say("Submitted ", "提交尺寸 ") + pair(submitted) + "\n" + comparison.text;
+    apply.hidden = false;
+    return expected;
+  }
+  message.addEventListener("input", parseMessage);
+  get("example").addEventListener("click", () => {
+    message.value = sample;
+    parseMessage();
+  });
+  get("reset").addEventListener("click", () => {
+    message.value = "";
+    parseMessage();
+    message.focus();
+  });
+  apply.addEventListener("click", () => {
+    const expected = parseMessage();
+    if (!expected) return;
+    get("mode").value = "exact";
+    get("width").value = expected[0];
+    get("height").value = expected[1];
+    refresh();
+    get("width").focus();
+  });
+  window.addEventListener("pageshow", parseMessage);
+  panel.addEventListener("input", event => {
+    if (event.target !== message) refresh();
+  });
   window.addEventListener("pageshow", refresh);
   refresh();
   const api = data => {

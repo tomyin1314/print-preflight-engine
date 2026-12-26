@@ -5,12 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ meta_description }}" />
-  <link rel="canonical" href="{{ public_base_url }}{{ canonical_path }}" />
+  {% set english_url = public_base_url ~ canonical_path %}
+  {% set chinese_url = english_url ~ '?lang=zh' %}
+  <link rel="canonical" href="{{ chinese_url if lang == 'zh' else english_url }}" />
+  {% if canonical_path != '/redeem' %}
+  <link rel="alternate" hreflang="en" href="{{ english_url }}" />
+  <link rel="alternate" hreflang="zh-CN" href="{{ chinese_url }}" />
+  <link rel="alternate" hreflang="x-default" href="{{ english_url }}" />
+  {% endif %}
   <meta property="og:title" content="{{ page_title }}" />
   <meta property="og:description" content="{{ meta_description }}" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=appsumo2" />
+  <link rel="stylesheet" href="/static/styles.css?v=seo1" />
   {% if json_ld_json %}
   <script type="application/ld+json">{{ json_ld_json | safe }}</script>
   {% endif %}

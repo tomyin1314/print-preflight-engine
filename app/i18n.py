@@ -36,11 +36,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
         "kdp-cover-size-checker": {
             "slug": "kdp-cover-size-checker",
-            "title": "KDP Cover Size Checker | Compare Your PDF & Calculate Spine Width",
-            "meta_description": "KDP says your cover size is wrong? Check a full cover PDF in your browser. Calculate paperback spine width or compare with KDP’s expected size for a hardcover.",
+            "title": "KDP Cover Size Checker | Fix Expected Cover Size Errors",
+            "meta_description": "Paste KDP’s expected cover size error to compare the submitted file size and find the difference. Check your PDF or calculate paperback spine width for free.",
             "eyebrow": "KDP · PRINT COVERS",
-            "h1": "Does your cover PDF fit KDP?",
-            "lead": "Calculate the full spread or enter KDP’s expected size. Check width and height locally first, then optionally run a free KDP check for low-DPI images, unembedded fonts, transparency and ink.",
+            "h1": "Fix a KDP cover size mismatch",
+            "lead": "Paste the size error from KDP to see how much to adjust your cover. You can also calculate the spine width or check your PDF on this device.",
             "default_preset": "no_bleed_cmyk",
             "steps": "How to fix a KDP cover size mismatch",
             "why_rejected": [
@@ -49,6 +49,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "Adjust the canvas in the original design. Extend the artwork to the bleed edge, remove template guides and crop marks, then check the new PDF in KDP Print Previewer."
             ],
             "faqs": [
+                {"q": "Why does KDP say “Your expected cover size is … but the submitted file size is …”?",
+                 "a": "KDP compares the full cover PDF with your print settings. If it expects 12.75 × 9.25 in and your file is 12.50 × 9.00 in, both sides are 0.25 in short. For a paperback, check for 0.125 in bleed on all four outer edges. If only the width differs, check the page count and paper stock before resizing."},
                 {"q": "What size is a 6 × 9 paperback cover with 200 pages?",
                  "a": "With black ink on white paper the spine is 0.4504 in and the complete spread is 12.7004 × 9.25 in. Cream paper changes the same book to 12.75 × 9.25 in."},
                 {"q": "How do I check a hardcover or custom trim size?",
@@ -462,11 +464,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "zh": {
         "kdp-cover-size-checker": {
             "slug": "kdp-cover-size-checker",
-            "title": "KDP 封面尺寸检查｜本机比对 PDF 与计算平装书脊宽度",
-            "meta_description": "KDP 提示封面尺寸不符？用开本、纸张和内页数计算平装整封尺寸，或输入精装模板要求，在浏览器里核对 PDF 宽高偏差，无需上传。",
+            "title": "KDP 封面尺寸检查｜解析尺寸不符报错，计算书脊宽度",
+            "meta_description": "粘贴 KDP 封面尺寸英文报错，核对目标和提交文件的宽高差值，排查出血与书脊问题。也可在本机检查 PDF 尺寸，免费计算平装书脊宽度。",
             "eyebrow": "KDP · 纸质书封面",
-            "h1": "封面 PDF 符合 KDP 的尺寸要求吗？",
-            "lead": "计算平装整封尺寸，或输入 KDP 目标宽高。先在本机免费核对偏差，再按需一键免费检查图片清晰度、字体嵌入、透明层与墨量。",
+            "h1": "排查 KDP 封面尺寸不符",
+            "lead": "粘贴 KDP 英文报错，查看封面宽高要调整多少。也可以计算书脊宽度，或在本机核对 PDF 尺寸。",
             "default_preset": "no_bleed_cmyk",
             "steps": "怎样处理 KDP 封面尺寸不符",
             "why_rejected": [
@@ -475,6 +477,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "在源文件中调整画布，背景延伸至出血边缘，移除模板辅助线及裁切标记。重新导出后请在 KDP 印刷预览器中核对。"
             ],
             "faqs": [
+                {"q": "KDP 提示目标尺寸与上传的封面不符，应该改哪里？",
+                 "a": "例如 KDP 要求 12.75 × 9.25 英寸，提交文件为 12.50 × 9.00 英寸，宽高各少 0.25 英寸。平装书先核对整封外围四边是否各留了 0.125 英寸出血。若只有宽度不符，先核对内页数和纸张类型，再调整画布。"},
                 {"q": "6 × 9 英寸、200 页的平装书，整封多大？",
                  "a": "黑白白纸的书脊宽度为 0.4504 英寸，整封为 12.7004 × 9.25 英寸。改用米色纸后，整封为 12.75 × 9.25 英寸。"},
                 {"q": "怎样检查精装书或自定义开本？",

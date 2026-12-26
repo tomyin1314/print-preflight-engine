@@ -537,7 +537,22 @@ def create_app(
     @app.get("/sitemap.xml")
     async def sitemap_xml():
         paths = ["/", "/pricing", *("/" + slug for slug in SEO_COPY["en"]), "/privacy", "/terms"]
-        urls = "\n".join(f"  <url><loc>{cfg.public_base_url}{p}</loc></url>" for p in paths)
+        # Use verified content release dates only, never the request date.
+        updated = {
+            "/": "2026-12-26",
+            "/kdp-cover-size-checker": "2026-12-26",
+            "/fix-ingramspark-icc-profile-rejected": "2026-12-23",
+            "/pricing": "2026-12-24",
+            "/?lang=zh": "2026-12-26",
+            "/kdp-cover-size-checker?lang=zh": "2026-12-26",
+            "/pricing?lang=zh": "2026-12-24",
+        }
+        entries = []
+        for path in paths:
+            for url in (path, f"{path}?lang=zh"):
+                modified = f"<lastmod>{updated[url]}</lastmod>" if url in updated else ""
+                entries.append(f"  <url><loc>{cfg.public_base_url}{url}</loc>{modified}</url>")
+        urls = "\n".join(entries)
         xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
         return Response(content=xml, media_type="application/xml")
 
