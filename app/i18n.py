@@ -34,6 +34,87 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "make-pdf-pages-same-size": {
+            "slug": "make-pdf-pages-same-size",
+            "tool": "resize",
+            "editor": True,
+            "title": "Make All PDF Pages the Same Size Free | A4, Letter & Book Sizes",
+            "meta_description": "Find mixed sizes, choose the most common size or set a new one. Preview the fit and download a uniform PDF with the original proportions.",
+            "eyebrow": "Page size & scale",
+            "h1": "Make PDF pages the same size",
+            "lead": "Spot the odd page and fit every sheet to A4, Letter or a book size. Preview the margins before you download. Artwork stays in proportion.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How will resizing affect print quality?",
+            "why_rejected": [
+                "Compare the visible page sizes. A tie defaults to the first matching size in the document.",
+                "Fit centers the entire page. Different proportions leave white margins. Choose a full page size including any required bleed.",
+                "Enlarging a page to 125% reduces a 300 ppi image to 240 ppi. Check actual images separately before printing."
+            ],
+            "faqs": [
+                {
+                    "q": "Will this stretch my artwork?",
+                    "a": "No. Width and height scale together. Output page boxes match the target sheet. Check margins and bleed again."
+                },
+                {
+                    "q": "Can I resize a book to 6 × 9 inches?",
+                    "a": "Yes, choose 6 × 9 for a book without bleed. For a full-bleed interior, enter your printer’s larger PDF dimensions."
+                }
+            ]
+        },
+        "remove-crop-marks-from-pdf": {
+            "slug": "remove-crop-marks-from-pdf",
+            "tool": "crop",
+            "editor": True,
+            "title": "Remove Crop Marks from PDF Free | Keep Bleed or Trim to Size",
+            "meta_description": "Remove printer marks outside the artwork. Compare TrimBox and BleedBox or set four margins for Canva exports. Preview each page before downloading.",
+            "eyebrow": "Crop marks & bleed",
+            "h1": "Remove crop marks from a PDF",
+            "lead": "Keep the bleed or trim to the finished size. If your Canva PDF has no usable page boxes, adjust each edge and preview the corners.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Which edge should you keep?",
+            "why_rejected": [
+                "TrimBox is the finished edge. BleedBox can keep extra artwork for trimming. Inspect the corners before choosing either.",
+                "If a Canva PDF has no usable boxes, measure the unwanted margins and enter them manually. The same settings apply to every page.",
+                "Check the exported size at full zoom. Marks inside the retained area remain visible. Re-export from the original design if they overlap artwork."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I keep bleed without the crop marks?",
+                    "a": "Choose the bleed box if it ends before the marks. If the marks touch the trim, check the source design with your printer."
+                },
+                {
+                    "q": "Is this permanent redaction?",
+                    "a": "No. Changing the printable area can leave hidden content in the file. Do not use it to remove confidential information."
+                }
+            ]
+        },
+        "split-pdf-spreads": {
+            "slug": "split-pdf-spreads",
+            "tool": "split",
+            "editor": True,
+            "title": "Split PDF Spreads into Single Pages Free | Books & Comics",
+            "meta_description": "Separate two-page layouts down the center. Keep single covers, choose left-to-right or right-to-left reading order and preview the page sequence.",
+            "eyebrow": "Books, magazines & comics",
+            "h1": "Split PDF spreads into single pages",
+            "lead": "Turn two-page layouts into reading order. Keep the covers intact and preview each pair from left to right or right to left.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to check a split book",
+            "why_rejected": [
+                "Keep the front and back covers intact if they are already single pages. Turn off the portrait exception for tall two-page layouts.",
+                "Check the center fold and reading order. Each half is exactly half the visible width unless you add an overlap.",
+                "Overlap repeats artwork from across the fold. It does not create new bleed on the outer edges. Check the dimensions against your printer’s template."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I split manga in right-to-left order?",
+                    "a": "Yes. The right half is placed first within each pair. Single pages stay in sequence."
+                },
+                {
+                    "q": "Does splitting delete the other half?",
+                    "a": "The other half is clipped for viewing and printing. Text extraction may still find it. This is unsuitable for redaction."
+                }
+            ]
+        },
         "pdf-to-pdf-x-1a-converter": {
             "slug": "pdf-to-pdf-x-1a-converter",
             "tool": "pdfx",
@@ -630,6 +711,87 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "make-pdf-pages-same-size": {
+            "slug": "make-pdf-pages-same-size",
+            "tool": "resize",
+            "editor": True,
+            "title": "免费统一 PDF 页面尺寸｜A4、Letter 和书籍开本",
+            "meta_description": "找出尺寸不同的页面，按最常见尺寸或指定尺寸等比缩放。预览每页的留白与缩放比例，免费下载新 PDF。",
+            "eyebrow": "尺寸与缩放",
+            "h1": "统一 PDF 页面尺寸",
+            "lead": "找出尺寸不一致的页面，统一为 A4、Letter 或书籍开本。等比缩放，下载前逐页看留白。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "缩放对印刷清晰度有什么影响？",
+            "why_rejected": [
+                "先比较各页的可见尺寸。出现次数相同时，默认选文档里最先出现的尺寸。",
+                "内容等比居中，长宽比不同会留白。需要出血时，目标尺寸应包含出血。",
+                "页面放大到 125% 后，原本 300 ppi 的图会降至 240 ppi。印刷前还需核对原图清晰度。"
+            ],
+            "faqs": [
+                {
+                    "q": "图案会变形吗？",
+                    "a": "宽高按相同比例调整。输出页面框统一为目标纸张大小，请重新检查页边距和出血。"
+                },
+                {
+                    "q": "可以调整成 6 × 9 英寸的书吗？",
+                    "a": "无出血时可直接选 6 × 9。满版内页请按印厂要求填写含出血的 PDF 尺寸。"
+                }
+            ]
+        },
+        "remove-crop-marks-from-pdf": {
+            "slug": "remove-crop-marks-from-pdf",
+            "tool": "crop",
+            "editor": True,
+            "title": "免费去除 PDF 裁切标记｜保留出血或裁到成品尺寸",
+            "meta_description": "对比成品框和出血框，裁掉画面外的印刷标记。Canva 文件也可手动调整四边，逐页预览后免费下载。",
+            "eyebrow": "裁切标记与出血",
+            "h1": "去掉 PDF 裁切标记",
+            "lead": "按成品尺寸裁切，或保留出血。Canva 稿件没有可用的页面框时，可手动调整四边并放大核对四角。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "应该保留哪条边界？",
+            "why_rejected": [
+                "TrimBox 表示成品边界，BleedBox 可保留成品外的图案。选定前请检查四角的裁切线。",
+                "如果 Canva 导出的 PDF 没有可用的页面框，请测量并填写四边要去掉的宽度。整份文件统一应用。",
+                "下载后放大核对尺寸和四角。保留区内的标记仍会显示。如果标记压在图案上，请回到原设计重新导出。"
+            ],
+            "faqs": [
+                {
+                    "q": "保留出血还能去掉裁切线吗？",
+                    "a": "如果标记完全位于出血框外，可以选保留出血。标记紧贴成品边时请和印厂核对源稿。"
+                },
+                {
+                    "q": "能用它永久删除敏感内容吗？",
+                    "a": "不能。裁切改变可见和可打印区域，框外内容可能仍在文件中。"
+                }
+            ]
+        },
+        "split-pdf-spreads": {
+            "slug": "split-pdf-spreads",
+            "tool": "split",
+            "editor": True,
+            "title": "免费将 PDF 跨页拆成单页｜书籍、杂志和漫画",
+            "meta_description": "沿中线把双页稿拆成单页，可保留独立封面、封底，选择从左到右或从右到左，下载前预览页序。",
+            "eyebrow": "书籍、杂志与漫画",
+            "h1": "将 PDF 跨页拆为单页",
+            "lead": "从中缝拆开书刊或漫画，保留独立封面和封底。左右两种阅读顺序都能预览。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何检查拆页结果？",
+            "why_rejected": [
+                "独立封面和封底可以保留。遇到竖向双页稿，请取消保留竖版页的选项。",
+                "核对中缝和阅读顺序。不加重叠时，每半页的宽度恰好是原可见宽度的一半。",
+                "中缝重叠会借用对页的画面，外侧不会自动补出血。请按印厂模板核对成品和出血尺寸。"
+            ],
+            "faqs": [
+                {
+                    "q": "支持从右往左读的漫画吗？",
+                    "a": "支持。选择从右到左后，每组先输出右半页，保留的单页仍在原位置。"
+                },
+                {
+                    "q": "对页内容会彻底删除吗？",
+                    "a": "对页在显示与打印时被裁掉，提取文字时可能仍会读到。请勿用于敏感信息遮盖。"
+                }
+            ]
+        },
         "pdf-to-pdf-x-1a-converter": {
             "slug": "pdf-to-pdf-x-1a-converter",
             "tool": "pdfx",

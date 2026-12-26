@@ -1,0 +1,66 @@
+.editor { scroll-margin-top: 76px; padding: clamp(16px, 3vw, 28px); }
+.editor [hidden] { display: none !important; }
+#ed-status:empty { display: none; }
+.editor p { margin: 8px 0 14px; font-size: .91rem; color: var(--muted); }
+.editor h2 { font: bold 1.5rem/1.22 var(--serif); margin: 0; }
+.editor button, .editor input, .editor select { max-width: 100%; font: inherit; color: var(--ink); background: white; border: 1px solid var(--border-strong); padding: 9px 11px; border-radius: 6px; }
+.editor button { font-size: .92rem; font-weight: 600; cursor: pointer; min-height: 42px; }
+.editor button:hover { border-color: #22614c; background: #edf6ef; }
+.editor .primary { background: #174d3d; color: white; border-color: #174d3d; padding-inline: 21px; }
+.editor .primary:hover { background: #10382d; }
+.editor button:disabled { opacity: .48; cursor: default; }
+#ed-start { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+.ed-pick, .ed-sample { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; border-radius: 7px; padding: 22px 12px; }
+.ed-pick { border: 1.5px dashed #80a090; background: #f7faf7; gap: 14px; color: #174d3d; }
+#ed-start.over .ed-pick { background: #e2efe7; border-style: solid; }
+.ed-pick h2 { color: var(--ink); }
+#ed-choose { min-width: min(100%, 195px); font-size: 1rem; min-height: 48px; }
+#ed-limits { font-size: .82rem; margin: 0; }
+.ed-sample { background: #f6f3ec; padding-bottom: 12px; }
+.ed-sample .eyebrow { margin: 0; }
+.ed-proof { width: min(240px, 95%); margin: 9px auto; }
+.ed-sample strong { font-size: .92rem; }
+#ed-demo, #ed-another { background: transparent; border: none; color: #155441; text-decoration: underline; text-underline-offset: 4px; }
+#ed-demo:hover, #ed-another:hover { background: #e6eee7; }
+.ed-export { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#ed-output { color: var(--muted); font-size: .86rem; }
+#ed-next { background: #eef6ef; border-radius: 8px; padding: 16px 18px; border-left: 3px solid #28775c; }
+#ed-next small { display: block; margin-top: 8px; color: var(--muted); }
+#ed-next p { margin: 5px 0 9px; }
+#ed-next a { text-underline-offset: 3px; }
+#ed-own { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
+.ed-row, #ed-options, #ed-custom, .ed-checks { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.ed-row { align-items: center; justify-content: space-between; }
+#ed-name { overflow-wrap: anywhere; }
+#ed-options { border: none; padding: 14px 0; margin: 12px 0; border-block: 1px solid var(--border); min-width: 0; }
+.editor label { min-width: 0; font-size: .87rem; font-weight: 600; }
+#ed-options select, #ed-options input[type=number] { display: block; margin-top: 4px; }
+#ed-options input[type=number] { width: 94px; }
+.ed-checks label { display: flex; align-items: center; gap: 5px; }
+.ed-checks input { accent-color: #174d3d; width: 17px; height: 17px; }
+#ed-preview { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 12px; padding: 14px; margin: 12px 0; background: #eef1ed; border-radius: 6px; }
+#ed-preview figure { margin: 0; text-align: center; font-size: .85rem; }
+#ed-preview canvas { display: block; object-fit: contain; width: 100%; height: 205px; margin: 7px 0; filter: drop-shadow(0 2px 2px #13211a26); }
+#ed-preview.large { grid-auto-flow: row; }
+#ed-preview.large canvas { height: auto; }
+#ed-summary, #ed-detail, #ed-next a { color: #174d3d; font-weight: 600; }
+#ed-next { margin-top: 14px; }
+#ed-status.error { color: var(--danger); }
+.editor .ed-hint { font-size: .82rem; }
+@media (max-width: 680px) {
+  #ed-start { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .ed-pick { gap: 9px; padding: 16px 8px; }
+  .ed-pick svg { display: none; }
+  .ed-sample { padding: 14px 5px 3px; }
+  .ed-proof { max-width: 175px; margin: 6px auto; }
+  .ed-export { justify-content: center; gap: 6px; }
+  #ed-next { padding: 12px; }
+}
+@media (max-width: 560px) {
+  #ed-preview { padding: 8px; gap: 6px; }
+  #ed-preview canvas { height: 130px; }
+  #ed-preview figure { font-size: .76rem; }
+  #ed-preview:has(figure:nth-child(3)) { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #ed-preview:has(figure:nth-child(3)) figure:first-child, #ed-preview.large figure { grid-column: 1/-1; }
+  #ed-save { width: 100%; }
+}

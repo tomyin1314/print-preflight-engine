@@ -1277,8 +1277,8 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 12
-                    assert links.count("?lang=zh") == (12 if url == zh else 0)
+                    assert links.count("<a ") == 15
+                    assert links.count("?lang=zh") == (15 if url == zh else 0)
                     for slug in (
                         "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
                         "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
@@ -1352,6 +1352,171 @@ def test_page_color_signals(tmp_path):
         pdf.save(path)
     assert scan_colors(path) == {"CMYK": [1, 3], "Gray": [2], "RGB": [3, 5, 6],
                                  "Mixed": [3], "Unknown": [4], "ICC": [5, 7], "Lab": [7]}
+
+
+def test_page_editor_print_copies(tmp_path):
+    """Verify real downloads with two independent readers and no upload endpoint."""
+    import fitz
+    from urllib.parse import urlsplit
+    pw = pytest.importorskip("playwright.sync_api")
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client, pw.sync_playwright() as runtime:
+        if not Path(runtime.chromium.executable_path).exists():
+            pytest.skip("Chromium is not installed")
+        browser = runtime.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(8000)
+            unexpected, errors = [], []
+            page.on("pageerror", lambda exc: errors.append(str(exc)[:120]))
+
+            def respond(route):
+                req = route.request
+                url = urlsplit(req.url)
+                if url.netloc != "inkcap.test" or req.method != "GET" or "private-marker" in req.url:
+                    unexpected.append(url.path)
+                    route.abort()
+                    return
+                res = client.get(req.url)
+                route.fulfill(status=res.status_code, body=res.content, content_type=res.headers["content-type"])
+
+            page.context.route("**/*", respond)
+
+            def load(data):
+                page.set_input_files("#ed-file", dict(name="private-marker.pdf",
+                                     mimeType="application/pdf", buffer=data))
+
+            def ready():
+                page.locator("#ed-save:enabled").wait_for()
+                assert page.is_hidden("#ed-start") and page.locator("#ed-preview canvas").first.is_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+            def download():
+                ready()
+                with page.expect_download() as transfer:
+                    page.click("#ed-save")
+                target = tmp_path / transfer.value.suggested_filename
+                transfer.value.save_as(target)
+                with pikepdf.open(target) as pdf:
+                    assert not pdf.check_pdf_syntax()
+                assert page.is_visible("#ed-next")
+                sample = page.inner_text("#ed-name") == "TIDELINES.pdf"
+                assert page.is_visible("#ed-own") == sample
+                assert page.is_visible("#ed-check") != sample
+                assert page.inner_text("#ed-output")
+                if not sample:
+                    path = "pdf-dpi-checker" if "make-pdf-pages" in page.url else ""
+                    suffix = "?lang=zh" if "lang=zh" in page.url else ""
+                    assert page.get_attribute("#ed-check a", "href") == f"/{path}{suffix}#preflight-tool"
+                return fitz.open(target)
+
+            page.goto("https://inkcap.test/make-pdf-pages-same-size")
+            load(b"not a PDF")
+            page.locator("#ed-status.error").wait_for()
+            assert page.is_hidden("#ed-work")
+            with fitz.open() as src:
+                for width, height in [(432,648), (612,792), (432,648)]:
+                    sheet = src.new_page(width=width, height=height)
+                    sheet.insert_text((30,70), "private-marker")
+                load(src.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="test", user_pw="test"))
+                page.locator("#ed-status.error").wait_for()
+                assert page.is_hidden("#ed-work")
+                load(src.tobytes())
+            ready()
+            assert page.input_value("#ed-page") == "1" and page.is_hidden("#ed-custom")
+            assert "70.59%" in page.inner_text("#ed-detail") and "425" in page.inner_text("#ed-detail")
+            with download() as doc:
+                assert len(doc) == 3 and all(p.rect == fitz.Rect(0,0,432,648) for p in doc)
+                assert all("private-marker" in p.get_text() for p in doc)
+                rect = doc[1].search_for("private-marker")[0]
+                assert abs(rect.x0 - 30*432/612) < .02 and rect.y0 > 80
+            page.select_option("#ed-size", "custom")
+            page.fill("#ed-w", "0")
+            assert page.is_disabled("#ed-save") and page.is_hidden("#ed-next")
+            page.fill("#ed-w", "210")
+            with download() as doc:
+                assert abs(doc[0].rect.width - 210*72/25.4) < .01
+            page.click("#ed-reset")
+            assert page.is_hidden("#ed-work") and not page.locator("#ed-preview canvas").count()
+
+            # A real two-page production sample with live text, images and graphics.
+            page.set_input_files("#ed-file", ROOT / "app/static/layer-study-source.pdf")
+            ready()
+            page.select_option("#ed-size", "215.9,279.4")
+            page.select_option("#ed-fit", "shrink")
+            with fitz.open(ROOT / "app/static/layer-study-source.pdf") as original, download() as doc:
+                assert len(doc) == len(original) == 2
+                for i, sheet in enumerate(doc):
+                    assert sheet.rect == fitz.Rect(0,0,612,792)
+                    assert sheet.get_text().strip() == original[i].get_text().strip()
+                    assert len(sheet.get_images()) == len(original[i].get_images()) > 0
+                    # Centering a 432 × 648 pt original on Letter adds 90 pt and 72 pt.
+                    center = sheet.get_pixmap(clip=fitz.Rect(90,72,522,720))
+                    assert hashlib.sha256(center.samples).digest() == hashlib.sha256(original[i].get_pixmap().samples).digest()
+
+            page.goto("https://inkcap.test/remove-crop-marks-from-pdf?lang=zh")
+            page.click("#ed-demo")
+            ready()
+            assert page.input_value("#ed-box") == "bleed" and page.is_hidden("#ed-custom")
+            with download() as doc:
+                assert doc[0].rect == fitz.Rect(0,0,450,666)
+                assert doc[0].trimbox == fitz.Rect(9,9,441,657)
+                assert "TIDELINES" in doc[0].get_text()
+            page.select_option("#ed-box", "trim")
+            with download() as doc:
+                assert doc[0].rect == fitz.Rect(0,0,432,648)
+            page.click("#ed-reset")
+            with fitz.open() as src:
+                sheet = src.new_page(width=504, height=720)
+                sheet.draw_rect((0,0,504,720), fill=(0,0,0))
+                sheet.draw_rect((35,35,469,685), color=None, fill=(1,1,1))
+                sheet.insert_text((70,100), "retained")
+                load(src.tobytes())
+            page.locator("#ed-status.error").wait_for()
+            assert page.input_value("#ed-box") == "manual" and page.is_disabled("#ed-save")
+            page.fill("#ed-l", "190")
+            assert page.is_disabled("#ed-save")
+            for edge in "lrtb":
+                page.fill("#ed-"+edge, "12.7")
+            with download() as doc:
+                assert doc[0].rect == fitz.Rect(0,0,432,648)
+                pix = doc[0].get_pixmap()
+                for x,y in [(0,0), (431,0), (0,647), (431,647)]:
+                    assert min(pix.pixel(x,y)) == 255
+                assert "retained" in doc[0].get_text()
+
+            page.goto("https://inkcap.test/split-pdf-spreads?lang=en")
+            with fitz.open() as src:
+                for title in ["Front", "Inside", "Back"]:
+                    sheet = src.new_page(width=760, height=544)
+                    sheet.insert_text((60,80), title+" West")
+                    sheet.insert_text((440,80), title+" East")
+                    sheet.set_cropbox(fitz.Rect(20,20,740,524))
+                load(src.tobytes())
+            ready()
+            page.check("#ed-first")
+            page.check("#ed-last")
+            page.select_option("#ed-page", "1")
+            page.select_option("#ed-order", "rtl")
+            page.fill("#ed-overlap", "2.54")
+            with download() as doc:
+                assert len(doc) == 4 and doc[0].rect.width == doc[3].rect.width == 720
+                assert abs(doc[1].rect.width - 367.2) < .01 and abs(doc[1].trimbox.width - 360) < .01
+                assert "East" in doc[1].get_text() and "West" not in doc[1].get_text()
+                assert "West" in doc[2].get_text() and "East" not in doc[2].get_text()
+            page.click("#ed-reset")
+            with fitz.open() as src:
+                for angle in (90,270):
+                    sheet = src.new_page(width=360,height=720)
+                    sheet.insert_text((45,80), "Top")
+                    sheet.insert_text((45,500), "Bottom")
+                    sheet.set_rotation(angle)
+                load(src.tobytes())
+            with download() as doc:
+                assert len(doc) == 4 and all(p.rect == fitz.Rect(0,0,360,360) for p in doc)
+                assert [p.get_text().strip() for p in doc] == ["Bottom","Top","Top","Bottom"]
+            assert not errors and not unexpected
+        finally:
+            browser.close()
 
 
 def test_print_tools_in_browser(tmp_path):

@@ -375,6 +375,9 @@ def create_app(
     @app.get("/pdf-to-pdf-x-1a-converter", response_class=HTMLResponse)
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
     @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
+    @app.get("/make-pdf-pages-same-size", response_class=HTMLResponse)
+    @app.get("/remove-crop-marks-from-pdf", response_class=HTMLResponse)
+    @app.get("/split-pdf-spreads", response_class=HTMLResponse)
     @app.get("/kdp-cover-size-checker", response_class=HTMLResponse)
     @app.get("/lulu-white-bleed-margin-checker", response_class=HTMLResponse)
     @app.get("/mixam-ink-coverage-checker", response_class=HTMLResponse)
@@ -531,6 +534,9 @@ def create_app(
             f"- Convert PDF to PDF/X-1a: {cfg.public_base_url}/pdf-to-pdf-x-1a-converter\n"
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
             f"- Check PDF page size: {cfg.public_base_url}/pdf-page-size-checker\n"
+            f"- Make PDF pages the same size: {cfg.public_base_url}/make-pdf-pages-same-size\n"
+            f"- Remove crop marks from a PDF: {cfg.public_base_url}/remove-crop-marks-from-pdf\n"
+            f"- Split PDF spreads into single pages: {cfg.public_base_url}/split-pdf-spreads\n"
             f"- KDP paperback spine calculator and local cover PDF size check: {cfg.public_base_url}/kdp-cover-size-checker\n"
             f"- Lulu white margin and full-bleed interior size calculator: {cfg.public_base_url}/lulu-white-bleed-margin-checker\n"
             f"- Mixam CMYK calculator and PDF ink coverage check: {cfg.public_base_url}/mixam-ink-coverage-checker\n"
@@ -562,6 +568,7 @@ def create_app(
         for slug in (
             "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
             "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
+            "make-pdf-pages-same-size", "remove-crop-marks-from-pdf", "split-pdf-spreads",
         ):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-26"
         entries = []

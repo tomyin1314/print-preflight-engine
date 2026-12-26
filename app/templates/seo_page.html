@@ -49,6 +49,9 @@
     <summary>{{ seo.guide_heading }}</summary>
     {{ guide_steps }}
   </details>
+  {% elif seo.editor %}
+  <p class="print-terms"><strong>{{ '免费导出' if lang == 'zh' else 'Free download' }}</strong>
+  <span>{{ '浏览器本地处理，无需上传或注册。' if lang == 'zh' else 'Works in your browser. No upload or account.' }}</span></p>
   {% elif print_check %}
   <p class="print-terms">
     {% if seo.tool == 'size' %}
@@ -102,7 +105,11 @@
 {% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
+{% if seo.editor %}
+{% include "_page_editor.html" %}
+{% else %}
 {% include "_tool_widget.html" %}
+{% endif %}
 
 {% if seo.tool == 'bleed' %}
 <section class="benchmark-section trim-chart" id="bleed-chart" aria-labelledby="chart-heading">
@@ -139,6 +146,9 @@
     ('pdf-to-pdf-x-1a-converter', 'Convert PDF to PDF/X-1a', '转换 PDF/X-1a'),
     ('pdf-cmyk-checker', 'Check CMYK and RGB', '检查 CMYK 与 RGB'),
     ('pdf-page-size-checker', 'Check PDF page size', '查看 PDF 页面尺寸'),
+    ('make-pdf-pages-same-size', 'Make PDF pages the same size', '统一 PDF 页面尺寸'),
+    ('remove-crop-marks-from-pdf', 'Remove crop marks from a PDF', '去掉 PDF 裁切标记'),
+    ('split-pdf-spreads', 'Split PDF spreads into single pages', '将 PDF 跨页拆为单页'),
     ('pdf-dpi-checker','Find low-DPI images','查看低清图片'),
     ('kdp-cover-size-checker','Check KDP cover size','核对 KDP 封面尺寸')
   ] if slug != seo.slug %}
@@ -248,7 +258,7 @@
     <a href="/{{ slug }}{{ '?lang=zh' if lang == 'zh' else '' }}">{{ zh if lang == 'zh' else en }}</a>
     {% endfor %}
   </p>
-  {% elif seo.tool %}
+  {% elif seo.tool and not seo.editor %}
   <p class="study-links">
     <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ 'KDP 平装书文件要求' if lang == 'zh' else 'KDP paperback submission guidelines' }}</a>
     {% if seo.tool == 'bleed' %}<a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6">{{ 'KDP 开本、出血及页边距' if lang == 'zh' else 'KDP trim, bleed and margins' }}</a>{% endif %}
@@ -280,7 +290,10 @@
   </p>
   {% endif %}
   <div class="seo-cta-bar">
-    {% if print_check %}
+    {% if seo.editor %}
+    <span>{{ seo.h1 }}</span>
+    <a href="#preflight-tool" class="btn-ghost">{{ '返回工具' if lang == 'zh' else 'Back to the tool' }}</a>
+    {% elif print_check %}
     <span>{{ seo.h1 }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ '返回检查工具' if lang == 'zh' else 'Back to the checker' }}</a>
     {% else %}

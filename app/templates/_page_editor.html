@@ -1,0 +1,141 @@
+{% set cn = lang == 'zh' %}
+{% set tool = seo.tool %}
+<link rel="stylesheet" href="/static/page-editor.css?v=2">
+<section id="preflight-tool" class="tool-shell editor" data-tool="{{ tool }}" aria-label="{{ seo.h1 }}">
+  {% for corner in ['tl','tr','bl','br'] %}<i class="crop-mark {{ corner }}"></i>{% endfor %}
+  <div id="ed-start">
+    <div class="ed-pick">
+      <svg width="39" height="44" viewBox="0 0 39 44" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M4 1h21l10 10v31H4zM25 1v11h10M19 34V18m-7 7 7-7 7 7"/>
+      </svg>
+      <h2>{{ '拖入要处理的 PDF' if cn else 'Drop your PDF here' }}</h2>
+      <input id="ed-file" type="file" accept=".pdf,application/pdf" hidden>
+      <button id="ed-choose" class="primary" aria-describedby="ed-limits">{{ '选择 PDF 文件' if cn else 'Choose PDF' }}</button>
+      <p id="ed-limits">{{ '未加密文件 · 最大 40 MB · 最多 300 页' if cn else 'Unlocked PDF · Up to 40 MB and 300 pages' }}</p>
+    </div>
+    <aside class="ed-sample">
+      <span class="eyebrow">TIDELINES　/　{{ '样稿示意' if cn else 'Sample layout' }}</span>
+      <svg viewBox="0 0 260 104" aria-hidden="true" class="ed-proof">
+        <defs>
+          <g id="ed-art">
+            <path fill="#fbebc4" d="M0 0h60v84H0z"/>
+            <circle fill="#d96033" cx="41" cy="33" r="11"/>
+            <path fill="#124b3a" d="M0 47h60v37H0z"/>
+            <path stroke="#9cc8af" stroke-width=".65" d="M0 59h60M0 62h60M0 65h60M0 68h60"/>
+            <text x="5" y="12" font-size="7" font-family="Georgia,serif" fill="#124b3a">TIDELINES</text>
+          </g>
+        </defs>
+        <path d="M118 52h23m-6-6 6 6-6 6" stroke="#345d4e" stroke-width="1.6" fill="none"/>
+        {% if tool == 'resize' %}
+        {% for x in [0,38,81,152,188,224] %}
+        <rect x="{{ x }}" y="{{ 24 if x == 38 else 27 }}" width="{{ 39 if x == 38 else 34 }}" height="51" fill="white" stroke="#b8beb1"/>
+        <use href="#ed-art" transform="translate({{ x }},{{ 24 if x == 38 else 30.5 if x == 188 else 27 }}) scale({{ '.65 .607' if x == 38 else '.566 .523' if x == 188 else '.566 .607' }})"/>
+        {% endfor %}
+        <path d="M36 21h43v57H36z" stroke="#ad4725" stroke-dasharray="3 2" fill="none"/>
+        <path d="M152 22h106M152 83h106" stroke="#456857" stroke-dasharray="3 2"/>
+        {% elif tool == 'crop' %}
+        <rect x="13" y="1" width="86" height="102" fill="#fff"/>
+        <use href="#ed-art" x="26" y="10"/><use href="#ed-art" x="171" y="10"/>
+        <path stroke="#a24424" stroke-width="1.4" d="M30 2v7m-15 5h10M82 2v7m5 5h10M30 95v7m-15-12h10M82 95v7m5-5h10"/>
+        <rect x="171" y="10" width="60" height="84" fill="none" stroke="#28775c" stroke-dasharray="3 2"/>
+        {% else %}
+        {% for x in [5,55,151,208] %}
+        <use href="#ed-art" transform="translate({{ x }},15) scale(.833 .88)"/>
+        {% endfor %}
+        <path d="M55 8v88" stroke="#ae4725" stroke-dasharray="3 2"/>
+        {% endif %}
+      </svg>
+      <strong>{% if tool == 'resize' %}{{ '混合尺寸 → 3 页统一为 6 × 9 英寸' if cn else 'Mixed sizes → 3 pages at 6 × 9 in' }}
+      {% elif tool == 'crop' %}{{ '裁掉标记，四边保留 3.18 mm 出血' if cn else 'Marks removed · 0.125 in bleed kept' }}
+      {% else %}{{ '3 页拆为 4 页，封面封底保持单页' if cn else '3 → 4 pages · Both covers kept' }}{% endif %}</strong>
+      <button id="ed-demo">{{ '用样稿试一试' if cn else 'Try this sample' }} →</button>
+    </aside>
+  </div>
+  <div id="ed-work" hidden>
+    <div class="ed-row">
+      <strong id="ed-name" dir="auto"></strong>
+      <button id="ed-reset">{{ '换一个文件' if cn else 'Change file' }}</button>
+    </div>
+    <fieldset id="ed-options">
+      {% if tool == 'resize' %}
+      <label>{{ '目标纸张' if cn else 'Target sheet' }}
+        <select id="ed-size">
+          <option value="common"></option>
+          <option value="210,297">A4</option><option value="215.9,279.4">US Letter</option>
+          <option value="148,210">A5</option><option value="152.4,228.6">6 × 9 in</option>
+          <option value="139.7,215.9">5.5 × 8.5 in</option>
+          <option value="custom">{{ '自定义' if cn else 'Custom' }}</option>
+        </select>
+      </label>
+      <div id="ed-custom" hidden>
+        {% for id,en,zh,v in [('w','Width','宽',210),('h','Height','高',297)] %}
+        <label>{{ zh if cn else en }} (mm)<input id="ed-{{ id }}" type="number" min="1" max="2000" step="any" value="{{ v }}"></label>
+        {% endfor %}
+      </div>
+      <label>{{ '缩放方式' if cn else 'Scale' }}
+        <select id="ed-fit"><option value="fit">{{ '等比适应纸张' if cn else 'Fit proportionally' }}</option>
+          <option value="shrink">{{ '只缩小，不放大' if cn else 'Shrink only' }}</option>
+        </select>
+      </label>
+      {% elif tool == 'crop' %}
+      <label>{{ '保留范围' if cn else 'Keep area' }}
+        <select id="ed-box">
+          <option value="bleed">{{ '保留出血' if cn else 'Keep bleed' }} · BleedBox</option>
+          <option value="trim">{{ '裁至成品' if cn else 'Finished size' }} · TrimBox</option>
+          <option value="manual">{{ '手动去掉边缘' if cn else 'Remove margins manually' }}</option>
+        </select>
+      </label>
+      <div id="ed-custom" hidden>
+        {% for id,en,zh in [('l','Left','左'),('r','Right','右'),('t','Top','上'),('b','Bottom','下')] %}
+        <label>{{ zh if cn else en }} (mm)<input id="ed-{{ id }}" type="number" min="0" max="2000" step="any" value="0"></label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <label>{{ '阅读顺序' if cn else 'Reading order' }}
+        <select id="ed-order"><option value="ltr">{{ '从左到右' if cn else 'Left to right' }}</option>
+          <option value="rtl">{{ '从右到左' if cn else 'Right to left' }}</option>
+        </select>
+      </label>
+      <label>{{ '每侧中缝重叠' if cn else 'Inner overlap per side' }} (mm)
+        <input id="ed-overlap" type="number" min="0" max="20" step="any" value="0">
+      </label>
+      <div class="ed-checks">
+        {% for id,en,zh in [('first','Keep first','保留首页'),('last','Keep last','保留末页'),('portrait','Keep portrait & square pages','保留竖版与方形页')] %}
+        <label><input id="ed-{{ id }}" type="checkbox" {% if id=='portrait' %}checked{% endif %}>{{ zh if cn else en }}</label>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </fieldset>
+    <p id="ed-summary"></p>
+    <div class="ed-row">
+      <label>{{ '查看原页' if cn else 'Preview page' }} <select id="ed-page"></select></label>
+      <button id="ed-zoom" aria-pressed="false">{{ '放大预览' if cn else 'Enlarge preview' }}</button>
+    </div>
+    <div id="ed-preview"></div>
+    <p id="ed-detail"></p>
+    <div class="ed-export">
+      <button class="primary" id="ed-save" disabled>{{ '免费下载 PDF' if cn else 'Download PDF free' }}</button>
+      <span id="ed-output"></span>
+    </div>
+    <div id="ed-next" hidden>
+      <div id="ed-own" hidden>
+        <strong>{{ '准备好处理自己的文件了吗？' if cn else 'Ready to try your own PDF?' }}</strong>
+        <button id="ed-another">{{ '选择我的 PDF' if cn else 'Choose my PDF' }} →</button>
+      </div>
+      <div id="ed-check" hidden>
+        <strong>{{ '交印前，再检查一下新文件' if cn else 'One more check before you print' }}</strong>
+        <p>{% if tool == 'resize' %}{{ '放大页面后，检查图片是否仍然清晰。' if cn else 'Check image resolution after resizing.' }}
+        {% elif tool == 'crop' %}{{ '放大核对四角，再检查字体和图片。' if cn else 'Inspect the corners, then check fonts and images.' }}
+        {% else %}{{ '确认页序和中缝，再检查字体和图片。' if cn else 'Review the page order and fold, then check fonts and images.' }}{% endif %}
+        {{ '重新选择下载的 PDF，确认后才上传。' if cn else 'Select the downloaded PDF and confirm before uploading.' }}</p>
+        <a href="/{{ 'pdf-dpi-checker' if tool == 'resize' else '' }}{{ lang_suffix }}#preflight-tool">{{ '免费检查图片分辨率' if cn and tool == 'resize' else 'Check image resolution free' if tool == 'resize' else '开始免费印前检查' if cn else 'Start a free print check' }} →</a>
+        <small>{{ '仅符合条件的文件可选 PDF/X-1a 转换，每份 ' if cn else 'Optional PDF/X-1a conversion for eligible files · ' }}{{ price_display }}{{ '' if cn else ' per file' }}</small>
+      </div>
+    </div>
+    <p class="ed-hint">{{ '仅生成印刷副本，不保留链接、批注、表单、书签和签名。裁切不能永久删除敏感内容。' if cn else 'Print copy only. Links, comments, forms, bookmarks and signatures are omitted. Cropping is not secure redaction.' }}</p>
+  </div>
+  <p id="ed-status" role="status" aria-live="polite"></p>
+  <noscript>{{ '请启用 JavaScript。' if cn else 'Enable JavaScript to use this tool.' }}</noscript>
+</section>
+<script defer src="/static/pdf-lib-1.17.1.min.js"></script>
+<script defer src="/static/page-editor.js?v=2"></script>
