@@ -305,6 +305,10 @@
       if (revision !== rev) return;
       preview(input,sheets[i],plans[i],1+plans.slice(0,i).reduce((n,row) => n+row.length,0));
       el("save").disabled = Boolean(warning);
+      if (tool === "split" && isSample) {
+        el("next").hidden = el("own").hidden = false;
+        el("check").hidden = true;
+      }
       if (!warning) {
         const count = plans.reduce((n, row) => n + row.length, 0);
         el("output").textContent = (isSample ? tr("Sample · ","样稿 · ") : "") +
@@ -370,6 +374,9 @@
       if (viewer.numPages !== sheets.length) throw failure("Page count mismatch.","文件页数无法核对。");
       configure();
       isSample = !file;
+      if (tool === "split") {
+        el("save").textContent = isSample ? tr("Download sample PDF","下载拆分样稿") : tr("Download split PDF","下载拆分后的 PDF");
+      }
       el("name").textContent = file ? file.name : a3 ? "TIDELINES-A3.pdf" : "TIDELINES.pdf";
       el("start").hidden = true;
       el("work").hidden = false;
@@ -410,12 +417,21 @@
   el("options").oninput = el("page").onchange = update;
   el("reset").onclick = reset;
   el("another").onclick = () => {
+    if (tool === "split" && isSample) {
+      el("file").click();
+      return;
+    }
     reset();
     el("choose").focus();
     el("file").click();
   };
   el("choose").onclick = () => el("file").click();
-  el("file").onchange = e => { if (e.target.files.length) open(e.target.files[0]); };
+  el("file").onchange = e => {
+    const file = e.target.files[0];
+    if (!file || busy) return;
+    if (tool === "split" && isSample && source) reset();
+    open(file);
+  };
   if (tool === "split") el("a3").onclick = () => open(null, true);
   el("demo").onclick = () => open(null);
   el("start").ondragover = e => { e.preventDefault(); el("start").classList.add("over"); };

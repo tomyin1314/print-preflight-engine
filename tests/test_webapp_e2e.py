@@ -1492,6 +1492,8 @@ def test_page_editor_print_copies(tmp_path):
 
             page.goto("https://inkcap.test/split-pdf-spreads?lang=en")
             page.click("#ed-a3")
+            page.locator("#ed-another").wait_for()
+            assert page.inner_text("#ed-save") == "Download sample PDF"
             with download() as a3:
                 assert len(a3) == 2
                 for half in a3:
@@ -1593,11 +1595,24 @@ def test_print_tools_in_browser(tmp_path):
             page.click("#local-close")
             page.click(".paper-demo summary")
             assert "2/3" in page.inner_text(".paper-demo .paper-review p")
+            assert page.locator(".paper-leaf.mismatch").count() == 1
             page.select_option(".paper-demo [data-orientation]", "portrait")
             assert "1/3" in page.inner_text(".paper-demo .paper-review p")
+            assert page.locator(".paper-leaf.mismatch").count() == 2
+            assert "1/3" in page.inner_text("#thesis-result")
+            with page.expect_file_chooser() as choose:
+                page.click(".paper-demo button")
+            choose.value.set_files(sample)
+            page.locator("#local-result .paper-review").wait_for()
+            assert page.input_value("#local-result [data-orientation]") == "portrait"
+            page.click("#local-close")
             page.goto("https://inkcap.test/research-poster-size-checker")
             assert page.inner_text("#po-scale") == "200%"
             assert page.inner_text("#po-resolution") == "150"
+            page.click("#po-native")
+            assert page.inner_text("#po-scale") == "100%"
+            assert page.inner_text("#po-resolution") == "300"
+            page.click("#po-reset")
             page.set_input_files("#po-file", sample)
             page.locator("#po-canvas").wait_for()
             assert page.inner_text("#po-original") == "6 × 9 in"

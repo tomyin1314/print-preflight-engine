@@ -1533,12 +1533,18 @@
   }
 
   // The picker, drop zone, example and revision flow all enter through this gate.
-  function reviewPaper(paper) {
+  function reviewPaper(paper, demo = false) {
     const panel = byId("paper-target").content.firstElementChild.cloneNode(true);
     const target = panel.querySelector("[data-paper]");
     const orientation = panel.querySelector("[data-orientation]");
     const tolerance = panel.querySelector("[data-mm]");
     const status = panel.querySelector("p");
+    if (!demo && paperDemo?.open) {
+      for (const selector of ["[data-paper]", "[data-orientation]", "[data-mm]"]) {
+        panel.querySelector(selector).value = paperDemo.querySelector(selector).value;
+      }
+    }
+    if (demo) status.removeAttribute("role");
     function compare() {
       const [w,h] = target.value.split(",").map(Number);
       const mode = orientation.value;
@@ -1554,6 +1560,12 @@
         zh(" · Check pages "," · 请核对第 ") + pageRanges(failed) + zh(""," 页") : "");
       status.classList.toggle("local-warning", failed.length > 0);
       panel.querySelector("a").hidden = !failed.length;
+      if (demo) {
+        byId("thesis-result").textContent = status.textContent;
+        document.querySelectorAll(".paper-leaf").forEach((leaf, i) => {
+          leaf.classList.toggle("mismatch", failed.includes(i+1));
+        });
+      }
     }
     panel.onchange = compare;
     compare();
@@ -1563,7 +1575,13 @@
   const paperDemo = document.querySelector(".paper-demo");
   if (paperDemo) {
     const a4 = [210/25.4,297/25.4];
-    paperDemo.append(reviewPaper([a4,[a4[1],a4[0]],[8.5,11]]));
+    const panel = reviewPaper([a4,[a4[1],a4[0]],[8.5,11]], true);
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.className = "btn-primary";
+    choose.textContent = zh("Check my PDF with these settings","按此设置检查我的 PDF");
+    choose.onclick = () => fileInput.click();
+    paperDemo.append(panel, choose);
   }
 
   function handleFile(file, baseline = null) {

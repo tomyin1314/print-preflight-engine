@@ -8,9 +8,9 @@
       <svg width="39" height="44" viewBox="0 0 39 44" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M4 1h21l10 10v31H4zM25 1v11h10M19 34V18m-7 7 7-7 7 7"/>
       </svg>
-      <h2>{{ '拖入要处理的 PDF' if cn else 'Drop your PDF here' }}</h2>
+      <h2>{% if tool == 'split' %}{{ '拖入跨页 PDF' if cn else 'Drop a spread PDF here' }}{% else %}{{ '拖入要处理的 PDF' if cn else 'Drop your PDF here' }}{% endif %}</h2>
       <input id="ed-file" type="file" accept=".pdf,application/pdf" hidden>
-      <button id="ed-choose" class="primary" aria-describedby="ed-limits">{{ '选择 PDF 文件' if cn else 'Choose PDF' }}</button>
+      <button id="ed-choose" class="primary" aria-describedby="ed-limits">{% if tool == 'split' %}{{ '选择 PDF 预览拆分' if cn else 'Choose PDF to preview' }}{% else %}{{ '选择 PDF 文件' if cn else 'Choose PDF' }}{% endif %}</button>
       <p id="ed-limits">{{ '未加密文件 · 最大 40 MB · 最多 300 页' if cn else 'Unlocked PDF · Up to 40 MB and 300 pages' }}</p>
     </div>
     <aside class="ed-sample">
@@ -40,7 +40,18 @@
         <rect x="171" y="10" width="60" height="84" fill="none" stroke="#28775c" stroke-dasharray="3 2"/>
         {% else %}
         {% for x in [5,55,151,208] %}
-        <use href="#ed-art" transform="translate({{ x }},15) scale(.833 .88)"/>
+        <g transform="translate({{ x }},16)">
+          <rect width="50" height="71" fill="#fcebc4"/>
+          {% if loop.index is odd %}
+          <text x="2" y="8" font-size="6" font-family="Georgia,serif" fill="#124b3a">TIDELINES</text>
+          <path d="M2 11h28" stroke="#124b3a" stroke-width=".7"/>
+          {% else %}
+          <circle cx="18" cy="28" r="14" fill="#d96336"/>
+          {% endif %}
+          <path fill="#124b3a" d="M0 40h50v31H0z"/>
+          <path stroke="#9cc8af" stroke-width=".6" d="M0 47h50M0 50h50M0 53h50M0 56h50"/>
+          <text x="4" y="66" font-size="5" font-family="monospace" fill="#fcebc4">{{ '01  WEST' if loop.index is odd else '02  EAST' }}</text>
+        </g>
         {% endfor %}
         <path d="M55 8v88" stroke="#ae4725" stroke-dasharray="3 2"/>
         {% endif %}
@@ -122,7 +133,7 @@
     </div>
     <div id="ed-next" hidden>
       <div id="ed-own" hidden>
-        <strong>{{ '准备好处理自己的文件了吗？' if cn else 'Ready to try your own PDF?' }}</strong>
+        <strong>{% if tool == 'split' %}{{ '这是样稿，可直接换成自己的跨页。' if cn else 'This is a sample. Try your own spread next.' }}{% else %}{{ '准备好处理自己的文件了吗？' if cn else 'Ready to try your own PDF?' }}{% endif %}</strong>
         <button id="ed-another">{{ '选择我的 PDF' if cn else 'Choose my PDF' }} →</button>
       </div>
       <div id="ed-check" hidden>
@@ -141,4 +152,4 @@
   <noscript>{{ '请启用 JavaScript。' if cn else 'Enable JavaScript to use this tool.' }}</noscript>
 </section>
 <script defer src="/static/pdf-lib-1.17.1.min.js"></script>
-<script defer src="/static/page-editor.js?v=3"></script>
+<script defer src="/static/page-editor.js?v=4"></script>

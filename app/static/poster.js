@@ -27,6 +27,8 @@
     el("original").textContent = dims(x,y);
     const valid = target.every(v => Number.isFinite(v) && v >= .01 && v <= 10000);
     el("paper").hidden = el("metrics").hidden = !valid;
+    el("badge").hidden = !valid;
+    el("own").hidden = !valid || el("example").hidden;
     if (!valid) {
       el("verdict").textContent = tr("Enter positive dimensions up to 10 m.","请填写大于零且不超过 10 米的尺寸。");
       el("quality").textContent = el("margin").textContent = el("width").textContent = el("fitted").textContent = "";
@@ -38,6 +40,7 @@
       : match(y,x) ? tr("Width and height reversed · try ⇄","宽高相反，请尝试 ⇄")
       : tr("Size differs · confirm scaling","尺寸不一致，请确认缩放比例");
     el("scale").textContent = +((scale*100).toFixed(2)) + "%";
+    el("badge").textContent = tr("Fit ","等比 ") + el("scale").textContent;
     const ppi = el("ppi").valueAsNumber;
     el("resolution").textContent = ppi > 0 && ppi <= 9999 ? Math.round(ppi/scale) : "—";
     el("quality").textContent = scale > 1.001
@@ -75,7 +78,7 @@
     if (busy || !file) return;
     busy = true;
     el("file").value = "";
-    el("reset").disabled = el("choose").disabled = true;
+    el("own").disabled = el("reset").disabled = el("choose").disabled = true;
     el("error").hidden = false;
     el("error").textContent = tr("Reading locally…","正在本机读取…");
     let job, timeout;
@@ -102,6 +105,7 @@
       el("name").textContent = file.name;
       el("ppi").value = "";
       update();
+      root.querySelector(".po-sheet").scrollIntoView({block:"nearest"});
     } catch {
       reset();
       el("error").hidden = false;
@@ -109,11 +113,16 @@
     } finally {
       clearTimeout(timeout);
       busy = false;
-      el("reset").disabled = el("choose").disabled = false;
+      el("own").disabled = el("reset").disabled = el("choose").disabled = false;
       await job?.destroy();
     }
   }
-  el("badge").textContent = tr("FIT PREVIEW","等比预览");
+  el("native").onclick = () => {
+    target = [...source];
+    el("size").value = "custom";
+    showTarget();
+  };
+  el("own").onclick = () => el("file").click();
   el("choose").onclick = () => el("file").click();
   el("file").onchange = e => load(e.target.files[0]);
   el("reset").onclick = reset;

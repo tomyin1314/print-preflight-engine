@@ -29,7 +29,7 @@
     <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden />
     <span class="dropzone-title" id="upload-title">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
-      {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Check page sizes' }}
+      {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Choose PDF to check' }}
       {% elif tool == 'cmyk' %}{{ '选择 PDF 查颜色' if cn else 'Choose PDF for color check' }}
       {% elif canva_export %}{{ '选择 Canva 导出的 PDF' if cn else 'Choose a Canva PDF' }}
       {% elif tool == 'pdfx' %}{{ '选择 PDF 开始预检' if cn else 'Choose PDF to check' }}
@@ -37,7 +37,7 @@
     </span>
     <small id="upload-help">
       {% if tool == 'size' %}
-        {{ '也可将 PDF 拖到这里，直接查看所有页码。' if cn else 'Or drop your PDF here to see all page sizes.' }}
+        {{ '或拖入 PDF，查看每页尺寸。' if cn else 'Or drop your PDF here to see all page sizes.' }}
       {% elif tool == 'cmyk' %}
         {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再查颜色。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload to scan colors.' }}
       {% elif canva_export %}
@@ -69,7 +69,7 @@
     <p class="dropzone-sub" id="upload-limits">{% if specialty %}{{ max_upload_mb }} MB · {{ '最多 ' ~ max_pages ~ ' 页' if cn else max_pages ~ ' pages max' }}{% elif kdp_cover %}{{ max_upload_mb }} MB · {{ '单页整封 · 上传后 ' if cn else 'One cover page · Deleted within ' }}{{ ttl_hours }}{{ ' 小时内删除' if cn else 'h of upload' }}{% else %}{{ t.drop_sub_2 }}{% endif %}</p>
   </div>
   <p class="upload-trust" id="upload-privacy">{% if specialty %}
-    {% if tool == 'size' %}{{ '选择 PDF 后设置目标尺寸，原始尺寸按旋转前显示。' if cn else 'Choose a target after opening a PDF. Raw dimensions are shown before rotation.' }}
+    {% if tool == 'size' %}{{ '打开后可设置纸张、方向和允许误差。' if cn else 'Set paper size, orientation and tolerance after opening.' }}
     {% else %}{{ '上传后 ' ~ ttl_hours ~ ' 小时内删除，不用于 AI 训练。' if cn else 'Uploads deleted within ' ~ ttl_hours ~ ' hours. No AI training.' }}{% endif %}
     {% else %}{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}{% endif %}
     <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
@@ -78,14 +78,26 @@
   <div class="print-start">
     <div class="print-picker">
       {{ file_entry }}
-      {% if tool == 'size' %}
-      <details class="paper-demo">
-        <summary>{{ '用混合尺寸的论文试查' if cn else 'Try a thesis with mixed page sizes' }}</summary>
-        <p>{{ '示例 · 第 1、2 页为 A4，第 3 页为 Letter。第 2 页已横放。' if cn else 'Sample · A4 pages 1–2 and a Letter appendix on page 3. Page 2 is landscape.' }}</p>
-      </details>
-      {% endif %}
       {% if canva_export %}{{ sample_button }}{% endif %}
     </div>
+    {% if tool == 'size' %}
+    <aside class="thesis-proof">
+      <div class="example-caption">{{ '论文样稿' if cn else 'Sample thesis' }} <span>3 {{ '页' if cn else 'PAGES' }}</span></div>
+      <div class="paper-strip">
+        {% for label in ['A4','A4','Letter'] %}
+        <div class="paper-leaf">
+          <span aria-hidden="true"></span>
+          <b>{{ loop.index }} · {{ label }}</b>
+        </div>
+        {% endfor %}
+      </div>
+      <strong id="thesis-result" aria-live="polite"></strong>
+      <details class="paper-demo">
+        <summary>{{ '试改纸张和方向' if cn else 'Try different paper settings' }}</summary>
+        <p>{{ '第 2 页横放，第 3 页为美式 Letter。' if cn else 'Page 2 is landscape. Page 3 is US Letter.' }}</p>
+      </details>
+    </aside>
+    {% else %}
     <aside class="print-example">
       {% if canva_export %}
       <div class="example-caption">{{ 'Canva 实测 · 两页传单' if cn else 'Canva export · 2-page flyer' }} <span>PDF</span></div>
@@ -105,14 +117,12 @@
       {% elif tool == 'cmyk' %}
       <h2>{{ '按页查看颜色' if cn else 'Color by page' }}</h2>
       {% set rows = [('RGB','第 1–2 页' if cn else 'Pages 1–2'), ('CMYK','第 1 页' if cn else 'Page 1'), ('ICC','第 2 页' if cn else 'Page 2')] %}
-      {% else %}
-      <h2>{{ '第 2 页的纸张尺寸' if cn else 'Page 2 dimensions' }}</h2>
-      {% set rows = [('英寸' if cn else 'Inches','6.25 × 9.25'), ('毫米' if cn else 'Millimeters','158.75 × 234.95'), ('点数' if cn else 'Points','450 × 666')] %}
       {% endif %}
       <dl>{% for label,value in rows %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
       {{ sample_button }}
       {% endif %}
     </aside>
+    {% endif %}
   </div>
   {% elif not diagnosis %}{{ file_entry }}{% endif %}
   {% if home %}
@@ -237,6 +247,7 @@
     {% endif %}
     <details class="recover-drawer">
       <summary>{{ '选择其他修复示例' if lang == 'zh' else 'Explore all three sample fixes' }}</summary>
+      {% if tool == 'size' %}{{ sample_button }}{% endif %}
       <div class="proof-controls">
         {% for key, en, cn in [('cover', 'Heavy ink', '封面高墨量'), ('colour', 'ICC & transparency', 'ICC 与透明层'), ('interior', 'KDP bleed', 'KDP 内页出血')] %}
         <button type="button" data-sample="{{ key }}">{{ cn if lang == 'zh' else en }}</button>

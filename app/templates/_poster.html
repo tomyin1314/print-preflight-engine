@@ -1,5 +1,5 @@
 {% set cn = lang == 'zh' %}
-<link rel="stylesheet" href="/static/poster.css">
+<link rel="stylesheet" href="/static/poster.css?v=2">
 <section data-tool="poster" class="tool-shell poster" id="preflight-tool" aria-label="{{ seo.h1 }}">
   <div class="po-pick">
     <div>
@@ -7,7 +7,7 @@
       <button type="button" id="po-choose" class="primary">{{ '选择海报 PDF' if cn else 'Choose poster PDF' }}</button>
       <span>{{ '或拖入一份单页 PDF · 最大 50 MB' if cn else 'or drop a single-page PDF · 50 MB max' }}</span>
     </div>
-    <button id="po-reset" type="button">{{ '恢复示例' if cn else 'Reset sample' }}</button>
+
   </div>
   <p id="po-error" role="alert" hidden></p>
   <div class="po-layout">
@@ -43,6 +43,10 @@
       <div class="po-row"><span>{{ '等比打印' if cn else 'Fitted artwork' }}</span><strong id="po-fitted"></strong></div>
     </div>
     <div class="po-settings">
+      <div class="po-row po-actions">
+        <button type="button" id="po-native">{{ '使用原尺寸' if cn else 'Use original size' }}</button>
+        <button id="po-reset" type="button">{{ '恢复示例' if cn else 'Reset sample' }}</button>
+      </div>
       <label>{{ '目标尺寸 · 宽 × 高' if cn else 'Print size · width × height' }}
         <select id="po-size">
           {% for v,name in [('24,36','24 × 36 in'),('36,48','36 × 48 in'),('48,72','48 × 72 in'),('32,40','32 × 40 in'),('A0','A0 · 841 × 1189 mm'),('A1','A1 · 594 × 841 mm'),('A2','A2 · 420 × 594 mm'),('custom','自定义' if cn else 'Custom')] %}
@@ -69,9 +73,10 @@
         <div id="po-margin"></div>
         <div id="po-width"></div>
       </div>
+      <button type="button" id="po-own">{{ '换成我的海报，保留目标尺寸' if cn else 'Check my poster at this size' }}</button>
       <small>{{ 'PPI 按输入的原稿有效分辨率估算。假定纸卷允许旋转，未扣设备边距。' if cn else 'PPI is estimated from your input. Roll fit assumes rotation is allowed and excludes printer margins.' }}</small>
     </div>
   </div>
 </section>
 <noscript>{{ "请启用 JavaScript 以检查海报。" if cn else "Enable JavaScript to check a poster." }}</noscript>
-<script defer src="/static/poster.js"></script>
+<script defer src="/static/poster.js?v=2"></script>
