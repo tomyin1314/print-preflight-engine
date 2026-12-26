@@ -302,7 +302,7 @@
     uploadFile(fileToUpload, null);
   });
   window.addEventListener("pagehide", clearPendingCover);
-  const pagePlatform = coverCheck || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
+  const pagePlatform = coverCheck || byId("interior-bleed") || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
   let previewFailed = false;
   let verifiedSizePreset = null;
@@ -403,6 +403,28 @@
       : pages.length
       ? zh("No measured page exceeded 250%. Check a proof for lost shadow detail.", "已检测页均未超过 250%。请打样确认是否丢失暗部细节。")
       : zh("Page measurements are unavailable. Check the source PDF.", "缺少逐页数据，请检查源 PDF。"));
+  }
+
+  const interiorBleed = byId("interior-bleed");
+  function interiorSize() {
+    const [width, height] = byId("bleed-trim").value.split("x").map(Number);
+    const extra = byId("bleed-mode").value === "bleed" ? 0.125 : 0;
+    return [width + extra, height + 2 * extra].map(n => +n.toFixed(3));
+  }
+  if (interiorBleed) {
+    const calculate = () => {
+      const size = interiorSize();
+      byId("bleed-output").textContent = size.join(" × ") + " in";
+      byId("bleed-mm").textContent = size.map(n => +(n * 25.4).toFixed(3)).join(" × ") + " mm";
+      byId("bleed-sides").textContent = byId("bleed-mode").value === "bleed"
+        ? zh("Add 0.125 in on top, bottom and the outside edge. For left-to-right books the outside edge is right on odd pages and left on even pages.",
+             "上、下、外侧各加 0.125 英寸。左侧装订时，奇数页外侧在右，偶数页外侧在左。")
+        : zh("Keep the trim size. Leave clear margins on all sides, including the binding edge.",
+             "保持成品尺寸，四周及装订侧均需留足安全边距。");
+    };
+    interiorBleed.addEventListener("change", calculate);
+    window.addEventListener("pageshow", calculate);
+    calculate();
   }
 
   const luluSize = byId("lulu-size");
@@ -1131,6 +1153,51 @@
     }
   }
 
+  function renderFocusScan(pre) {
+    const panel = byId("focus-scan");
+    if (!panel) return;
+    const list = byId("focus-items");
+    list.replaceChildren();
+    const add = text => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      list.appendChild(li);
+    };
+    const summary = byId("focus-summary"), advice = byId("focus-advice");
+    if (panel.dataset.check === "fonts") {
+      const fonts = pre.unembedded_fonts || [];
+      const custom = new Set(pre.unembedded_nonstandard_fonts || []);
+      panel.classList.toggle("has-issues", fonts.length > 0);
+      summary.textContent = fonts.length
+        ? zh("Unembedded fonts: ", "未嵌入字体数：") + fonts.length
+        : zh("No unembedded fonts detected.", "未检测到未嵌入的字体。");
+      for (const name of fonts) {
+        add(name + (custom.has(name) ? zh(" · Re-export from the source", " · 请从源文件重新导出") : ""));
+      }
+      advice.textContent = fonts.length
+        ? zh("Embed or replace these fonts in the design file, re-export and check again. Conversion cannot recover missing custom glyphs.",
+             "请在源稿中嵌入或替换所列字体，重新导出后再检查。转换无法恢复缺失的自定义字形。")
+        : zh("Scans and outlined text may have no font references. Review the printed appearance too.",
+             "扫描件和转曲文字可能不引用字体，请另行确认印刷效果。");
+    } else {
+      const images = pre.low_dpi_images || [];
+      const total = pre.low_dpi_count ?? images.length;
+      panel.classList.toggle("has-issues", total > 0);
+      summary.textContent = total
+        ? zh("Image warnings below 285 DPI: ", "低于 285 DPI 的图片警告数：") + total
+        : zh("No images flagged below 285 DPI.", "未发现低于 285 DPI 的图片警告。");
+      for (const i of images) {
+        const pixels = i.width_px && i.height_px ? " · " + i.width_px + " × " + i.height_px + " px" : "";
+        const size = i.width_in && i.height_in ? " · " + i.width_in + " × " + i.height_in + " in" : "";
+        add(zh("Page " + i.page, "第 " + i.page + " 页") + " · " + i.effective_dpi + " DPI" + pixels + size);
+      }
+      advice.textContent = (total > images.length ? zh("Showing the first " + images.length + ". ", "仅显示前 " + images.length + " 条。") : "") +
+        (total ? zh("Replace the originals or print them smaller. ", "请更换原图或缩小印刷尺寸。") : "") +
+        zh("KDP recommends at least 300 DPI. Images under 0.25 in on either side are skipped. Images from 285 to under 300 DPI are not flagged.",
+           "KDP 建议至少 300 DPI。宽或高不足 0.25 英寸的图片会被跳过。285 到不足 300 DPI 的图片不会报警。");
+    }
+  }
+
   function renderMetrics(pre) {
     const tacBad = pre.max_tac_pct > (mixamInk ? 250 : 240);
     const pdfxBad = !pre.pdfx_checks_passed;
@@ -1186,6 +1253,7 @@
 
     renderFindings(pre);
     renderMetrics(pre);
+    renderFocusScan(pre);
     if (luluSize) updateLuluSize();
     if (mixamInk) showMixamInk(pre);
     renderGuide(pre, job.post_inspect);
@@ -1491,6 +1559,15 @@
       else if (count > 1) line(zh("All pages have the same MediaBox size.", "所有页面的原始纸张尺寸一致。"));
       if (rotated.length) line(zh("Rotation set on pages ", "以下页面设置了旋转 ") + pages(rotated), "local-warning");
       if (cropped.length) line(zh("CropBox differs from MediaBox on pages ", "以下页面的可见范围与纸张范围不同 ") + pages(cropped), "local-warning");
+      if (interiorBleed) {
+        const size = interiorSize();
+        const match = size.every((n, i) => Math.abs(n - first[i]) < 0.001);
+        const hint = rotated.length || cropped.length
+          ? zh("Check page rotation and cropping before comparing.", "请先核对页面旋转和裁切设置。")
+          : match ? zh("Page 1 size matches. Check artwork and margins separately.", "第 1 页尺寸一致，请另外核对图案和页边距。")
+                  : zh("Page 1 differs. Check your trim and bleed settings.", "第 1 页尺寸不符，请检查开本和出血设置。");
+        line("KDP · " + size.join(" × ") + " in · " + hint, "interior-comparison");
+      }
       if (luluSize) line("Lulu · " + updateLuluSize(first));
       if (coverCheck && !baseline) {
         line("KDP · " + coverCheck({count, first, cropped, rotated}), "cover-comparison");

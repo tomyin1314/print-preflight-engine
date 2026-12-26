@@ -23,6 +23,8 @@
     <summary>{{ seo.guide_heading }}</summary>
     {{ guide_steps }}
   </details>
+  {% elif seo.tool %}
+  <p class="seo-price">{{ '免费检查 · 可选 PDF/X-1a 转换每份 ' if lang == 'zh' else 'Free check · Optional PDF/X-1a conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug == 'mixam-ink-coverage-checker' %}
   <p class="seo-price">{{ '免费查墨量 · 可选技术转换每份 ' if lang == 'zh' else 'Free ink check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug in ('lulu-white-bleed-margin-checker', 'kdp-cover-size-checker') %}
@@ -33,12 +35,49 @@
   {% if seo.study %}<a class="study-cta" href="#preflight-tool">{{ '免费检查我的 PDF' if lang == 'zh' else 'Check my PDF for free' }}</a>{% endif %}
 </section>
 
+{% if seo.tool == 'bleed' %}
+{% set cn = lang == 'zh' %}
+<section id="interior-bleed" aria-label="{{ '内页尺寸' if cn else 'Interior dimensions' }}">
+  <div class="bleed-settings">
+    <label for="bleed-trim">{{ '成品开本（英寸）' if cn else 'Trim size (inches)' }}</label>
+    <select id="bleed-trim">
+      {% for w,h in [(5,8),(5.06,7.81),(5.25,8),(5.5,8.5),(6,9),(6.14,9.21),(6.69,9.61),(7,10),(7.44,9.69),(7.5,9.25),(8,10),(8.25,6),(8.25,8.25),(8.5,8.5),(8.5,11),(8.27,11.69)] %}
+      <option value="{{ w }}x{{ h }}"{% if w == 6 %} selected{% endif %}>{{ w }} × {{ h }}</option>
+      {% endfor %}
+    </select>
+    <label for="bleed-mode">{{ '图案范围' if cn else 'Artwork' }}</label>
+    <select id="bleed-mode">
+      <option value="bleed">{{ '延伸到纸边（有出血）' if cn else 'Reaches the edge (bleed)' }}</option>
+      <option value="none">{{ '全部位于页边距内（无出血）' if cn else 'Inside margins (no bleed)' }}</option>
+    </select>
+  </div>
+  <div class="bleed-answer">
+    <strong>{{ 'PDF 单页尺寸' if cn else 'PDF page size' }}</strong>
+    <output for="bleed-trim bleed-mode" id="bleed-output" aria-live="polite"></output>
+    <span id="bleed-mm"></span>
+    <p id="bleed-sides"></p>
+    <noscript>{{ '请启用 JavaScript 或按下方公式计算。' if cn else 'Enable JavaScript or use the formula below.' }}</noscript>
+  </div>
+</section>
+{% endif %}
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
 {% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
 {% include "_tool_widget.html" %}
 
+{% if seo.tool %}
+<nav class="issue-links tool-links" aria-label="{{ '相关工具' if lang == 'zh' else 'Related print tools' }}">
+  {% for slug, en, zh in [
+    ('kdp-bleed-calculator','Calculate KDP interior bleed','计算 KDP 内页出血'),
+    ('pdf-font-embedding-checker','Check font embedding','检查字体嵌入'),
+    ('pdf-dpi-checker','Find low-DPI images','查看低清图片'),
+    ('kdp-cover-size-checker','Check KDP cover size','核对 KDP 封面尺寸')
+  ] if slug != seo.slug %}
+    <a href="/{{ slug }}{{ '?lang=zh' if lang == 'zh' else '' }}">{{ zh if lang == 'zh' else en }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 {% if seo.guide_heading %}
 <nav class="seo-explain" aria-label="{{ '相关印前检查' if lang == 'zh' else 'Related print checks' }}">
   <h2>{{ '按问题查找解决方法' if lang == 'zh' else 'Find the check that matches your file' }}</h2>
@@ -99,7 +138,12 @@
   <h2>{{ seo.steps or seo.guide_heading or t.seo_explain_heading }}</h2>
   {{ guide_steps }}
   {% endif %}
-  {% if seo.slug == 'kdp-cover-size-checker' %}
+  {% if seo.tool %}
+  <p class="study-links">
+    <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ 'KDP 平装书文件要求' if lang == 'zh' else 'KDP paperback submission guidelines' }}</a>
+    {% if seo.tool == 'bleed' %}<a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6">{{ 'KDP 开本、出血及页边距' if lang == 'zh' else 'KDP trim, bleed and margins' }}</a>{% endif %}
+  </p>
+  {% elif seo.slug == 'kdp-cover-size-checker' %}
   <p class="study-links">
     <a href="https://kdp.amazon.com/en_US/help/topic/G201953020">{{ 'KDP 平装封面公式' if lang == 'zh' else 'KDP paperback formulas' }}</a>
     <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">{{ '页数和纸张要求' if lang == 'zh' else 'Paper and page limits' }}</a>

@@ -515,6 +515,25 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #local-check button:focus-visible { outline:2px solid #16583f; outline-offset:3px; }
 #local-close { margin-top:12px; }
 
+.tool-links { margin-bottom:28px; }
+#interior-bleed { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); margin:12px 0 22px; border:1px solid var(--border-strong); border-radius:12px; overflow:hidden; background:white; }
+.bleed-settings, .bleed-answer { min-width:0; display:grid; align-content:center; padding:22px; gap:5px; }
+.bleed-settings label, .bleed-answer strong { font-size:.9rem; font-weight:650; }
+.bleed-settings select { font:inherit; background:white; color:var(--ink); border:1px solid var(--border-strong); border-radius:6px; padding:9px; width:100%; min-width:0; }
+.bleed-settings select + label { margin-top:8px; }
+.bleed-answer, #focus-scan { background:#edf6f0; color:#174d45; }
+#bleed-output { font:700 clamp(1.42rem,3vw,2rem)/1.25 var(--serif); font-variant-numeric:tabular-nums; }
+#bleed-mm { font: .91rem var(--mono); }
+#bleed-sides, #focus-advice { margin:8px 0 0; font-size:.92rem; }
+#focus-scan { margin:16px 0; border-radius:9px; padding:16px; overflow-wrap:anywhere; }
+#focus-scan.has-issues { color:#693b14; background:#fff4df; }
+#focus-scan h3 { margin:0 0 6px; font:700 1.25rem var(--serif); }
+#focus-items { margin:8px 0; padding-left:20px; }
+#focus-items:empty { display:none; }
+@media (max-width:640px) {
+  #interior-bleed { grid-template-columns:minmax(0,1fr); }
+  .bleed-settings, .bleed-answer { padding:15px; }
+}
 .issue-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 20px; margin:14px 0 0; }
 .issue-links a { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.9rem; line-height:1.35; color:#15543d; font-weight:600; text-decoration:none; }
 .issue-links a::after { content:"›"; font-size:1.15rem; }

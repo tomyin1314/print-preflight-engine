@@ -10,11 +10,14 @@
   <nav class="issue-links" aria-label="{{ '按报错选择工具' if cn else 'Find a tool by print error' }}">
     {% for slug, en, zh in [
       ('kdp-cover-size-checker', 'KDP cover size mismatch', 'KDP 封面尺寸不符'),
-      ('canva-kdp-alternating-bleed-zero-gutter', 'KDP interior bleed', 'KDP 内页出血不足'),
+      ('kdp-bleed-calculator', 'KDP bleed calculator', 'KDP 内页出血计算器'),
+      ('canva-kdp-alternating-bleed-zero-gutter', 'Canva to KDP margins', 'Canva 转 KDP 页边距'),
       ('fix-ingramspark-icc-profile-rejected', 'IngramSpark ICC profiles', 'IngramSpark ICC 报错'),
       ('fix-ingramspark-240-ink-limit', 'Ink coverage over 240%', '总墨量超过 240%'),
       ('canva-to-pdf-x-1a-2001', 'Canva to PDF/X-1a', 'Canva 转 PDF/X-1a'),
-      ('free-ingramspark-pdf-preflight-checker', 'Missing fonts and low DPI', '字体未嵌入或图片模糊')
+      ('pdf-font-embedding-checker', 'Check PDF font embedding', '检查 PDF 字体嵌入'),
+      ('pdf-dpi-checker', 'Find low-DPI images', '查找低清图片'),
+      ('free-ingramspark-pdf-preflight-checker', 'IngramSpark preflight', 'IngramSpark 印前检查')
     ] %}
     <a href="/{{ slug }}{{ '?lang=zh' if cn else '' }}">{{ zh if cn else en }}</a>
     {% endfor %}

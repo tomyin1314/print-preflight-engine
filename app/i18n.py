@@ -34,6 +34,96 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "kdp-bleed-calculator": {
+            "slug": "kdp-bleed-calculator",
+            "tool": "bleed",
+            "title": "Free KDP Bleed Calculator for Paperback Interiors | InkCap",
+            "meta_description": "Choose a KDP trim size to calculate interior PDF dimensions in inches and mm, with or without bleed. See which edge faces the spine and compare a PDF locally.",
+            "eyebrow": "KDP · Paperback interiors",
+            "h1": "KDP bleed calculator",
+            "lead": "Choose the finished size of one page. Get the PDF size to enter in Canva or your layout editor, then check your export on this device.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to set up interior bleed",
+            "why_rejected": [
+                "Choose the trim size you selected in KDP. If any artwork runs to the edge, choose bleed for the entire manuscript.",
+                "With bleed, add 0.125 in to the outside edge and 0.125 in each to the top and bottom. Keep the binding edge at the trim line and leave a separate inside margin for text.",
+                "Export single pages in reading order. Compare the PDF size below and check the artwork and margins in KDP Print Previewer."
+            ],
+            "faqs": [
+                {
+                    "q": "What size is a 6 × 9 inch KDP page with bleed?",
+                    "a": "Use 6.125 × 9.25 in for every interior page. Without bleed, keep the page at 6 × 9 in."
+                },
+                {
+                    "q": "Can I use this for a book cover?",
+                    "a": "Use the cover checker for the full spread. Cover width depends on the spine, page count and paper stock."
+                },
+                {
+                    "q": "Does the right PDF size prove the bleed is correct?",
+                    "a": "No. Page dimensions cannot show whether artwork reaches the edge or text is safely inside the margins."
+                }
+            ]
+        },
+        "pdf-font-embedding-checker": {
+            "slug": "pdf-font-embedding-checker",
+            "tool": "fonts",
+            "title": "Free PDF Font Embedding Checker | InkCap",
+            "meta_description": "Find unembedded fonts in a PDF before sending it to KDP or IngramSpark. See missing font names and which ones need a new export. Free report, no account.",
+            "eyebrow": "PDF · Font embedding",
+            "h1": "Are the fonts embedded in your PDF?",
+            "lead": "Choose a PDF to check its size locally. Confirm the free upload to see which font names lack embedded data and which need attention in the source file.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to fix fonts that are not embedded",
+            "why_rejected": [
+                "Check the names in the original PDF report. A missing font can change line breaks or substitute glyphs on another computer.",
+                "Open the source document and use an installed font licensed for PDF embedding. Replace restricted fonts or ask the designer for an embedded export.",
+                "Enable font embedding when exporting a print PDF. Check the new file and compare headings, symbols and page breaks before printing."
+            ],
+            "faqs": [
+                {
+                    "q": "Does Embedded Subset mean a font is missing?",
+                    "a": "No. A subset can include just the glyphs used in the document. That is different from a font reference without embedded data."
+                },
+                {
+                    "q": "Can InkCap recover a missing custom font?",
+                    "a": "No. Re-export from the original design with the font installed and embedding allowed. InkCap cannot reconstruct the original glyphs."
+                },
+                {
+                    "q": "What if my pages contain only scans or outlined letters?",
+                    "a": "Images and paths can look like text without using any PDF font. A clean font check cannot establish that text is searchable or sharp."
+                }
+            ]
+        },
+        "pdf-dpi-checker": {
+            "slug": "pdf-dpi-checker",
+            "tool": "dpi",
+            "title": "Free PDF DPI Checker | Find Low-Resolution Images by Page",
+            "meta_description": "Check effective image DPI at print size in your PDF. Find pages with images below 285 DPI, see their pixel dimensions and plan replacements for 300 DPI.",
+            "eyebrow": "PDF · Image resolution",
+            "h1": "Find low-resolution images in your PDF",
+            "lead": "Choose your PDF, then confirm the free upload for page numbers and effective DPI. KDP recommends at least 300 DPI. InkCap flags placed images below 285 DPI.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to fix a low-resolution image",
+            "why_rejected": [
+                "Check the page and placed dimensions in the original PDF report. Effective DPI changes when you resize an image on the page.",
+                "Multiply the printed width and height in inches by 300. A 4 × 6 inch photo needs at least 1200 × 1800 pixels at 300 DPI.",
+                "Replace the image with a higher-resolution original or print it smaller. Re-export without aggressive downsampling and check again."
+            ],
+            "faqs": [
+                {
+                    "q": "Why does a 300 DPI file get a warning?",
+                    "a": "A 900 pixel image placed 6 inches wide prints at 150 DPI. Changing its metadata alone does not add detail."
+                },
+                {
+                    "q": "Does a clear result mean all images reach 300 DPI?",
+                    "a": "No. The check flags placed raster images below 285 DPI and skips images narrower or shorter than 0.25 in. Images from 285 to under 300 DPI need a separate review."
+                },
+                {
+                    "q": "Can PDF conversion make a blurry photo sharp?",
+                    "a": "No. Use a better original or reduce the printed size. Vector paths and live text are not raster images."
+                }
+            ]
+        },
         "kdp-cover-size-checker": {
             "slug": "kdp-cover-size-checker",
             "title": "KDP Cover Size Checker | Fix Expected Cover Size Errors",
@@ -462,6 +552,96 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "kdp-bleed-calculator": {
+            "slug": "kdp-bleed-calculator",
+            "tool": "bleed",
+            "title": "KDP 内页出血计算器｜免费计算 PDF 页面尺寸 | InkCap",
+            "meta_description": "选择 KDP 平装开本，计算有无出血的 PDF 宽高，支持英寸和毫米，查看装订边方向并在本机核对导出尺寸。",
+            "eyebrow": "KDP · 平装书内页",
+            "h1": "KDP 内页出血计算器",
+            "lead": "选择单页裁切后的成品尺寸，查看在 Canva 或排版软件中应填写的页面宽高。导出后可在本机核对 PDF。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "怎样设置内页出血",
+            "why_rejected": [
+                "选择与 KDP 一致的成品开本。只要有一页图案延伸到纸边，就为整本内页选择出血。",
+                "出血模式下，上、下、外侧各加 0.125 英寸，靠书脊一侧不加出血。正文仍要留出装订边距。",
+                "按阅读顺序逐页导出，不要导出跨页。核对 PDF 尺寸，再到 KDP 印刷预览器检查图案与文字边距。"
+            ],
+            "faqs": [
+                {
+                    "q": "6 × 9 英寸的内页加出血后多大？",
+                    "a": "每页设置为 6.125 × 9.25 英寸。无出血时仍为 6 × 9 英寸。"
+                },
+                {
+                    "q": "封面也能套用这个尺寸吗？",
+                    "a": "封面需要计算整封，书脊宽度还取决于页数和纸张。请使用封面尺寸检查工具。"
+                },
+                {
+                    "q": "页面尺寸正确就代表出血合格吗？",
+                    "a": "不能据此判断。仍要确认图案延伸到纸边，文字处于安全边距内。"
+                }
+            ]
+        },
+        "pdf-font-embedding-checker": {
+            "slug": "pdf-font-embedding-checker",
+            "tool": "fonts",
+            "title": "PDF 字体嵌入检查｜免费找出未嵌入字体 | InkCap",
+            "meta_description": "检查 PDF 是否嵌入字体，列出未嵌入字体名称和需要从源文件重新导出的字体，适合 KDP 和 IngramSpark 印前检查。",
+            "eyebrow": "PDF · 字体嵌入",
+            "h1": "哪些字体没有嵌入 PDF？",
+            "lead": "先在本机核对尺寸，确认上传后免费查看未嵌入的字体名称，以及需要回到源稿处理的字体。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "怎样处理未嵌入字体",
+            "why_rejected": [
+                "按报告中的名称在原稿里查找字体。缺少字形可能导致换行变化或字符被替换。",
+                "使用已安装且许可嵌入 PDF 的字体。遇到嵌入限制时，更换字体或请设计师重新导出。",
+                "导出印刷 PDF 时启用字体嵌入。复查新文件，核对标题、特殊符号和分页。"
+            ],
+            "faqs": [
+                {
+                    "q": "已嵌入子集是否等于缺字体？",
+                    "a": "不等于。子集可只包含文件实际用到的字形，与完全没有嵌入字形数据不同。"
+                },
+                {
+                    "q": "能恢复缺失的自定义字体吗？",
+                    "a": "不能。请在安装了原字体且有嵌入授权的环境重新导出。"
+                },
+                {
+                    "q": "扫描件或转曲文字怎么办？",
+                    "a": "图片和路径可能不引用任何字体。未发现缺失字体不能证明文字可搜索或足够清晰。"
+                }
+            ]
+        },
+        "pdf-dpi-checker": {
+            "slug": "pdf-dpi-checker",
+            "tool": "dpi",
+            "title": "PDF 图片 DPI 检测｜免费定位低清图片页码 | InkCap",
+            "meta_description": "按印刷尺寸检查 PDF 内图片的有效 DPI，显示低于 285 DPI 的图片、所在页码及像素尺寸，帮助按 300 DPI 准备替换原图。",
+            "eyebrow": "PDF · 图片清晰度",
+            "h1": "找出 PDF 中的低清图片",
+            "lead": "选择文件并确认上传后，免费查看图片页码及有效 DPI。KDP 建议至少 300 DPI，InkCap 对低于 285 DPI 的图片报警。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "怎样处理低清图片",
+            "why_rejected": [
+                "按报告定位页码和图片放置尺寸。同一张图在页面上放得越大，有效 DPI 越低。",
+                "将印刷宽高的英寸数分别乘以 300。例如 4 × 6 英寸的照片要达到 300 DPI，至少需要 1200 × 1800 像素。",
+                "更换高分辨率原图，或缩小印刷尺寸。导出时避免过度降采样，再检查新文件。"
+            ],
+            "faqs": [
+                {
+                    "q": "为什么标为 300 DPI 的图片仍会报警？",
+                    "a": "900 像素宽的图片放到 6 英寸宽时，实际只有 150 DPI。只修改分辨率标记不会增加细节。"
+                },
+                {
+                    "q": "没有报警就都达到 300 DPI 了吗？",
+                    "a": "不能这样判断。检测针对低于 285 DPI 的位图，会跳过宽或高不足 0.25 英寸的图片。285 到不足 300 DPI 的图片仍需单独复核。"
+                },
+                {
+                    "q": "转换 PDF 能让模糊的图片变清晰吗？",
+                    "a": "不能。请更换原图或缩小放置尺寸。矢量路径和原生文字不属于位图。"
+                }
+            ]
+        },
         "kdp-cover-size-checker": {
             "slug": "kdp-cover-size-checker",
             "title": "KDP 封面尺寸检查｜解析尺寸不符报错，计算书脊宽度",

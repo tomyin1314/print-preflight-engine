@@ -369,6 +369,9 @@ def create_app(
     @app.get("/flatten-pdf-transparency-keep-text", response_class=HTMLResponse)
     @app.get("/fix-ingramspark-240-ink-limit", response_class=HTMLResponse)
     @app.get("/drivethrurpg-ink-coverage-checker", response_class=HTMLResponse)
+    @app.get("/kdp-bleed-calculator", response_class=HTMLResponse)
+    @app.get("/pdf-font-embedding-checker", response_class=HTMLResponse)
+    @app.get("/pdf-dpi-checker", response_class=HTMLResponse)
     @app.get("/kdp-cover-size-checker", response_class=HTMLResponse)
     @app.get("/lulu-white-bleed-margin-checker", response_class=HTMLResponse)
     @app.get("/mixam-ink-coverage-checker", response_class=HTMLResponse)
@@ -519,6 +522,9 @@ def create_app(
             f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"
             f"- Fix IngramSpark 240% Ink Limit: {cfg.public_base_url}/fix-ingramspark-240-ink-limit\n"
             f"- Free DriveThruRPG 240% ink coverage check for maps and book PDFs: {cfg.public_base_url}/drivethrurpg-ink-coverage-checker\n"
+            f"- KDP interior bleed calculator: {cfg.public_base_url}/kdp-bleed-calculator\n"
+            f"- Check PDF font embedding: {cfg.public_base_url}/pdf-font-embedding-checker\n"
+            f"- Find low-resolution PDF images by page: {cfg.public_base_url}/pdf-dpi-checker\n"
             f"- KDP paperback spine calculator and local cover PDF size check: {cfg.public_base_url}/kdp-cover-size-checker\n"
             f"- Lulu white margin and full-bleed interior size calculator: {cfg.public_base_url}/lulu-white-bleed-margin-checker\n"
             f"- Mixam CMYK calculator and PDF ink coverage check: {cfg.public_base_url}/mixam-ink-coverage-checker\n"
@@ -547,6 +553,8 @@ def create_app(
             "/kdp-cover-size-checker?lang=zh": "2026-12-26",
             "/pricing?lang=zh": "2026-12-24",
         }
+        for slug in ("kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker"):
+            updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-26"
         entries = []
         for path in paths:
             for url in (path, f"{path}?lang=zh"):

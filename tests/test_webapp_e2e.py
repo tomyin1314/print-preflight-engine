@@ -1276,11 +1276,80 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 6
-                    assert links.count("?lang=zh") == (6 if url == zh else 0)
+                    assert links.count("<a ") == 9
+                    assert links.count("?lang=zh") == (9 if url == zh else 0)
+                    for slug in ("kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker"):
+                        assert f'href="/{slug}' in links
+                        assert urls[url.split("?")[0] + slug + ("?lang=zh" if url == zh else "")] == "2026-12-26"
                 if path in ("/", "/kdp-cover-size-checker"):
                     assert urls[url] == "2026-12-26"
         assert "hreflang=" not in client.get("/redeem").text
+
+
+def test_print_tools_in_browser(tmp_path):
+    """Use real PDF bytes and the free inspection endpoint, without external requests."""
+    import fitz
+    from urllib.parse import urlsplit
+    pw = pytest.importorskip("playwright.sync_api")
+    with fitz.open() as doc:
+        sheet = doc.new_page(width=432, height=648)
+        sheet.insert_text((45, 70), "Font check", fontname="helv")
+        image = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 150), False)
+        image.clear_with(150)
+        sheet.insert_image(fitz.Rect(30, 90, 174, 162), pixmap=image)
+        sample = dict(name="tool-test.pdf", mimeType="application/pdf", buffer=doc.tobytes())
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client, pw.sync_playwright() as runtime:
+        if not Path(runtime.chromium.executable_path).exists():
+            pytest.skip("Chromium is not installed")
+        browser = runtime.chromium.launch()
+        uploads, errors = [], []
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(10000)
+            page.on("pageerror", lambda exc: errors.append(str(exc)[:120]))
+
+            def respond(route):
+                req = route.request
+                url = urlsplit(req.url)
+                assert url.netloc == "inkcap.test"
+                if req.method == "GET":
+                    response = client.get(req.url)
+                elif url.path == "/api/inspect":
+                    uploads.append(url.path)
+                    response = client.post(url.path, content=req.post_data_buffer,
+                                           headers={"Content-Type": req.headers["content-type"]})
+                else:
+                    assert url.path == "/api/events"
+                    route.fulfill(status=204)
+                    return
+                route.fulfill(status=response.status_code, body=response.content,
+                              content_type=response.headers["content-type"])
+
+            page.context.route("**/*", respond)
+            page.goto("https://inkcap.test/kdp-bleed-calculator")
+            assert page.inner_text("#bleed-output") == "6.125 × 9.25 in"
+            assert page.inner_text("#bleed-mm") == "155.575 × 234.95 mm"
+            page.select_option("#bleed-trim", "8.5x11")
+            assert page.inner_text("#bleed-output") == "8.625 × 11.25 in"
+            page.select_option("#bleed-trim", "6x9")
+            page.select_option("#bleed-mode", "none")
+            page.set_input_files("#pdf-input", sample)
+            assert "Page 1 size matches" in page.inner_text(".interior-comparison")
+            assert not uploads
+            for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI")):
+                page.goto("https://inkcap.test/" + slug)
+                before = len(uploads)
+                page.set_input_files("#pdf-input", sample)
+                page.locator("#local-upload").wait_for()
+                assert len(uploads) == before
+                page.click("#local-upload")
+                page.locator("#focus-scan").wait_for()
+                assert len(uploads) == before + 1
+                assert name in page.inner_text("#focus-items")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors, errors[:1]
+        finally:
+            browser.close()
 
 
 def test_kdp_cover_checker_routes(tmp_path):

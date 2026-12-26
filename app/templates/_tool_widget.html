@@ -17,6 +17,7 @@
   {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   {% set home = canonical_path == '/' %}
+  {% set tool = seo.tool if seo is defined else '' %}
   {% set sample_button %}
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
   {% endset %}
@@ -29,7 +30,13 @@
       {{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}
     </span>
     <small id="upload-help">
-      {% if kdp_cover %}
+      {% if tool == 'bleed' %}
+        {{ '在本机比较第一页与计算尺寸，无需上传。' if cn else 'Compare page 1 with the calculated size on this device. No upload needed.' }}
+      {% elif tool == 'fonts' %}
+        {{ '本机先核对尺寸。确认上传后免费检查字体嵌入。' if cn else 'Check dimensions locally, then confirm upload for a free font report.' }}
+      {% elif tool == 'dpi' %}
+        {{ '本机先核对尺寸。确认上传后免费检查图片 DPI。' if cn else 'Check dimensions locally, then confirm upload to scan image DPI for free.' }}
+      {% elif kdp_cover %}
         {{ '选择或拖入单页整封 PDF：先在本机核对尺寸，再按需一键免费检查 KDP 字体嵌入、图片清晰度、透明层与墨量。' if cn else 'Drop a one-page wraparound cover here for an instant local size check, then optionally run a free KDP check for fonts, image DPI, transparency and ink.' }}
       {% elif mixam %}
         {{ '先核对页数和尺寸。确认上传后可查看墨量峰值超过 250% 的页面。' if cn else 'Check page size first. Find pages above 250% total ink with an optional upload.' }}
@@ -120,8 +127,8 @@
     </div>
     <div id="local-result" aria-live="polite"></div>
     <div id="local-offer" hidden>
-      <p id="local-offer-copy">{% if kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
-      <button type="button" class="btn-primary" id="local-upload">{% if kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
+      <p id="local-offer-copy">{% if tool in ('fonts','dpi') %}{{ '目前仅检查了尺寸。上传后运行免费专项检查，文件将在 ' if cn else 'Only dimensions have been checked. Upload for a free detailed scan. Files are deleted within ' }}{% elif kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
+      <button type="button" class="btn-primary" id="local-upload">{% if tool == 'fonts' %}{{ '上传并免费检查字体' if cn else 'Upload PDF for a free font check' }}{% elif tool == 'dpi' %}{{ '上传并免费检查图片 DPI' if cn else 'Upload PDF for a free DPI check' }}{% elif kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
     </div>
     <button type="button" class="btn-ghost" id="local-close" autofocus>{{ '关闭，不上传' if cn else 'Close without uploading' }}</button>
   </dialog>
@@ -208,6 +215,14 @@
       <button type="button" class="btn-ghost" id="btn-new-file">{{ t.btn_new_file }}</button>
     </div>
 
+    {% if tool in ('fonts','dpi') %}
+    <section id="focus-scan" data-check="{{ tool }}" aria-live="polite">
+      <h3>{{ ('原始 PDF · 字体嵌入' if cn else 'Original PDF · Font embedding') if tool == 'fonts' else ('原始 PDF · 图片分辨率' if cn else 'Original PDF · Image resolution') }}</h3>
+      <strong id="focus-summary"></strong>
+      <ul id="focus-items"></ul>
+      <p id="focus-advice"></p>
+    </section>
+    {% endif %}
     <nav id="report-nav" class="hidden" aria-label="{{ '报告导航' if cn else 'Report navigation' }}">
       <button type="button" id="report-next"></button>
       <select id="report-jump" aria-label="{{ '跳转到报告内容' if cn else 'Jump to report section' }}">
