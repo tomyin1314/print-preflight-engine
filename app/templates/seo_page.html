@@ -7,6 +7,7 @@
     {% endfor %}
   </ol>
 {% endset %}
+{% set canva_export = seo.slug == 'canva-to-pdf-x-1a-2001' %}
 {% set print_check = seo.tool in ('pdfx','cmyk','size') %}
 <section class="hero{% if print_check %} print-hero{% endif %}">
   {% if print_check %}
@@ -49,6 +50,12 @@
     <summary>{{ seo.guide_heading }}</summary>
     {{ guide_steps }}
   </details>
+  {% elif canva_export %}
+  <p class="print-terms">
+    <strong>{{ '免费检查，符合条件可预览一页' if lang == 'zh' else 'Free check · One-page preview if eligible' }}</strong>
+    <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional full conversion · ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per PDF' }}</span>
+    <a href="#canva-export">{{ '查看导出步骤' if lang == 'zh' else 'Canva export steps' }} ↓</a>
+  </p>
   {% elif seo.editor %}
   <p class="print-terms"><strong>{{ '免费导出' if lang == 'zh' else 'Free download' }}</strong>
   <span>{{ '浏览器本地处理，无需上传或注册。' if lang == 'zh' else 'Works in your browser. No upload or account.' }}</span></p>
@@ -136,6 +143,18 @@
     <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6/">{{ '查看 KDP 原文' if cn else 'KDP trim and bleed guidance' }}</a>
   </p>
   <a href="#interior-bleed">{{ '返回计算器' if cn else 'Back to the calculator' }}</a>
+</section>
+{% endif %}
+{% if canva_export %}
+<section id="canva-export" style="scroll-margin-top: 80px" class="seo-explain" aria-labelledby="canva-heading">
+  <h2 id="canva-heading">{{ seo.guide_heading }}</h2>
+  {{ guide_steps }}
+  <p class="study-links">
+    <a href="/remove-crop-marks-from-pdf{{ lang_suffix }}">{{ '去除裁切标记并保留出血' if lang == 'zh' else 'Remove crop marks and keep bleed' }}</a>
+    <a href="/pdf-page-size-checker{{ lang_suffix }}">{{ '核对每页尺寸' if lang == 'zh' else 'Check every page size' }}</a>
+    <a href="https://www.canva.com/help/download-file-types/">{{ 'Canva 导出格式说明' if lang == 'zh' else 'Canva download formats' }}</a>
+  </p>
+  <a class="study-cta" href="#preflight-tool">{{ '检查我导出的 PDF' if lang == 'zh' else 'Check my Canva export' }}</a>
 </section>
 {% endif %}
 {% if seo.tool %}
@@ -244,6 +263,9 @@
 <section class="seo-explain">
   {% if seo.check_benefits %}
   <h2>IngramSpark guidance and related checks</h2>
+  {% elif canva_export %}
+  <h2>{{ '交印前还要检查什么？' if lang == 'zh' else 'What should I check before sending to print?' }}</h2>
+  <p>{{ '低清图片和页边距问题需要回到 Canva 修改。若报告提示字体缺失，请先更换字体并重新导出。印厂要求与预览不一致时，请以印厂模板和实物打样为准。' if lang == 'zh' else 'Fix low-resolution images and margins in Canva. If a font is missing, replace it and export again. Compare the final PDF with your printer’s template and request a proof.' }}</p>
   {% else %}
   <h2>{{ seo.steps or seo.guide_heading or t.seo_explain_heading }}</h2>
   {{ guide_steps }}

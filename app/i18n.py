@@ -494,19 +494,23 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Canva PDF to PDF/X-1a:2001 for Print | InkCap",
-            "meta_description": "Check a Canva PDF Print export for RGB, live transparency and missing fonts. Preview a PDF/X-1a:2001 conversion and compare page sizes for free.",
-            "eyebrow": "CANVA PDF PRINT · PDF/X-1a:2001",
+            "title": "Canva to PDF/X-1a:2001 | Free Print Check & Page Preview",
+            "meta_description": "Export PDF Print from Canva, check fonts and transparency, and preview one converted page for free if eligible. Compare dimensions before you pay for a full PDF.",
+            "eyebrow": "CANVA PDF PRINT · PRINT PREFLIGHT",
             "h1": "Convert a Canva PDF to PDF/X-1a:2001",
-            "lead": "Check the PDF you plan to submit. See which fonts, colours or transparent layers need attention before converting.",
-            "default_preset": "ingramspark_cover",
-            "guide_heading": "What to check before converting a Canva PDF",
+            "lead": "Start with your Canva PDF Print export. Check fonts, color and transparency, then compare one converted page with the original before you pay.",
+            "default_preset": "no_bleed_cmyk",
+            "guide_heading": "How to export from Canva for a PDF/X-1a printer",
             "why_rejected": [
-                "Export your design as PDF Print and check the final file. A PDF Print filename alone cannot tell you which PDF/X settings are inside.",
-                "Review missing fonts first. If a custom font is missing, embed or replace it in the source design. Check transparent shadows and small type in the converted preview.",
-                "Keep the existing page size if it already matches your printer’s template. Add bleed only when the artwork and the template call for it. Check the dimensions under the preview."
+                "In Canva, choose Share → Download → PDF Print. Select the pages for this job. Export the cover separately from the interior if the printer needs two files.",
+                "Follow the printer’s template for bleed and crop marks. If it asks for bleed without marks, check the final dimensions and all four corners. A CMYK setting alone does not establish PDF/X compliance.",
+                "Choose your PDF above and check its size locally. Confirm the upload for a free report. Select the correct print settings and, if available, preview one page. Compare small type, shadows, color and the edges before converting the full file."
             ],
             "faqs": [
+                {
+                    "q": "Is Canva PDF Print the same as PDF/X-1a?",
+                    "a": "PDF Print is an export option. PDF/X-1a also has requirements for color, fonts and transparency. Check the exported file against your printer’s requirements before deciding to convert."
+                },
                 {
                     "q": "Do I need to convert a PDF/X-3:2002 file?",
                     "a": "IngramSpark also lists PDF/X-3:2002. InkCap checks PDF/X-1a:2001. A missing PDF/X-1a declaration alone does not mean your file will be rejected."
@@ -1171,19 +1175,23 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Canva 印刷 PDF 转 PDF/X-1a:2001 | InkCap",
-            "meta_description": "免费检查 Canva 印刷 PDF 中的 RGB、透明效果和未嵌入字体。预览 PDF/X-1a:2001 转换效果并核对页面尺寸。",
-            "eyebrow": "CANVA 印刷 PDF · PDF/X-1a:2001",
+            "title": "Canva 转 PDF/X-1a:2001｜免费印前检查和单页预览",
+            "meta_description": "从 Canva 导出印刷 PDF，免费检查字体、颜色和透明效果。符合条件时可免费预览转换后的一页，对比尺寸和画面后再决定是否转换整份文件。",
+            "eyebrow": "CANVA 印刷 PDF · 印前检查",
             "h1": "将 Canva PDF 转为 PDF/X-1a:2001",
-            "lead": "上传准备提交的文件，先检查字体、颜色和透明效果，再决定是否转换。",
-            "default_preset": "ingramspark_cover",
-            "guide_heading": "转换 Canva 文件前要检查什么",
+            "lead": "选择从 Canva 导出的印刷 PDF，检查字体、颜色和透明效果。先对比一页转换前后的画面，再决定是否付费转换整份文件。",
+            "default_preset": "no_bleed_cmyk",
+            "guide_heading": "印厂要求 PDF/X-1a 时，如何从 Canva 导出？",
             "why_rejected": [
-                "在 Canva 中选择印刷 PDF 并导出。仅凭文件名无法判断 PDF/X 设置，应检查导出的最终文件。",
-                "先核对未嵌入字体。如果缺少自定义字体，请在源文件中嵌入或替换。预览时留意阴影、透明效果和小字。",
-                "文件尺寸与印刷模板一致时，选择保持尺寸。仅在画面和模板需要时添加出血，再核对预览下方的尺寸。"
+                "在 Canva 中选择“分享 → 下载 → 印刷 PDF（PDF Print）”，勾选要交印的页面。如果印厂要求封面和内页分开，请分别导出。",
+                "按印厂模板设置出血和裁切标记。若只需出血、不收裁切线，导出后要核对尺寸和四角。仅选择 CMYK 不能保证文件符合 PDF/X 要求。",
+                "在上方选择文件，先在本机核对尺寸。确认上传后免费查看报告，选对印刷设置。符合条件时可预览一页，核对小字、阴影、颜色和边缘，再决定是否转换整份文件。"
             ],
             "faqs": [
+                {
+                    "q": "Canva 的印刷 PDF 就是 PDF/X-1a 吗？",
+                    "a": "印刷 PDF 是 Canva 的导出选项。PDF/X-1a 另有颜色、字体和透明效果要求。请按印厂要求核对导出的文件，再决定是否转换。"
+                },
                 {
                     "q": "已经是 PDF/X-3:2002，还需要转换吗？",
                     "a": "IngramSpark 也列出了 PDF/X-3:2002。InkCap 检查的是 PDF/X-1a:2001，缺少这一声明不代表文件一定会被拒收。"

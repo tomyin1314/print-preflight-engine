@@ -182,8 +182,11 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
                 assert page.text.count('id="local-check"') == 1
                 assert 'id="local-offer" hidden' in page.text and 'id="local-close"' in page.text
                 assert 'id="local-upload"' in page.text
-            assert "Check a rejection message" in r.text and "Choose PDF · Check locally" in r.text
-            assert "只检查退稿通知" in r_zh.text and "选择 PDF，在本机检查" in r_zh.text
+            assert "Check a rejection message" in r.text and "只检查退稿通知" in r_zh.text
+            if path == "/canva-to-pdf-x-1a-2001":
+                assert "Choose a Canva PDF" in r.text and "选择 Canva 导出的 PDF" in r_zh.text
+            else:
+                assert "Choose PDF · Check locally" in r.text and "选择 PDF，在本机检查" in r_zh.text
         assert client.get("/static/local-check.js").status_code == 200
         assert client.get("/static/pdf-lib-1.17.1.min.js").status_code == 200
         assert client.get("/static/rejection.js").status_code == 200
@@ -1690,6 +1693,29 @@ def test_ingram_rejection_checker_starts_with_notice_and_keeps_attribution(tmp_p
             assert page.index('id="notice-input"') < page.index('id="upload-panel"')
             assert 'value="ingram" selected' in page
         assert upload_touch(json.dumps({"landing": path}))["landing"] == path
+
+
+def test_canva_export_guide_and_free_preview(tmp_path):
+    """The Canva guide keeps its landing URL and runs the existing PDF/X check."""
+    from app.i18n import SEO_COPY
+    slug = "canva-to-pdf-x-1a-2001"
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        for lang, suffix in (("en", ""), ("zh", "?lang=zh")):
+            client.cookies.clear()
+            page = client.get("/" + slug + suffix).raise_for_status().text
+            assert f'rel="canonical" href="https://inkcap.test/{slug}{suffix}"' in page
+            assert SEO_COPY[lang][slug]["default_preset"] == "no_bleed_cmyk"
+            assert page.count('id="try-sample"') == page.count('id="local-upload"') == 1
+            assert 'data-tool="pdfx"' in page and 'data-check="pdfx"' in page
+            assert 'id="preview-button"' in page and 'href="#canva-export"' in page
+            assert page.index('id="canva-export"') < page.index('class="next-checks"')
+            assert "PDF Print" in page and "5 → 0" in page and "24 → 0" in page
+            assert "297 × 210 mm" in page and "TIDELINES" not in page.split('class="print-example">')[1].split("</aside>")[0]
+            for link in ("remove-crop-marks-from-pdf", "pdf-page-size-checker"):
+                assert f'href="/{link}{suffix}"' in page
+            assert "/samples/real_canva" not in page
+            other = client.get("/pdf-to-pdf-x-1a-converter" + suffix).raise_for_status().text
+            assert "TIDELINES" in other and 'id="canva-export"' not in other
 
 
 def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):

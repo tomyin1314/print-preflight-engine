@@ -1,4 +1,6 @@
-<section class="tool-shell" id="preflight-tool" data-tool="{{ seo.tool|default('') if seo is defined else '' }}" aria-label="{{ t.aria_tool }}">
+{% set canva_export = canonical_path == '/canva-to-pdf-x-1a-2001' %}
+{% set tool = 'pdfx' if canva_export else (seo.tool|default('') if seo is defined else '') %}
+<section class="tool-shell" id="preflight-tool" data-tool="{{ tool }}" aria-label="{{ t.aria_tool }}">
   <div class="crop-mark tl" aria-hidden="true"></div>
   <div class="crop-mark tr" aria-hidden="true"></div>
   <div class="crop-mark bl" aria-hidden="true"></div>
@@ -17,7 +19,6 @@
   {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
   {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
   {% set home = canonical_path == '/' %}
-  {% set tool = seo.tool if seo is defined else '' %}
   {% set specialty = tool in ('pdfx','cmyk','size') %}
   {% set sample_button %}
     <button type="button" class="btn-ghost sample-link" id="try-sample">{{ '查看修复前后对比 · 无需上传' if cn else 'See before and after · No upload' }}</button>
@@ -30,6 +31,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
       {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Check page sizes' }}
       {% elif tool == 'cmyk' %}{{ '选择 PDF 查颜色' if cn else 'Choose PDF for color check' }}
+      {% elif canva_export %}{{ '选择 Canva 导出的 PDF' if cn else 'Choose a Canva PDF' }}
       {% elif tool == 'pdfx' %}{{ '选择 PDF 开始预检' if cn else 'Choose PDF to check' }}
       {% else %}{{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}{% endif %}
     </span>
@@ -38,6 +40,8 @@
         {{ '也可将 PDF 拖到这里，直接查看所有页码。' if cn else 'Or drop your PDF here to see all page sizes.' }}
       {% elif tool == 'cmyk' %}
         {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再查颜色。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload to scan colors.' }}
+      {% elif canva_export %}
+        {{ '也可拖入文件。先在本机核对尺寸，确认上传后才检查印刷问题。' if cn else 'Or drop your file here. Check the size on this device. Upload only when you confirm.' }}
       {% elif tool == 'pdfx' %}
         {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再检查转换条件。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload for a conversion report.' }}
       {% elif tool == 'bleed' %}
@@ -72,8 +76,22 @@
   {% endset %}
   {% if specialty %}
   <div class="print-start">
-    <div class="print-picker">{{ file_entry }}</div>
+    <div class="print-picker">
+      {{ file_entry }}
+      {% if canva_export %}{{ sample_button }}{% endif %}
+    </div>
     <aside class="print-example">
+      {% if canva_export %}
+      <div class="example-caption">{{ 'Canva 实测 · 两页传单' if cn else 'Canva export · 2-page flyer' }} <span>PDF</span></div>
+      <h2>{{ '第 2 页转换前后' if cn else 'Page 2 before and after' }}</h2>
+      <dl>
+        <div><dt>{{ 'RGB 标记' if cn else 'RGB flags' }}</dt><dd>5 → 0</dd></div>
+        <div><dt>{{ '透明项' if cn else 'Transparency flags' }}</dt><dd>24 → 0</dd></div>
+        <div><dt>{{ '输出意图' if cn else 'Output intent' }}</dt><dd>{{ '缺失 → 已设置' if cn else 'Missing → Set' }}</dd></div>
+        <div><dt>{{ '尺寸保持不变' if cn else 'Size preserved' }}</dt><dd>297 × 210 mm</dd></div>
+      </dl>
+      <p style="font-size:.88rem;color:#daebe2">{{ '这份稿件仍需在 Canva 中更换低清图片。互动示例使用另一份自制样稿。' if cn else 'Low-resolution images still need replacing in Canva. The interactive demo uses separate sample artwork.' }}</p>
+      {% else %}
       <div class="example-caption">{{ '示例文件' if cn else 'Sample PDF' }} <span>TIDELINES</span></div>
       {% if tool == 'pdfx' %}
       <h2>{{ '第 2 页转换前后' if cn else 'Page 2 before and after' }}</h2>
@@ -87,6 +105,7 @@
       {% endif %}
       <dl>{% for label,value in rows %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
       {{ sample_button }}
+      {% endif %}
     </aside>
   </div>
   {% elif not diagnosis %}{{ file_entry }}{% endif %}
