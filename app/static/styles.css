@@ -563,6 +563,23 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .paper-groups span { display:inline-block; margin-right:12px; font:500 .84rem/1.55 var(--mono); }
 .paper-groups strong { display:block; }
 #focus-items { max-height:16rem; overflow:auto; padding-left:1.25rem; }
+#interior-bleed, .trim-chart { scroll-margin-top:82px; }
+.trim-chart { margin:32px 0 20px; }
+.trim-chart .data-table { font-variant-numeric:tabular-nums; }
+.trim-chart thead th { background:#184f41; color:white; }
+.trim-chart tbody th { color:var(--ink); font:inherit; font-weight:600; background:none; }
+.trim-chart tbody tr:nth-child(even) { background:#eaf3ee; }
+.trim-chart tbody tr:hover { background:#dbeee2; }
+.trim-chart th, .trim-chart td { padding:7px 10px; }
+.trim-chart a, #interior-bleed a { color:#16583f; text-underline-offset:3px; }
+.next-checks { display:flex; flex-wrap:wrap; gap:8px 22px; margin:16px 0 30px; }
+.next-checks a { color:#16583f; text-underline-offset:4px; font-size:.92rem; font-weight:600; padding:6px 0; }
+@media(max-width:600px) {
+  .trim-chart .data-table { font-size:.79rem; }
+  .trim-chart th, .trim-chart td { padding:8px 4px; }
+  .trim-chart .data-table thead th { font:600 .78rem/1.4 var(--sans); letter-spacing:0; }
+  .next-checks { display:grid; gap:4px; }
+}
 .tool-links { margin-bottom:28px; }
 #interior-bleed { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); margin:12px 0 22px; border:1px solid var(--border-strong); border-radius:12px; overflow:hidden; background:white; }
 .bleed-settings, .bleed-answer { min-width:0; display:grid; align-content:center; padding:22px; gap:5px; }

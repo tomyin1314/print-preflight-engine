@@ -1182,7 +1182,8 @@ def test_print_studies_and_downloadable_evidence(tmp_path):
             home, comparison, layers = [
                 client.get(path + "?lang=" + lang).raise_for_status().text for path in ("/", *paths)
             ]
-            assert "1,068" in home and all(f'href="{path}"' in home for path in paths)
+            suffix = "?lang=zh" if lang == "zh" else ""
+            assert "1,068" in home and all(f'href="{path}{suffix}"' in home for path in paths)
             assert comparison.count('<th scope="row">') == 7
             assert "1,149 / 1,200" in comparison and "6.36 MB" in comparison
             for name, counts in (("source", [22, 22]), ("inkcap", [19, 17])):
@@ -1287,6 +1288,36 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                 if path in ("/", "/kdp-cover-size-checker"):
                     assert urls[url] == "2026-12-26"
         assert "hreflang=" not in client.get("/redeem").text
+
+
+def test_localized_tool_discovery_and_bleed_chart(tmp_path):
+    import re
+    from decimal import Decimal
+
+    from app.i18n import SEO_COPY
+
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        for lang, suffix in (("en", ""), ("zh", "?lang=zh")):
+            pages = SEO_COPY[lang]
+            tools = {f"/{s}{suffix}" for s, entry in pages.items() if entry.get("tool")}
+            home = client.get("/" + suffix).raise_for_status().text
+            for slug, entry in pages.items():
+                url = f"/{slug}{suffix}"
+                assert f'href="{url}"' in home
+                if not entry.get("tool"):
+                    page = client.get(url).raise_for_status().text
+                    nav = page.split('<nav class="next-checks"', 1)[1].split("</nav>", 1)[0]
+                    links = re.findall(r'href="([^"]+)"', nav)
+                    assert 2 <= len(links) <= 3 and set(links) <= tools
+            page = client.get("/kdp-bleed-calculator" + suffix).raise_for_status().text
+            chart = page.split('id="bleed-chart"', 1)[1].split("</table>", 1)[0]
+            rows = re.findall(r'<th scope="row">([^<]+)</th>\s*<td>([^<]+)</td>\s*<td>([^<]+)</td>', chart)
+            assert len(rows) == 16
+            for trim, inches, mm in rows:
+                w, h = map(Decimal, trim.split(" × "))
+                expected = [w + Decimal("0.125"), h + Decimal("0.25")]
+                assert list(map(Decimal, inches.split(" × "))) == expected
+                assert list(map(Decimal, mm.split(" × "))) == [n * Decimal("25.4") for n in expected]
 
 
 def test_page_color_signals(tmp_path):
@@ -1410,9 +1441,9 @@ def test_kdp_cover_checker_routes(tmp_path):
         assert upload_touch(json.dumps({"landing": path}))["landing"] == path
         for lang, label in (("en", "Interior pages"), ("zh", "内页总页数")):
             home = client.get(f"/?lang={lang}").text
-            assert f'href="{path}"' in home and 'id="kdp-cover"' not in home
-            page = client.get(f"{path}?lang={lang}").raise_for_status().text
             suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'href="{path}{suffix}"' in home and 'id="kdp-cover"' not in home
+            page = client.get(f"{path}?lang={lang}").raise_for_status().text
             assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="kdp-cover"') < page.index('id="upload-panel"')
@@ -1427,9 +1458,9 @@ def test_mixam_ink_checker_uses_own_guidance_and_keeps_technical_preset(tmp_path
         assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
         assert path in client.get("/llms.txt").text
         for lang, label in (("en", "Find pages above 250%"), ("zh", "峰值超过 250%")):
-            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
-            page = client.get(f"{path}?lang={lang}").text
             suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'href="{path}{suffix}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
             assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="mixam-ink"') < page.index('id="upload-panel"')
@@ -1446,9 +1477,9 @@ def test_lulu_bleed_checker_routes_and_attribution(tmp_path):
         assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
         assert path in client.get("/llms.txt").text
         for lang, label in (("en", "Compare page 1"), ("zh", "非敏感内页")):
-            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
-            page = client.get(f"{path}?lang={lang}").text
             suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'href="{path}{suffix}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
             assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert page.index('id="lulu-size"') < page.index('id="upload-panel"')
@@ -1465,9 +1496,9 @@ def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
         assert client.get("/sitemap.xml").text.count(path + "</loc>") == 1
         assert path in client.get("/llms.txt").text
         for lang, prompt in (("en", "Drop a map"), ("zh", "拖入一页")):
-            assert f'href="{path}"' in client.get(f"/?lang={lang}").text
-            page = client.get(f"{path}?lang={lang}").text
             suffix = "?lang=zh" if lang == "zh" else ""
+            assert f'href="{path}{suffix}"' in client.get(f"/?lang={lang}").text
+            page = client.get(f"{path}?lang={lang}").text
             assert f'rel="canonical" href="https://inkcap.test{path}{suffix}"' in page
             assert 'defaultPreset: "no_bleed_cmyk"' in page
             assert prompt in page and "240%" in page
@@ -1513,7 +1544,8 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                     assert "file-creation-guide.pdf" in page and "error-quote" not in page
                     guides = page.split('<nav class="seo-explain" ')[1].split("</nav>")[0]
                     for target in paths:
-                        assert (f'href="/{target}"' in guides) == (target != slug)
+                        suffix = "?lang=zh" if lang == "zh" else ""
+                        assert (f'href="/{target}{suffix}"' in guides) == (target != slug)
                 data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])
                 faq = next(node for node in data["@graph"] if node["@type"] == "FAQPage")
                 visible = html.unescape(page.split("</head>")[1])

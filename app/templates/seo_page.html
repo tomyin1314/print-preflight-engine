@@ -73,11 +73,12 @@
 
 {% if seo.tool == 'bleed' %}
 {% set cn = lang == 'zh' %}
+{% set trim_sizes = [(5,8),(5.06,7.81),(5.25,8),(5.5,8.5),(6,9),(6.14,9.21),(6.69,9.61),(7,10),(7.44,9.69),(7.5,9.25),(8,10),(8.25,6),(8.25,8.25),(8.5,8.5),(8.5,11),(8.27,11.69)] %}
 <section id="interior-bleed" aria-label="{{ '内页尺寸' if cn else 'Interior dimensions' }}">
   <div class="bleed-settings">
     <label for="bleed-trim">{{ '成品开本（英寸）' if cn else 'Trim size (inches)' }}</label>
     <select id="bleed-trim">
-      {% for w,h in [(5,8),(5.06,7.81),(5.25,8),(5.5,8.5),(6,9),(6.14,9.21),(6.69,9.61),(7,10),(7.44,9.69),(7.5,9.25),(8,10),(8.25,6),(8.25,8.25),(8.5,8.5),(8.5,11),(8.27,11.69)] %}
+      {% for w,h in trim_sizes %}
       <option value="{{ w }}x{{ h }}"{% if w == 6 %} selected{% endif %}>{{ w }} × {{ h }}</option>
       {% endfor %}
     </select>
@@ -92,6 +93,7 @@
     <output for="bleed-trim bleed-mode" id="bleed-output" aria-live="polite"></output>
     <span id="bleed-mm"></span>
     <p id="bleed-sides"></p>
+    <a href="#bleed-chart">{{ '查看全部 16 种开本尺寸' if cn else 'See all 16 trim sizes' }}</a>
     <noscript>{{ '请启用 JavaScript 或按下方公式计算。' if cn else 'Enable JavaScript or use the formula below.' }}</noscript>
   </div>
 </section>
@@ -102,6 +104,33 @@
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
 {% include "_tool_widget.html" %}
 
+{% if seo.tool == 'bleed' %}
+<section class="benchmark-section trim-chart" id="bleed-chart" aria-labelledby="chart-heading">
+  <h2 id="chart-heading">{{ 'KDP 平装书内页出血尺寸表' if cn else 'KDP paperback bleed size chart' }}</h2>
+  <p>{{ '只看内页，宽在前、高在后。无出血时使用成品尺寸。6 × 9 英寸的书若有满版插图，单页 PDF 应为 6.125 × 9.25 英寸。' if cn else 'For interior pages, use the trim size when there is no bleed. For a 6 × 9 inch book with edge-to-edge artwork, export each page at 6.125 × 9.25 inches. Width comes first.' }}</p>
+  <table class="data-table" aria-labelledby="chart-heading">
+    <thead><tr>
+      <th scope="col">{{ '成品尺寸' if cn else 'Trim size' }}<br>in</th>
+      <th scope="col">{{ '含出血' if cn else 'With bleed' }}<br>in</th>
+      <th scope="col">{{ '含出血' if cn else 'With bleed' }}<br>mm</th>
+    </tr></thead>
+    <tbody>
+      {% for w,h in trim_sizes %}
+      {% set bw, bh = w + 0.125, h + 0.25 %}
+      <tr>
+        <th scope="row">{{ w }} × {{ h }}</th>
+        <td>{{ bw|round(3) }} × {{ bh|round(3) }}</td>
+        <td>{{ (bw*25.4)|round(3) }} × {{ (bh*25.4)|round(3) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">{{ '按英寸计算，宽加 0.125，高加 0.25，再换算成毫米。5.5 × 8.5 英寸按公式得到宽 5.625，KDP 示例表列为 5.626，交稿前请以当前模板核对。' if cn else 'Add 0.125 in to the width and 0.25 in to the height, then convert to mm. For 5.5 × 8.5, the formula gives 5.625 in wide. KDP’s example lists 5.626 in. Check your template before export.' }}
+    <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6/">{{ '查看 KDP 原文' if cn else 'KDP trim and bleed guidance' }}</a>
+  </p>
+  <a href="#interior-bleed">{{ '返回计算器' if cn else 'Back to the calculator' }}</a>
+</section>
+{% endif %}
 {% if seo.tool %}
 <nav class="issue-links tool-links" aria-label="{{ '相关工具' if lang == 'zh' else 'Related print tools' }}">
   {% for slug, en, zh in [
@@ -116,6 +145,38 @@
     <a href="/{{ slug }}{{ '?lang=zh' if lang == 'zh' else '' }}">{{ zh if lang == 'zh' else en }}</a>
   {% endfor %}
 </nav>
+{% else %}
+{% set by_problem = {
+  'kdp-cover-size-checker': ['size','dpi','fonts'],
+  'canva-kdp-alternating-bleed-zero-gutter': ['bleed','size'],
+  'lulu-white-bleed-margin-checker': ['size','dpi'],
+  'mixam-ink-coverage-checker': ['cmyk','pdfx'],
+  'drivethrurpg-ink-coverage-checker': ['cmyk','dpi'],
+  'fix-ingramspark-icc-profile-rejected': ['cmyk','pdfx'],
+  'fix-ingramspark-240-ink-limit': ['cmyk','pdfx'],
+  'canva-to-pdf-x-1a-2001': ['pdfx','fonts','dpi'],
+  'flatten-pdf-transparency-keep-text': ['pdfx','fonts'],
+  'inkcap-vs-printpdfx': ['pdfx','cmyk'],
+  'inkcap-vs-adobe-acrobat-preflight': ['fonts','cmyk','pdfx'],
+  'ingramspark-pdf-rejection-checker': ['fonts','dpi','cmyk'],
+  'free-ingramspark-pdf-preflight-checker': ['cmyk','fonts','dpi']
+} %}
+{% set checks = {
+  'size': ('pdf-page-size-checker','Find pages with different sizes','查找尺寸不一致的页面'),
+  'bleed': ('kdp-bleed-calculator','Calculate KDP interior bleed','计算 KDP 内页出血尺寸'),
+  'dpi': ('pdf-dpi-checker','Find low-resolution images by page','定位低清图片所在页'),
+  'fonts': ('pdf-font-embedding-checker','Check for unembedded fonts','检查哪些字体未嵌入'),
+  'cmyk': ('pdf-cmyk-checker','Find RGB and CMYK pages','定位 RGB 和 CMYK 页面'),
+  'pdfx': ('pdf-to-pdf-x-1a-converter','Preview a PDF/X-1a conversion','预览 PDF/X-1a 转换效果')
+} %}
+{% if seo.slug in by_problem %}
+<nav class="next-checks" aria-label="{{ '按问题检查' if lang == 'zh' else 'Related PDF checks' }}">
+  {% for key in by_problem[seo.slug] %}
+  {% set slug,en,zh = checks[key] %}
+  <a href="/{{ slug }}{{ lang_suffix }}">{{ zh if lang == 'zh' else en }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 {% endif %}
 {% if seo.guide_heading %}
 <nav class="seo-explain" aria-label="{{ '相关印前检查' if lang == 'zh' else 'Related print checks' }}">
@@ -129,7 +190,7 @@
       ('canva-to-pdf-x-1a-2001', 'Canva PDF needs PDF/X-1a:2001 or flattened transparency', 'Canva PDF 需要转换为 PDF/X-1a:2001 或拼合透明层'),
       ('free-ingramspark-pdf-preflight-checker', 'Check a PDF for missing fonts, low resolution and bleed', '检查缺失字体、低清图片和出血')
     ] if slug != seo.slug %}
-    <li><a href="/{{ slug }}">{{ zh if lang == 'zh' else en }}</a></li>
+    <li><a href="/{{ slug }}{{ lang_suffix }}">{{ zh if lang == 'zh' else en }}</a></li>
     {% endfor %}
   </ul>
 </nav>
@@ -214,8 +275,8 @@
   {% endif %}
   {% if not seo.study and not print_check %}
   <p class="study-links">
-    <a href="/flatten-pdf-transparency-keep-text">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
-    <a href="/inkcap-vs-printpdfx">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
+    <a href="/flatten-pdf-transparency-keep-text{{ lang_suffix }}">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
+    <a href="/inkcap-vs-printpdfx{{ lang_suffix }}">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">

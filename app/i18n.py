@@ -115,8 +115,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         "kdp-bleed-calculator": {
             "slug": "kdp-bleed-calculator",
             "tool": "bleed",
-            "title": "Free KDP Bleed Calculator for Paperback Interiors | InkCap",
-            "meta_description": "Choose a KDP trim size to calculate interior PDF dimensions in inches and mm, with or without bleed. See which edge faces the spine and compare a PDF locally.",
+            "title": "KDP Bleed Calculator & Paperback Size Chart | InkCap",
+            "meta_description": "Find the PDF size for 6 × 9, 8.5 × 11 and 14 other KDP paperback interiors. Compare trim and bleed in inches and mm, then check your PDF locally.",
             "eyebrow": "KDP · Paperback interiors",
             "h1": "KDP bleed calculator",
             "lead": "Choose the finished size of one page. Get the PDF size to enter in Canva or your layout editor, then check your export on this device.",
@@ -711,8 +711,8 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         "kdp-bleed-calculator": {
             "slug": "kdp-bleed-calculator",
             "tool": "bleed",
-            "title": "KDP 内页出血计算器｜免费计算 PDF 页面尺寸 | InkCap",
-            "meta_description": "选择 KDP 平装开本，计算有无出血的 PDF 宽高，支持英寸和毫米，查看装订边方向并在本机核对导出尺寸。",
+            "title": "KDP 内页出血计算器与 16 种平装开本尺寸表 | InkCap",
+            "meta_description": "查阅 6 × 9、8.5 × 11 等 16 种 KDP 平装书开本，计算有无出血的 PDF 页面宽高，支持英寸、毫米换算和本机核对。",
             "eyebrow": "KDP · 平装书内页",
             "h1": "KDP 内页出血计算器",
             "lead": "选择单页裁切后的成品尺寸，查看在 Canva 或排版软件中应填写的页面宽高。导出后可在本机核对 PDF。",

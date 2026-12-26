@@ -1,7 +1,7 @@
 {% set cn = lang == 'zh' %}
 {% set mode = seo.study if seo is defined else 'home' %}
-{% set layers = '/flatten-pdf-transparency-keep-text' %}
-{% set compare = '/inkcap-vs-printpdfx' %}
+{% set layers = '/flatten-pdf-transparency-keep-text' ~ lang_suffix %}
+{% set compare = '/inkcap-vs-printpdfx' ~ lang_suffix %}
 <section class="benchmark-section study" aria-labelledby="study-title">
 {% if mode == 'layers' %}
   <h2 id="study-title">{{ '试着在两页中选中 LIVE TYPE' if cn else 'Try selecting “LIVE TYPE” on both pages' }}</h2>

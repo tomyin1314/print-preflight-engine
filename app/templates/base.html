@@ -17,15 +17,16 @@
   <meta property="og:description" content="{{ meta_description }}" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=print3b" />
+  <link rel="stylesheet" href="/static/styles.css?v=discovery1" />
   {% if json_ld_json %}
   <script type="application/ld+json">{{ json_ld_json | safe }}</script>
   {% endif %}
 </head>
 <body>
+  {% set lang_suffix = '?lang=zh' if lang == 'zh' else '' %}
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/">
+      <a class="brand" href="/{{ lang_suffix }}">
         <span class="cmyk-dots" aria-hidden="true">
           <i class="dot-c"></i><i class="dot-m"></i><i class="dot-y"></i><i class="dot-k"></i>
         </span>
@@ -34,11 +35,11 @@
       </a>
       <div class="topbar-right">
         <nav class="topnav" aria-label="{{ t.aria_nav }}">
-          <a href="/fix-ingramspark-240-ink-limit">{{ t.nav_ink }}</a>
-          <a href="/canva-to-pdf-x-1a-2001">{{ t.nav_pdfx }}</a>
-          <a href="/fix-ingramspark-icc-profile-rejected">{{ t.nav_icc }}</a>
-          <a href="/pricing">{{ '定价' if lang == 'zh' else 'Pricing' }}</a>
-          <a href="/redeem">{{ '兑换码' if lang == 'zh' else 'Redeem' }}</a>
+          <a href="/fix-ingramspark-240-ink-limit{{ lang_suffix }}">{{ t.nav_ink }}</a>
+          <a href="/canva-to-pdf-x-1a-2001{{ lang_suffix }}">{{ t.nav_pdfx }}</a>
+          <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ t.nav_icc }}</a>
+          <a href="/pricing{{ lang_suffix }}">{{ '定价' if lang == 'zh' else 'Pricing' }}</a>
+          <a href="/redeem{{ lang_suffix }}">{{ '兑换码' if lang == 'zh' else 'Redeem' }}</a>
         </nav>
         <div class="lang-switch" role="group" aria-label="{{ t.aria_lang }}">
           <a href="{{ canonical_path }}?lang=en" class="{% if lang == 'en' %}active{% endif %}">EN</a>
@@ -67,7 +68,7 @@
       </div>
       <div class="footer-links">
         {% for href, label in t.footer_links %}
-        <a href="{{ href }}">{{ label }}</a>
+        <a href="{{ href }}{{ lang_suffix if href.startswith('/') and '?' not in href else '' }}">{{ label }}</a>
         {% endfor %}
       </div>
     </div>

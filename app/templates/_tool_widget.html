@@ -93,7 +93,7 @@
   {% if home %}
   {{ sample_button }}
   <p class="upload-trust">{{ '检查免费。可选技术转换每份 ' if cn else 'Free checks. Optional conversion costs ' }}{{ price_display }}{{ '，无订阅。' if cn else ' per file. No subscription.' }}</p>
-  <a class="upload-trust" href="/kdp-cover-size-checker">{{ 'KDP 封面尺寸不符？核对整封与书脊宽度' if cn else 'KDP cover size error? Check your full cover and spine width' }}</a>
+  <a class="upload-trust" href="/kdp-cover-size-checker{{ lang_suffix }}">{{ 'KDP 封面尺寸不符？核对整封与书脊宽度' if cn else 'KDP cover size error? Check your full cover and spine width' }}</a>
   {% endif %}
   <details id="notice-panel"{% if diagnosis %} open data-ingram{% endif %}>
     <summary>
