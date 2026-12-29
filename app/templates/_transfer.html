@@ -1,0 +1,65 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/book-size.css?v=1">
+<link rel="stylesheet" href="/static/transfer.css?v=1">
+<section class="tool-shell book-size" id="preflight-tool" data-tool="transfer" data-limit="{{ [max_upload_mb,80]|min }}" data-upload-pages="{{ max_pages }}" aria-label="{{ seo.h1 }}">
+  <div class="bs-row tr-head">
+    <div role="group" aria-label="{{ '选择书稿部分' if cn else 'Choose a file type' }}">
+      <button id="tr-cover" aria-pressed="true">{{ '封面' if cn else 'Cover' }}</button>
+      <button id="tr-inside" aria-pressed="false">{{ '内页' if cn else 'Interior' }}</button>
+    </div>
+    <a href="/ingramspark-pdf-rejection-checker{{ lang_suffix }}#notice-input">{{ '已收到通知？粘贴原文分析' if cn else 'Already flagged? Paste the notice' }} →</a>
+  </div>
+  <div class="bs-grid">
+    <div>
+      <h2><span>1</span> {{ '已有的 KDP 文件' if cn else 'Your KDP file' }}</h2>
+      <p id="tr-mode"></p>
+      <input id="tr-file" type="file" accept="application/pdf,.pdf" aria-label="{{ '选择 KDP 文件' if cn else 'Choose KDP PDF' }}">
+      <small>{{ '本机读取，最多' if cn else 'On this device · Up to' }} {{ [max_upload_mb,80]|min }} MB · 2,000 {{ '页' if cn else 'pages' }}</small>
+      <p id="tr-status" role="status"></p>
+      <div class="bs-row">
+        <button id="tr-demo">{{ '试用示例' if cn else 'Try example' }}</button>
+        <button id="tr-reset">{{ '清空' if cn else 'Clear' }}</button>
+      </div>
+    </div>
+    <div>
+      <h2><span>2</span> {{ 'IngramSpark 目标尺寸' if cn else 'IngramSpark target' }}</h2>
+      <p id="tr-guide"></p>
+      <div class="tr-fields">
+        <label>{{ '整页宽' if cn else 'Full width' }}<input id="tr-width" type="number" min="0" inputmode="decimal" step="any"></label>
+        <label>{{ '整页高' if cn else 'Full height' }}<input id="tr-height" type="number" min="0" inputmode="decimal" step="any"></label>
+        <label>{{ '单位' if cn else 'Units' }}<select id="tr-unit"><option>in</option><option>mm</option></select></label>
+      </div>
+      <small>{{ '留空可先查 PDF 资源。差值为文件减目标，±0.1 mm 为本工具比较精度。' if cn else 'Leave both blank for a resource scan. Differences are file minus target. InkCap uses ±0.1 mm for comparison.' }}</small>
+      <button class="bs-primary" id="tr-check">{{ '在本机检查 PDF' if cn else 'Check PDF on this device' }}</button>
+    </div>
+  </div>
+  <p role="alert" id="tr-error"></p>
+  <div id="tr-report" hidden>
+    <div class="bs-result">
+      <h2 id="tr-title" tabindex="-1"></h2>
+      <p id="tr-dims"></p>
+      <p id="tr-action"></p>
+    </div>
+    <div class="tr-findings" id="tr-findings"></div>
+    <details id="tr-detail">
+      <summary>{{ '逐页查看宽高差和资源线索' if cn else 'View dimensions and resource clues by page' }}</summary>
+      <div class="bs-table" tabindex="0">
+        <table>
+          <thead><tr>{% for en,zh in [('Page','页码'),('PDF size','实际宽高'),('Δ W / H','宽差 / 高差'),('Review','复核项')] %}<th scope="col">{{ zh if cn else en }}</th>{% endfor %}</tr></thead>
+          <tbody id="tr-rows"></tbody>
+        </table>
+      </div>
+    </details>
+    <p id="tr-limit" hidden>{{ '另行上传预检每次最多处理 ' if cn else 'Separate upload checks support up to ' }}{{ max_pages }}{{ ' 页。请从源文件导出相关页面再检查。' if cn else ' pages. Export the affected pages separately for a deeper check.' }}</p>
+    <div class="bs-row tr-links">
+      <a id="tr-template" href="/ingramspark-cover-size-checker{{ lang_suffix }}">{{ '详查封面尺寸和书脊' if cn else 'Review cover & spine' }} →</a>
+      <a id="tr-page" href="/pdf-page-size-checker{{ lang_suffix }}">{{ '查看内页尺寸分组' if cn else 'Group pages by size' }} →</a>
+      <a id="tr-font" href="/pdf-font-embedding-checker{{ lang_suffix }}">{{ '另行上传复核字体' if cn else 'Upload separately to verify fonts' }} →</a>
+      <a id="tr-icc" href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ '排查 ICC 提示' if cn else 'Review ICC warnings' }} →</a>
+      <a id="tr-scan" href="/free-ingramspark-pdf-preflight-checker{{ lang_suffix }}">{{ '另行上传做免费技术预检' if cn else 'Upload separately for free preflight' }} →</a>
+    </div>
+    <small>{{ '仅检查页面外框和部分资源声明。资源可能未实际使用。无法验证书脊位置、实际出血、图像清晰度、总墨量或平台是否接受。' if cn else 'This checks the MediaBox and selected resource declarations, which may be unused. It cannot confirm spine alignment, artwork bleed, image resolution, ink coverage or acceptance.' }}</small>
+  </div>
+  <noscript>{{ '请启用 JavaScript 进行本机检查。' if cn else 'Enable JavaScript to check files locally.' }}</noscript>
+</section>
+<script defer src="/static/transfer.js?v=1"></script>

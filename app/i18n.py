@@ -68,6 +68,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             ],
             "default_preset": "ingramspark_cover"
         },
+        "kdp-to-ingramspark-pdf-checker": {
+            "slug": "kdp-to-ingramspark-pdf-checker",
+            "tool": "transfer",
+            "title": "KDP to IngramSpark PDF Checker | Cover & Interior",
+            "meta_description": "Check a KDP paperback PDF against your IngramSpark dimensions. Find page size differences, font and ICC clues, then decide what to re-export. No upload.",
+            "eyebrow": "KDP to IngramSpark · Paperback",
+            "h1": "Can I reuse my KDP PDF on IngramSpark?",
+            "lead": "Compare your existing paperback file with the new project. See which pages need layout changes and which need a closer technical check.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Three checks before you switch printers",
+            "why_rejected": [
+                "Match the binding, paper, trim, final page count and bleed settings in your new project. Use its latest template.",
+                "Overlay the cover on the new spine, barcode and safety guides even if the outer size matches. Check individual interior pages for binding clearance and artwork at the cut.",
+                "If you received a notice, check whether you can proceed. Compare a proof after color changes. Resolve missing fonts and layout issues in the source."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I reuse the spine width from KDP?",
+                    "a": "Paper, binding and page count affect the spine. Use the new template. The outer PDF box alone cannot locate the spine."
+                },
+                {
+                    "q": "Why did IngramSpark flag an ICC profile after KDP accepted my file?",
+                    "a": "Images and other objects can carry their own profiles. Read the full notice to see which file it names and whether you can proceed."
+                },
+                {
+                    "q": "Does this upload or convert my book?",
+                    "a": "This page reads the PDF in your browser. A deeper scan requires a separate file selection and upload. Matching dimensions cannot guarantee acceptance."
+                }
+            ]
+        },
             "bookvault-pdf-size-checker": {
                 "slug": "bookvault-pdf-size-checker",
                 "tool": "bookvault",
@@ -646,7 +676,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "Still seeing an IngramSpark ICC error after exporting in CMYK? Find pages with embedded color profiles and check your PDF for free without Acrobat.",
             "eyebrow": "PDF contains ICC color profiles",
             "h1": "Find ICC profiles in your IngramSpark PDF",
-            "lead": "Already exported in CMYK? An image in your PDF can still carry its own color profile. Start with the cover or interior named in the warning.",
+            "lead": "An image can retain its own ICC profile after CMYK export. Check whether you can proceed before converting the cover or interior named in the notice.",
             "check_benefits": [
                 "Find pages with ICC or RGB issues",
                 "Get a free technical report",
@@ -771,7 +801,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "Paste an IngramSpark rejection message to find out what to fix in your cover or interior. Check ICC profiles, ink limits and trim errors. No PDF needed to start.",
             "eyebrow": "BOOK COVERS & INTERIORS · NO SIGN-UP",
             "h1": "Why did IngramSpark reject my PDF?",
-            "lead": "Find out what to fix before you resubmit.",
+            "lead": "Paste the notice to separate cover and interior issues. Check which errors block submission before you re-export your book.",
             "default_preset": "ingramspark_cover",
             "guide_heading": "What to fix before resubmitting your book",
             "why_rejected": [
@@ -867,6 +897,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ],
             "default_preset": "ingramspark_cover"
+        },
+        "kdp-to-ingramspark-pdf-checker": {
+            "slug": "kdp-to-ingramspark-pdf-checker",
+            "tool": "transfer",
+            "title": "KDP 转 IngramSpark PDF 检查 | 封面与内页复用",
+            "meta_description": "将 KDP 书稿与 IngramSpark 目标尺寸对比，查看每页宽高差、字体和 ICC 线索，区分源文件修改与技术预检。无需上传。",
+            "eyebrow": "平装书 · 跨平台出版",
+            "h1": "KDP 的 PDF 能直接用于 IngramSpark 吗？",
+            "lead": "先选封面或内页，核对新项目的尺寸。再看哪些页面需要回到源文件修改，哪些需要进一步检查。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "转投前再确认三件事",
+            "why_rejected": [
+                "在 IngramSpark 确认装订、纸张、开本、最终页数和出血设置。使用该项目最新模板的完整文档尺寸。",
+                "即使封面宽高相符，也要套用新模板查看书脊、条码及安全区。内页按单页导出，逐页查看靠近装订侧的文字和到边插图。",
+                "收到通知时先看是否阻止提交。色彩转换前后核对样张，字体或排版问题优先在源文件修正。"
+            ],
+            "faqs": [
+                {
+                    "q": "能根据 KDP 的尺寸自动算出新书脊吗？",
+                    "a": "纸张、装订和页数都会影响书脊。请用新项目的官方模板核对。PDF 外框无法确定书脊位置。"
+                },
+                {
+                    "q": "KDP 能用，为什么还会提示 ICC？",
+                    "a": "图片或其他对象可能带有独立色彩配置。请读取通知全文，确认涉及哪个文件，以及平台是否允许继续。"
+                },
+                {
+                    "q": "检查会自动修改或上传文件吗？",
+                    "a": "本页只在浏览器读取 PDF。更详细的预检需另行选择文件并确认上传。尺寸相符不保证出版平台接受。"
+                }
+            ]
         },
             "bookvault-pdf-size-checker": {
                 "slug": "bookvault-pdf-size-checker",
@@ -1446,7 +1506,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "已经导出 CMYK 仍收到 ICC 提示？免费检查 PDF 的对象级 ICC 配置和 RGB 图像，预览颜色转换效果。",
             "eyebrow": "INGRAMSPARK · CMYK 与 RGB",
             "h1": "PDF 包含 ICC 色彩配置文件",
-            "lead": "导出 CMYK 后仍提示 PDF CONTAINS ICC COLOR PROFILES？图片可能保留了 ICC 配置。可先用封面或一页含照片的内页试查。",
+            "lead": "导出 CMYK 后仍提示 PDF CONTAINS ICC COLOR PROFILES？图片可能保留了自己的色彩配置。先核对通知是否允许继续，再决定是否转换。",
             "default_preset": "ingramspark_cover",
             "guide_heading": "如何排查 CMYK 文件中的 ICC 提示",
             "why_rejected": [
@@ -1566,7 +1626,7 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "粘贴 IngramSpark 英文退稿通知，区分封面与内页问题，核对 ICC、总墨量和开本错误。无需先上传 PDF。",
             "eyebrow": "封面与内页 · 无需注册",
             "h1": "IngramSpark 为什么退回我的 PDF？",
-            "lead": "查看重新提交前需要修改的项目。",
+            "lead": "粘贴平台通知，区分封面和内页问题。先确认哪些错误阻止提交，再决定是否重新导出。",
             "default_preset": "ingramspark_cover",
             "guide_heading": "重新提交前如何处理退稿问题",
             "why_rejected": [

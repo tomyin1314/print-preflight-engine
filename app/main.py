@@ -399,6 +399,7 @@ def create_app(
     @app.get("/research-poster-size-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-cover-size-checker", response_class=HTMLResponse)
     @app.get("/bookvault-pdf-size-checker", response_class=HTMLResponse)
+    @app.get("/kdp-to-ingramspark-pdf-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-black-text-checker", response_class=HTMLResponse)
     @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
     @app.get("/make-pdf-pages-same-size", response_class=HTMLResponse)
@@ -580,6 +581,7 @@ def create_app(
             f"- InkCap vs PrintPDFX, seven-file study: {cfg.public_base_url}/inkcap-vs-printpdfx\n"
             f"- Flatten transparency and test selectable text with two sample PDFs: {cfg.public_base_url}/flatten-pdf-transparency-keep-text\n"
             f"- IngramSpark PDF rejection message checker: {cfg.public_base_url}/ingramspark-pdf-rejection-checker\n"
+            f"- Check an existing KDP cover or interior before moving to IngramSpark: {cfg.public_base_url}/kdp-to-ingramspark-pdf-checker\n"
             f"- Free Online IngramSpark Preflight Checker: {cfg.public_base_url}/free-ingramspark-pdf-preflight-checker\n"
             f"- InkCap vs Adobe Acrobat Pro Preflight (per file vs subscription): {cfg.public_base_url}/inkcap-vs-adobe-acrobat-preflight\n"
             f"- Canva 4-Sided Bleed to KDP Three-Edge Interior Bleed: {cfg.public_base_url}/canva-kdp-alternating-bleed-zero-gutter\n"

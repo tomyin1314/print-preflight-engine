@@ -1,7 +1,7 @@
-// Runs in a short-lived worker. Read page geometry only, never render PDF content.
+// Short-lived worker. Geometry by default, optional resource hints. No rendering.
 importScripts("/static/pdf-lib-1.17.1.min.js");
 
-self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, coverGeometry, rawSheets}}) => {
+self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, coverGeometry, rawSheets, transfer}}) => {
   const {PDFDocument, PDFName, PDFNumber, EncryptedPDFError} = PDFLib;
   try {
     if (await file.slice(0, 5).text() !== "%PDF-") return postMessage({error:"invalid"});
@@ -12,6 +12,8 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, co
     let first;
     const groups = [], paper = [];
     const mixed = [], cropped = [], rotated = [], oversized = [];
+    const hints = [];
+    if (transfer) importScripts("/static/transfer-worker.js?v=1");
     for (const [i, page] of pdf.getPages().entries()) {
       const unit = page.node.lookupMaybe(PDFName.of("UserUnit"), PDFNumber)?.asNumber() ?? 1;
       const dims = box => [box.width, box.height].map(n => Math.abs(n) * unit / 72);
@@ -33,6 +35,7 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, co
         if (![media, crop].every(b => Number.isFinite(b.x) && Number.isFinite(b.y) && b.width > 0 && b.height > 0)
             || !Number.isFinite(page.getRotation().angle)) return postMessage({error:"invalid"});
         paper.push(size);
+        if (transfer) hints.push(self.transferHints(page));
       } else if (groupSizes) {
         // Compare each page before rounding/grouping, oriented as displayed.
         paper.push(page.getRotation().angle % 180 ? [size[1], size[0]] : size);
@@ -46,7 +49,7 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, co
       if (page.getRotation().angle % 360) rotated.push(i+1);
       if (Math.max(w,h) > maxSide || w*h > maxArea) oversized.push(i+1);
     }
-    postMessage({count, first, groups, paper, mixed, cropped, rotated, oversized});
+    postMessage({count, first, groups, paper, mixed, cropped, rotated, oversized, hints});
   } catch (err) {
     // In the browser bundle some Error subclasses lose their prototype.
     const locked = err instanceof EncryptedPDFError || err?.message === new EncryptedPDFError().message;
