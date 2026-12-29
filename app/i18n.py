@@ -34,6 +34,27 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "ingramspark-cover-size-checker": {
+            "slug": "ingramspark-cover-size-checker",
+            "tool": "ingram-cover",
+            "title": "IngramSpark Cover Size Checker | Compare PDF and Template",
+            "meta_description": "Compare your cover PDF with the full IngramSpark template size. See width and height differences in inches or mm and review rotation, crop and bleed locally.",
+            "eyebrow": "IngramSpark · Cover size checker",
+            "h1": "Does your cover PDF fit the template?",
+            "lead": "Compare the entire PDF page with your IngramSpark template, including the space around the artwork.",
+            "default_preset": "ingramspark_cover",
+            "steps": "How to fix “PDF Document Size is Incorrect”",
+            "why_rejected": [
+                "Get a fresh template if the page count, binding, paper or trim size has changed. Read the full document size at the lower left, including any marks and white space.",
+                "Compare the exported single-page cover with that size. If the page is too small, check for automatic cropping. If it is too large, check for added printer marks or extra bleed.",
+                "Correct the document in your design app, export at actual size and check again. Review artwork against the guides on the official template before submitting."
+            ],
+            "faqs": [
+                {"q": "Can I use my book’s trim size as the target?", "a": "No. Trim describes a finished page. Use the complete document width and height specified on your IngramSpark cover template."},
+                {"q": "Can you measure the printed spine from the PDF?", "a": "A page boundary does not identify the spine. Compare the template spine width with the distance between the spine guides in your source design."},
+                {"q": "Does a size match confirm bleed or acceptance?", "a": "No. PDF boxes describe geometry. They do not prove that artwork reaches the bleed guides or that text and barcodes are safe."}
+            ],
+        },
         "make-pdf-pages-same-size": {
             "slug": "make-pdf-pages-same-size",
             "tool": "resize",
@@ -753,6 +774,27 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "ingramspark-cover-size-checker": {
+            "slug": "ingramspark-cover-size-checker",
+            "tool": "ingram-cover",
+            "title": "IngramSpark 封面尺寸检测器 | PDF 与官方模板对照",
+            "meta_description": "在浏览器内核对 IngramSpark 封面 PDF 与官方模板的整页尺寸，查看宽高差、旋转、裁切及出血框，支持毫米和英寸，无需上传。",
+            "eyebrow": "IngramSpark · 封面尺寸检测",
+            "h1": "封面 PDF 与模板尺寸一致吗？",
+            "lead": "按 IngramSpark 模板标注的整张文档宽高核对，计入画面周围的标记与留白。",
+            "default_preset": "ingramspark_cover",
+            "steps": "如何排查 PDF Document Size is Incorrect 报错",
+            "why_rejected": [
+                "页数、装订、纸张或开本有变动时，请重新获取模板。查看模板左下角的整张文档尺寸，计入标记与留白。",
+                "选择导出的单页整封 PDF。偏小时检查是否自动裁切，偏大时检查是否额外添加了打印标记或出血。",
+                "在设计软件中修正画布，按原尺寸导出后再检查一次。提交前请对照官方模板检查画面与参考线。"
+            ],
+            "faqs": [
+                {"q": "可以填书本的成品尺寸吗？", "a": "不可以。成品尺寸只描述裁切后的一页。请使用 IngramSpark 封面模板标注的整张文档宽高。"},
+                {"q": "能从 PDF 中自动量出书脊吗？", "a": "页面边界不能确定书脊位置。请用模板标注的书脊宽度，与源稿中两条书脊参考线之间的距离比较。"},
+                {"q": "尺寸匹配代表出血正确、一定能通过审核吗？", "a": "不能。PDF 页面框仅描述几何范围，仍需人工核对画面是否延伸至出血线、文字和条码是否位于安全区。"}
+            ],
+        },
         "make-pdf-pages-same-size": {
             "slug": "make-pdf-pages-same-size",
             "tool": "resize",

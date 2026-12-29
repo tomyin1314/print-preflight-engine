@@ -1317,8 +1317,9 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 16
-                    assert links.count("?lang=zh") == (16 if url == zh else 0)
+                    assert links.count("<a ") == 17
+                    assert links.count("?lang=zh") == (17 if url == zh else 0)
+                    assert 'href="/ingramspark-cover-size-checker' in links
                     for slug in (
                         "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
                         "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker", "pdf-page-size-checker",
@@ -1567,6 +1568,105 @@ def test_page_editor_print_copies(tmp_path):
                 assert len(doc) == 4 and all(p.rect == fitz.Rect(0,0,360,360) for p in doc)
                 assert [p.get_text().strip() for p in doc] == ["Bottom","Top","Top","Bottom"]
             assert not errors and not unexpected
+        finally:
+            browser.close()
+
+
+def test_ingram_cover_local_comparison(tmp_path):
+    import io
+    from urllib.parse import urlsplit
+    pw = pytest.importorskip("playwright.sync_api")
+    path = "/ingramspark-cover-size-checker"
+
+    def document(width=23, *, angle=0, crop=False, boxes=False, locked=False, pages=1):
+        with pikepdf.Pdf.new() as pdf:
+            for _ in range(pages):
+                sheet = pdf.add_blank_page(page_size=(width * 72, 1044))
+                sheet.obj.Rotate = angle
+                if crop:
+                    sheet.obj.CropBox = [9, 9, 1647, 1035]
+                if boxes:
+                    sheet.obj.TrimBox = [9, 9, 1647, 1035]
+                    sheet.obj.BleedBox = [0, 0, 1656, 1044]
+            buf = io.BytesIO()
+            pdf.save(buf, encryption=pikepdf.Encryption(owner="owner", user="reader") if locked else False)
+            return dict(name="local-test.pdf", mimeType="application/pdf", buffer=buf.getvalue())
+
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client, pw.sync_playwright() as runtime:
+        for suffix in ("", "?lang=zh"):
+            for parent in ("/", "/ingramspark-pdf-rejection-checker", "/canva-to-pdf-x-1a-2001", "/pdf-page-size-checker"):
+                assert f'href="{path}{suffix}"' in client.get(parent + suffix).text
+        client.cookies.clear()
+        browser = runtime.chromium.launch()
+        errors = []
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(6000)
+            page.on("pageerror", lambda err: errors.append(str(err)[:120]))
+
+            def respond(route):
+                req = route.request
+                url = urlsplit(req.url)
+                if url.netloc != "inkcap.test" or req.method != "GET" or "local-test" in req.url:
+                    errors.append(req.method + " " + url.path[:60])
+                    return route.abort()
+                res = client.get(url.path + ("?" + url.query if url.query else ""))
+                route.fulfill(body=res.content, content_type=res.headers["content-type"], status=res.status_code)
+
+            page.context.route("**/*", respond)
+            page.goto("https://inkcap.test" + path)
+            page.click("#ic-example")
+            assert "-0.125 in" in page.inner_text("#ic-readings")
+            page.select_option("#ic-unit", "mm")
+            assert "-3.18 mm" in page.inner_text("#ic-readings")
+            page.select_option("#ic-unit", "in")
+            page.fill("#ic-width", "21")
+            assert page.input_value("#ic-height") == ""
+            assert "MediaBox" not in page.inner_text("#ic-readings")
+            page.click("#ic-spine summary")
+            page.fill("#ic-spine-art", "0.625")
+            page.click("#ic-spine summary")
+            page.set_input_files("#ic-reference-file", document())
+            page.locator("#ic-confirm").wait_for()
+            page.set_input_files("#ic-cover-file", document(boxes=True))
+            page.locator("#ic-file-note").filter(has_text="local-test").wait_for()
+            assert page.input_value("#ic-spine-art") == "0.625"
+            page.click("#ic-spine summary")
+            page.fill("#ic-spine-ref", "0.625")
+            page.click("#ic-spine summary")
+            assert page.is_hidden("#ic-next")
+            page.check("#ic-confirm")
+            assert page.is_visible("#ic-next")
+            assert "0.125 / 0.125 / 0.125 / 0.125" in page.inner_text("#ic-readings")
+            page.click("#ic-spine summary")
+            page.fill("#ic-spine-ref", "0.625")
+            page.fill("#ic-spine-art", "0.5")
+            assert page.is_hidden("#ic-next") and "Spine widths differ" in page.inner_text("#ic-review")
+            page.fill("#ic-spine-art", "0.625")
+            assert page.is_visible("#ic-next")
+            page.fill("#ic-width", "22")
+            assert not page.is_checked("#ic-confirm") and page.is_hidden("#ic-next")
+            page.fill("#ic-width", "23")
+            page.check("#ic-confirm")
+            page.fill("#ic-spine-ref", "")
+            page.fill("#ic-spine-art", "")
+            for data, msg in [(document(angle=90), "Rotation"), (document(crop=True), "CropBox"),
+                              (document(22.875), "Page size differs"), (document(pages=2), "single-page PDF"),
+                              (document(locked=True), "unlocked PDF"),
+                              (dict(name="bad.pdf", mimeType="application/pdf", buffer=b"bad"), "Could not read")]:
+                page.set_input_files("#ic-cover-file", data)
+                page.locator("#ic-review,#ic-state,#ic-file-note").filter(has_text=msg).wait_for()
+                assert page.is_hidden("#ic-next")
+            page.set_input_files("#ic-reference-file", document(crop=True))
+            page.locator("#ic-ref-note").filter(has_text="manually").wait_for()
+            assert page.input_value("#ic-width") == ""
+            page.click("#ic-reset")
+            assert not page.inner_text("#ic-readings")
+            page.goto("https://inkcap.test" + path + "?lang=zh")
+            page.click("#ic-example")
+            assert "尺寸不符" in page.inner_text("#ic-state")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors
         finally:
             browser.close()
 

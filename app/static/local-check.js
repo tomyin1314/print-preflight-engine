@@ -1,7 +1,7 @@
 // Runs in a short-lived worker. Read page geometry only, never render PDF content.
 importScripts("/static/pdf-lib-1.17.1.min.js");
 
-self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) => {
+self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea, coverGeometry}}) => {
   const {PDFDocument, PDFName, PDFNumber, EncryptedPDFError} = PDFLib;
   try {
     if (await file.slice(0, 5).text() !== "%PDF-") return postMessage({error:"invalid"});
@@ -18,6 +18,17 @@ self.onmessage = async ({data: {file, groupSizes, maxPages, maxSide, maxArea}}) 
       const media = page.getMediaBox(), crop = page.getCropBox();
       const size = dims(media), [w,h] = dims(crop);
       if (![...size,w,h].every(n => Number.isFinite(n) && n > 0)) return postMessage({error:"invalid"});
+      if (coverGeometry) {
+        // Compare the entire sheet. The visible crop can hide marks and template margins.
+        const rect = box => [box.x, box.y, box.x + box.width, box.y + box.height].map(n => n * unit / 72);
+        const boxes = {media:rect(media), crop:rect(crop)};
+        if (page.node.has(PDFName.of("TrimBox"))) boxes.trim = rect(page.getTrimBox());
+        if (page.node.has(PDFName.of("BleedBox"))) boxes.bleed = rect(page.getBleedBox());
+        const rotation = page.getRotation().angle;
+        if (!Number.isFinite(rotation) || Object.values(boxes).some(b =>
+          !b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1])) return postMessage({error:"invalid"});
+        return postMessage({first:size, boxes, rotation});
+      }
       if (groupSizes) {
         // Compare each page before rounding/grouping, oriented as displayed.
         paper.push(page.getRotation().angle % 180 ? [size[1], size[0]] : size);

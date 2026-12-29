@@ -376,6 +376,7 @@ def create_app(
     @app.get("/pdf-to-pdf-x-1a-converter", response_class=HTMLResponse)
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
     @app.get("/research-poster-size-checker", response_class=HTMLResponse)
+    @app.get("/ingramspark-cover-size-checker", response_class=HTMLResponse)
     @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
     @app.get("/make-pdf-pages-same-size", response_class=HTMLResponse)
     @app.get("/remove-crop-marks-from-pdf", response_class=HTMLResponse)
@@ -566,6 +567,7 @@ def create_app(
             f"- Convert PDF to PDF/X-1a: {cfg.public_base_url}/pdf-to-pdf-x-1a-converter\n"
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
             f"- Check research poster size: {cfg.public_base_url}/research-poster-size-checker\n"
+            f"- Compare an IngramSpark cover PDF with the template dimensions locally: {cfg.public_base_url}/ingramspark-cover-size-checker\n"
             f"- Check PDF page size: {cfg.public_base_url}/pdf-page-size-checker\n"
             f"- Make PDF pages the same size: {cfg.public_base_url}/make-pdf-pages-same-size\n"
             f"- Remove crop marks from a PDF: {cfg.public_base_url}/remove-crop-marks-from-pdf\n"

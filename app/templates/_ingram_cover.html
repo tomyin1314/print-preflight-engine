@@ -1,0 +1,68 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/ingram-cover.css?v=1">
+<section id="preflight-tool" class="tool-shell ic" data-tool="ingram-cover" data-limit="{{ max_upload_mb }}" aria-label="{{ seo.h1 }}">
+  <div class="ic-bar">
+    <label>{{ '单位' if cn else 'Units' }}
+      <select id="ic-unit"><option value="in">{{ '英寸' if cn else 'Inches' }}</option><option value="mm">{{ '毫米' if cn else 'Millimeters' }}</option></select>
+    </label>
+    <button type="button" id="ic-example">{{ '试用示例' if cn else 'Try an example' }}</button>
+    <button type="button" id="ic-reset">{{ '清空' if cn else 'Reset' }}</button>
+  </div>
+  <div class="ic-grid">
+    <div>
+      <h2><span>1</span>{{ '官方模板' if cn else 'Template size' }}</h2>
+      <p>{{ '填写模板左下角的整张文档尺寸，不要填开本。' if cn else 'Use the full document size printed at the lower left of your template. Trim size alone is too small.' }}</p>
+      <div class="ic-pair">
+        <label>{{ '宽度' if cn else 'Width' }} <small data-unit>in</small><input id="ic-width" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+        <label>{{ '高度' if cn else 'Height' }} <small data-unit>in</small><input id="ic-height" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="ic-options">
+        <button type="button" id="ic-reference">{{ '读取模板 PDF' if cn else 'Read template PDF' }}</button>
+        <input hidden type="file" id="ic-reference-file" accept="application/pdf,.pdf">
+        <a href="https://myaccount.ingramspark.com/Portal/Tools/CoverTemplateGenerator" target="_blank" rel="noopener noreferrer">{{ '获取官方模板' if cn else 'Get a template' }} ↗</a>
+      </div>
+      <p id="ic-ref-note" role="status" hidden></p>
+      <label id="ic-verify" hidden><input id="ic-confirm" type="checkbox" autocomplete="off"> {{ '我已核对以上尺寸与模板标注一致。' if cn else 'I checked these dimensions against the printed label.' }}</label>
+      <h2><span>2</span>{{ '导出的整封文件' if cn else 'Exported cover' }}</h2>
+      <button type="button" id="ic-cover"><strong>{{ '选择封面 PDF' if cn else 'Choose cover PDF' }}</strong><small>{{ '或拖入本机文件 · 单页整封' if cn else 'or drop a single-page PDF here' }} · {{ max_upload_mb }} MB</small></button>
+      <input hidden type="file" id="ic-cover-file" accept="application/pdf,.pdf">
+      <p id="ic-file-note" role="status" hidden></p>
+      <details id="ic-spine">
+        <summary>{{ '对照书脊宽度（可选）' if cn else 'Compare spine widths (optional)' }}</summary>
+        <p>{{ '填写官方模板的书脊宽度和源稿两条书脊参考线的间距。页面边界无法确定书脊。' if cn else 'Enter the template spine width and the distance between spine guides in your design. Page size alone cannot identify a spine.' }}</p>
+        <div class="ic-pair">
+          <label>{{ '模板' if cn else 'Template' }} <small data-unit>in</small><input id="ic-spine-ref" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+          <label>{{ '源稿' if cn else 'Design' }} <small data-unit>in</small><input id="ic-spine-art" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+        </div>
+      </details>
+    </div>
+    <div class="ic-result">
+      <div class="ic-board">
+        <svg viewBox="0 0 340 184" aria-hidden="true">
+          <rect id="ic-sheet" x="46" y="19" width="248" height="146" fill="#fffdf5" stroke="#214d40" stroke-width="1.5"/>
+          <g id="ic-sketch" stroke="#467262" stroke-width="1" fill="none">
+            <path d="M32 19h9m5-14v9m248-9v9m5 5h9M32 165h9m5 5v9m248-9v9m5-14h9"/>
+            <rect x="58" y="31" width="224" height="122" stroke-dasharray="4 3"/>
+            <rect x="163" y="31" width="14" height="122" fill="#99c5ad"/>
+            <path d="M195 59h68m-68 8h47m-47 8h59M78 61h65m-65 8h65m-65 8h36" opacity=".65"/>
+            <path d="M196 137l19-38 14 20 12-12 23 30z" fill="#b4d8be"/>
+            <rect x="75" y="118" width="40" height="20" fill="#244f40"/>
+            <path d="M80 121v14m5-14v14m3-14v14m7-14v14m4-14v14m8-14v14" stroke="white" stroke-width="2"/>
+          </g>
+          <rect id="ic-actual" x="0" y="0" width="0" height="0" stroke="#ac490e" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+        </svg>
+        <small id="ic-key">{{ '整张文档示意图' if cn else 'Full document · illustration' }}</small>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <strong id="ic-state">{{ '尚未比较' if cn else 'Ready to compare' }}</strong>
+        <p id="ic-help">{{ '填写模板尺寸并选择封面文件，或试用示例。' if cn else 'Enter the template dimensions and select your cover, or try the example.' }}</p>
+        <dl id="ic-readings"></dl>
+        <p id="ic-review" hidden></p>
+      </div>
+      <a id="ic-next" href="/free-ingramspark-pdf-preflight-checker{{ lang_suffix }}" hidden>{{ '另行选择文件，免费预检字体和墨量' if cn else 'Check fonts and ink separately for free' }} →</a>
+      <small>{{ '仅比较几何尺寸，误差阈值 ±0.1 毫米由本工具设定。不会上传或修改文件。' if cn else 'Geometry only. InkCap uses a ±0.1 mm comparison tolerance. No file is uploaded or changed.' }}</small>
+    </div>
+  </div>
+  <noscript>{{ '请启用 JavaScript 在浏览器中检查文件。' if cn else 'Enable JavaScript to compare files on this device.' }}</noscript>
+</section>
+<script defer src="/static/ingram-cover.js?v=1"></script>
