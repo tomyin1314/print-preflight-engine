@@ -402,6 +402,66 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "canva-300-dpi-checker": {
+            "slug": "canva-300-dpi-checker",
+            "tool": "dpi",
+            "title": "Canva 300 DPI Checker & Print Size Calculator",
+            "meta_description": "Check a Canva photo at its printed size. Calculate effective DPI and the pixels needed for 300 DPI, then find low-resolution images in an exported PDF.",
+            "eyebrow": "Canva · Print size calculator",
+            "h1": "Will your Canva image print at 300 DPI?",
+            "lead": "Enter the pixels you kept after cropping and the size of the picture on the page. The calculator runs on this device.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to export sharper images from Canva",
+            "why_rejected": [
+                "Choose a larger original or make the photo smaller in your design. For a full-bleed image, include the part beyond the trim line.",
+                "Download as PDF Print. Follow your printer’s instructions for bleed and crop marks. Check the exported PDF again if you resize or compress it.",
+                "To check multiple images, choose the PDF below and confirm upload. The free report lists flagged placements by page."
+            ],
+            "faqs": [
+                {
+                    "q": "Why does Canva PDF Print still look blurry?",
+                    "a": "A 1200 px photo prints at 300 DPI across 4 inches and at 200 DPI across 6 inches. Export settings cannot restore missing detail."
+                },
+                {
+                    "q": "Can I calculate the pixels I need before I have a photo?",
+                    "a": "Yes. Enter the printed width and height and leave both pixel fields blank. Allow extra pixels if you plan to crop."
+                },
+                {
+                    "q": "Will the PDF scan flag every picture below 300 DPI?",
+                    "a": "The scanner flags raster placements below 285 DPI and skips those under 0.25 in on either side. Review the 285–299 range separately. Text and vector paths have no fixed pixel resolution."
+                }
+            ]
+        },
+        "ingramspark-low-resolution-images": {
+            "slug": "ingramspark-low-resolution-images",
+            "tool": "dpi",
+            "title": "IngramSpark Low Resolution Images in File | Find Affected Pages",
+            "meta_description": "Read an IngramSpark image warning locally. Check a cover or interior PDF for low-resolution images by page and calculate replacement pixel dimensions.",
+            "eyebrow": "IngramSpark · File warnings",
+            "h1": "IngramSpark “Low Resolution Images in File”",
+            "lead": "Paste the English notice to identify the issue on this device. To find affected pages, select the named PDF and confirm a free upload.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "Which images should I replace?",
+            "why_rejected": [
+                "Cover: aim for 300 PPI or higher at the full printed size. Check the background across the back, spine and front, including bleed.",
+                "Interior: inspect each image at its placed size. Images below 72 PPI risk rejection. A warning alone does not tell you whether the upload is blocked.",
+                "Use the page number and target pixels in the report to replace the original or reduce its size. Export again, recheck and inspect a printed proof."
+            ],
+            "faqs": [
+                {
+                    "q": "Why is my page missing from the report?",
+                    "a": "InkCap flags placements below 285 DPI and excludes those smaller than 0.25 in on either side. Some lists are shortened. Review the printer’s warning even if the scan is clear."
+                },
+                {
+                    "q": "Does 300 PPI apply to text too?",
+                    "a": "The calculation applies to raster images. Live text and vector shapes scale differently. Check rasterized lettering and line art carefully on a proof."
+                },
+                {
+                    "q": "Will conversion fix low resolution and ICC together?",
+                    "a": "PDF/X conversion may address color profiles. Replace low-resolution artwork separately. There is no charge to recheck the new PDF."
+                }
+            ]
+        },
         "pdf-dpi-checker": {
             "slug": "pdf-dpi-checker",
             "tool": "dpi",
@@ -1259,6 +1319,66 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "扫描件或转曲文字怎么办？",
                     "a": "图片和路径可能不引用任何字体。未发现缺失字体不能证明文字可搜索或足够清晰。"
+                }
+            ]
+        },
+        "canva-300-dpi-checker": {
+            "slug": "canva-300-dpi-checker",
+            "tool": "dpi",
+            "title": "Canva 300 DPI 检查器与印刷尺寸计算器",
+            "meta_description": "按图片实际印刷尺寸核算有效 DPI，反推达到 300 DPI 所需的像素，并在 Canva 导出的 PDF 中定位低清图片。",
+            "eyebrow": "Canva · 印刷尺寸计算",
+            "h1": "Canva 图片印出来能达到 300 DPI 吗？",
+            "lead": "输入裁剪后保留的像素和图片在纸上的实际尺寸。计算在本机完成。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "如何从 Canva 导出更清晰的图片",
+            "why_rejected": [
+                "核对原图，换用像素更高的版本，或在设计中缩小图片。满版图片要把裁切线外的出血算入尺寸。",
+                "下载时选择 PDF 印刷版，按印厂要求设置出血和裁切标记。缩放或压缩后重新检查。",
+                "批量排查时，在下方选择 PDF 并确认上传，免费报告将列出问题图片所在页。"
+            ],
+            "faqs": [
+                {
+                    "q": "为什么选了 PDF 印刷版仍然模糊？",
+                    "a": "1200 像素宽的照片印 4 英寸宽时为 300 DPI，印 6 英寸宽时只有 200 DPI。调整导出选项无法补回原图细节。"
+                },
+                {
+                    "q": "还没选好图片，怎样反推需要多少像素？",
+                    "a": "只填印刷宽高，清空两个像素框即可。若需要裁剪，请为原图多留一些像素。"
+                },
+                {
+                    "q": "报告会列出所有不足 300 DPI 的图片吗？",
+                    "a": "报告标记低于 285 DPI 的位图，跳过任一边短于 0.25 英寸的图片。285 至不足 300 DPI 的图片需另行核对。文字和矢量路径没有固定像素分辨率。"
+                }
+            ]
+        },
+        "ingramspark-low-resolution-images": {
+            "slug": "ingramspark-low-resolution-images",
+            "tool": "dpi",
+            "title": "IngramSpark 图片分辨率过低报错排查 | 定位问题页",
+            "meta_description": "在本机解读 IngramSpark 英文报错，上传封面或内页 PDF 后查看低清图片位置并估算所需替换像素。",
+            "eyebrow": "IngramSpark · 文件警告",
+            "h1": "IngramSpark 提示图片分辨率过低？",
+            "lead": "粘贴英文通知，在本机识别问题。要查找具体页码，请选择通知所指的 PDF，再确认免费上传。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "应该换掉哪些图片？",
+            "why_rejected": [
+                "封面按实际印刷尺寸至少准备 300 PPI，核对封底、书脊、封面及出血区域的整幅背景图。",
+                "内页按图片在页面上占用的尺寸核算。低于 72 PPI 有被拒风险。能否继续提交应以平台通知为准。",
+                "根据页码和目标像素替换原图或缩小版面中的图片，重新导出、复检，并核对实物打样。"
+            ],
+            "faqs": [
+                {
+                    "q": "为什么报告里没有通知提到的页面？",
+                    "a": "InkCap 标记低于 285 DPI 的图片，跳过任一边小于 0.25 英寸的图片。报告列表可能截短，请同时核对平台原文。"
+                },
+                {
+                    "q": "文字也要达到 300 PPI 吗？",
+                    "a": "像素计算适用于位图。可编辑文字和矢量图形可缩放。已转为图片的小字和线稿需重点核对打样。"
+                },
+                {
+                    "q": "转换能同时修复低清和 ICC 吗？",
+                    "a": "PDF/X 转换可能解决颜色配置问题。低清图片需要更换原图。修改后的 PDF 可以免费复检。"
                 }
             ]
         },

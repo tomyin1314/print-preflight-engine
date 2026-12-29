@@ -1356,8 +1356,8 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 21
-                    assert links.count("?lang=zh") == (21 if url == zh else 0)
+                    assert links.count("<a ") == 23
+                    assert links.count("?lang=zh") == (23 if url == zh else 0)
                     assert 'href="/canva-to-ingramspark-pdf-checker' in links
                     assert 'href="/bookvault-pdf-size-checker' in links
                     assert 'href="/ingramspark-black-text-checker' in links
@@ -1803,6 +1803,20 @@ def test_print_tools_in_browser(tmp_path):
             page.click("#po-reset")
             assert page.is_visible("#po-example")
             assert not uploads
+            page.goto("https://inkcap.test/canva-300-dpi-checker")
+            assert page.inner_text("#dpi-result") == "200 DPI"
+            page.select_option("#dpi-unit", "25.4")
+            assert page.input_value("#dpi-w") == "152.4"
+            page.fill("#dpi-x", "0")
+            assert page.inner_text("#dpi-result") == "—"
+            page.fill("#dpi-x", "")
+            page.fill("#dpi-y", "")
+            assert "1800 × 2700" in page.inner_text("#dpi-target")
+            page.goto("https://inkcap.test/ingramspark-low-resolution-images")
+            page.fill("#notice-input", "INTERIOR: LOW RESOLUTION IMAGES IN FILE")
+            page.click("#notice-analyze")
+            assert "Resolution" in page.inner_text("#notice-result")
+            assert not uploads
             for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI"),
                                 ("pdf-cmyk-checker", "RGB"),
                                 ("pdf-to-pdf-x-1a-converter", "Output intent")):
@@ -1815,6 +1829,8 @@ def test_print_tools_in_browser(tmp_path):
                 page.locator("#focus-scan").wait_for()
                 assert len(uploads) == before + 1
                 assert name in page.inner_text("#focus-items")
+                if slug == "pdf-dpi-checker":
+                    assert "600 × 300 px" in page.inner_text("#focus-items")
                 if slug == "pdf-cmyk-checker":
                     assert page.locator("#focus-items li").filter(has_text="RGB").locator("strong").inner_text() == "Page 1"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

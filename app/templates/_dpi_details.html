@@ -1,0 +1,38 @@
+{% set cn = lang == 'zh' %}
+{% if seo.slug == 'canva-300-dpi-checker' %}
+<section id="dpi-calc" class="resolution-card" aria-labelledby="dpi-title">
+  <h2 id="dpi-title">{{ '图片尺寸计算器' if cn else 'Image size calculator' }}</h2>
+  <div class="resolution-grid">
+    <div>
+      <fieldset>
+        <legend>{{ '印刷尺寸' if cn else 'Printed size' }}</legend>
+        <label>{{ '宽' if cn else 'Width' }}<input id="dpi-w" type="number" inputmode="decimal" min="0.001" max="10000" step="any" value="6"></label>
+        <label>{{ '高' if cn else 'Height' }}<input id="dpi-h" type="number" inputmode="decimal" min="0.001" max="10000" step="any" value="9"></label>
+        <label>{{ '单位' if cn else 'Unit' }}<select id="dpi-unit"><option value="1">{{ '英寸' if cn else 'in' }}</option><option value="25.4">mm</option></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>{{ '图片像素（选填）' if cn else 'Image pixels (optional)' }}</legend>
+        <label>{{ '宽' if cn else 'Width' }} (px)<input id="dpi-x" type="number" inputmode="numeric" min="1" max="1000000" value="1200"></label>
+        <label>{{ '高' if cn else 'Height' }} (px)<input id="dpi-y" type="number" inputmode="numeric" min="1" max="1000000" value="1800"></label>
+      </fieldset>
+    </div>
+    <div class="resolution-output" aria-live="polite" aria-atomic="true">
+      <span>{{ '有效分辨率 · 取较低值' if cn else 'Effective DPI · lower of both axes' }}</span>
+      <strong id="dpi-result">—</strong>
+      <span id="dpi-note"></span>
+      <b id="dpi-target"></b>
+    </div>
+  </div>
+  <p>{{ '示例为 6 × 9 英寸。图片需等比例放置。清空像素即可只算目标尺寸。' if cn else 'Example: 6 × 9 inches. Keep the image in proportion. Clear both pixel fields to calculate just the target.' }}</p>
+  <a href="#preflight-tool">{{ '已导出 PDF？逐页检查图片' if cn else 'Already exported? Find low-resolution images by page' }} ↓</a>
+</section>
+{% elif seo.slug == 'fix-ingramspark-icc-profile-rejected' %}
+<details class="resolution-card" id="icc-comparison">
+  <summary>{{ 'Canva 已选 CMYK，为什么仍有 ICC 或 File Contains Curves 提示？' if cn else 'Why does a Canva CMYK export still trigger an ICC or “File Contains Curves” message?' }}</summary>
+  <p>{{ 'CMYK 说明使用哪些油墨，图片仍可能带有描述颜色的 ICC 配置。核对完整通知，单独出现 Curves 不能确定存在 ICC 问题。' if cn else 'CMYK describes the ink channels. An illustration may still carry its own ICC profile. Read the complete notice. “Curves” alone does not establish an ICC issue.' }}</p>
+  <p>{{ '无需 Acrobat。确认上传后查看原文件报告。若可免费预览，请对照同一页的 ICC、RGB、黑色文字和暗部细节。' if cn else 'You can check without Acrobat. Confirm upload for the source report. If a free preview is available, compare the same page for ICC, RGB, black text and shadow detail.' }}</p>
+  <strong>{{ '单页示例 · ICC / RGB 对象计数' if cn else 'One-page example · ICC / RGB object counts' }}</strong>
+  <p>{{ '合成样稿实测 1 / 1 → 0 / 0，峰值墨量由 294.9% 降至 230.6%。仍需复检整份文件，确认颜色和实物打样。' if cn else 'On our test page, 1 / 1 became 0 / 0. Peak ink fell from 294.9% to 230.6%. Recheck the entire file and verify color on a printed proof.' }}</p>
+  <a href="https://www.ingramspark.com/hubfs/downloads/Print-Book-File-Guidelines.pdf">{{ 'IngramSpark 印刷文件要求' if cn else 'IngramSpark print file guidelines' }}</a>
+</details>
+{% endif %}

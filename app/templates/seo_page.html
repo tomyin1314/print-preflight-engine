@@ -84,6 +84,8 @@
     <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional full conversion · ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per PDF, no subscription' }}</span>
     {% endif %}
   </p>
+  {% elif seo.slug in ('canva-300-dpi-checker','ingramspark-low-resolution-images') %}
+  <p class="seo-price">{{ '免费检测。可选 PDF/X 转换每份 ' if lang == 'zh' else 'Free check. Optional PDF/X conversion costs ' }}{{ price_display }}{{ '，无法补回缺失的细节。' if lang == 'zh' else ' per file and cannot restore missing detail.' }}</p>
   {% elif seo.tool %}
   <p class="seo-price">{{ '免费检查 · 可选 PDF/X-1a 转换每份 ' if lang == 'zh' else 'Free check · Optional PDF/X-1a conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}
@@ -104,6 +106,7 @@
     {% else %}
     <a href="/ingramspark-pdf-rejection-checker{{ lang_suffix }}#notice-input">{{ '先判断通知是否阻止提交' if lang == 'zh' else 'Check whether the message blocks submission' }}</a>
     {% endif %}
+    <a href="/ingramspark-low-resolution-images{{ lang_suffix }}">{{ '图片分辨率过低' if lang == 'zh' else 'Low resolution images in file' }}</a>
     <a href="/kdp-to-ingramspark-pdf-checker{{ lang_suffix }}">{{ 'KDP 已通过？先在本机核对' if lang == 'zh' else 'Accepted by KDP? Check locally' }}</a>
   </nav>
   {% endif %}
@@ -135,6 +138,9 @@
     <noscript>{{ '请启用 JavaScript 或按下方公式计算。' if cn else 'Enable JavaScript or use the formula below.' }}</noscript>
   </div>
 </section>
+{% endif %}
+{% if seo.slug in ('canva-300-dpi-checker','fix-ingramspark-icc-profile-rejected') %}
+{% include "_dpi_details.html" %}
 {% endif %}
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
 {% if seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}{% include "_gutter.html" %}{% endif %}
@@ -235,6 +241,12 @@
   <p>{{ cn_copy if lang == 'zh' else en_copy }}</p>
   <a href="/canva-to-ingramspark-pdf-checker{{ lang_suffix }}">{{ '检查提交给 IngramSpark 的 Canva 封面或内页' if lang == 'zh' else 'Check a Canva cover or interior for IngramSpark' }} →</a>
 </section>
+{% endif %}
+{% if seo.tool == 'dpi' or canva_export or seo.tool == 'canva-ingram' %}
+<nav class="issue-links tool-links" aria-label="{{ '图片清晰度' if lang == 'zh' else 'Image resolution' }}">
+  {% if seo.slug != 'canva-300-dpi-checker' %}<a href="/canva-300-dpi-checker{{ lang_suffix }}">{{ '计算 300 DPI 所需像素' if lang == 'zh' else 'Calculate pixels for 300 DPI' }}</a>{% endif %}
+  {% if seo.slug != 'ingramspark-low-resolution-images' %}<a href="/ingramspark-low-resolution-images{{ lang_suffix }}">{{ '排查 IngramSpark 图片分辨率报错' if lang == 'zh' else 'IngramSpark low resolution warning' }}</a>{% endif %}
+</nav>
 {% endif %}
 {% if seo.tool %}
 <nav class="issue-links tool-links" aria-label="{{ '相关工具' if lang == 'zh' else 'Related print tools' }}">
@@ -408,6 +420,11 @@
   <p class="study-links">
     <a href="https://www.ingramspark.com/blog/understanding-ingramspark-title-processing">{{ 'IngramSpark 官方退稿说明' if lang == 'zh' else 'IngramSpark file review guidance' }}</a>
     <a href="/ingramspark-pdf-rejection-checker{{ lang_suffix }}">{{ '核对退稿通知' if lang == 'zh' else 'Check a rejection message' }}</a>
+  </p>
+  {% elif seo.slug == 'ingramspark-low-resolution-images' %}
+  <p class="study-links">
+    <a href="https://www.ingramspark.com/blog/why-is-your-upload-failing">{{ 'IngramSpark 官方图片要求' if lang == 'zh' else 'IngramSpark image requirements' }}</a>
+    <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ '核对 ICC 报错' if lang == 'zh' else 'Check an ICC warning' }}</a>
   </p>
   {% elif seo.tool and not seo.editor %}
   <p class="study-links">

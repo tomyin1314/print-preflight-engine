@@ -18,7 +18,8 @@
   {% set kdp_cover = canonical_path == '/kdp-cover-size-checker' %}
   {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
   {% set mixam = canonical_path == '/mixam-ink-coverage-checker' %}
-  {% set diagnosis = canonical_path == '/ingramspark-pdf-rejection-checker' %}
+  {% set resolution_notice = canonical_path == '/ingramspark-low-resolution-images' %}
+  {% set diagnosis = resolution_notice or canonical_path == '/ingramspark-pdf-rejection-checker' %}
   {% set home = canonical_path == '/' %}
   {% set specialty = tool in ('pdfx','cmyk','size') %}
   {% set sample_button %}
@@ -140,7 +141,7 @@
   <p class="upload-trust">{{ '检查免费。可选技术转换每份 ' if cn else 'Free checks. Optional conversion costs ' }}{{ price_display }}{{ '，无订阅。' if cn else ' per file. No subscription.' }}</p>
   <a class="upload-trust" href="/kdp-cover-size-checker{{ lang_suffix }}">{{ 'KDP 封面尺寸不符？核对整封与书脊宽度' if cn else 'KDP cover size error? Check your full cover and spine width' }}</a>
   {% endif %}
-  <details id="notice-panel"{% if diagnosis %} open data-ingram{% endif %}>
+  <details id="notice-panel"{% if resolution_notice %} data-resolution{% endif %}{% if diagnosis %} open data-ingram{% endif %}>
     <summary>
       <span>{{ '只检查退稿通知' if cn else 'Check a rejection message' }}</span>
       <small>{{ '无需 PDF，通知仅在本页分析' if cn else ('No PDF. Text stays in this tab.' if diagnosis else 'No PDF needed. The message stays in this tab.') }}</small>
@@ -177,7 +178,7 @@
       {% else %}{{ '英文通知或问题描述' if cn else 'Message or description' }}{% endif %}
     </label>
     <textarea id="notice-input" aria-describedby="notice-help" rows="{{ 3 if diagnosis else 5 }}" spellcheck="false" autocomplete="off"
-              placeholder="{{ 'COVER: PDF contains ICC color profiles…' if diagnosis else 'Interior: Your file contains insufficient bleed…' }}"></textarea>
+              placeholder="{{ 'INTERIOR: LOW RESOLUTION IMAGES IN FILE' if resolution_notice else 'COVER: PDF contains ICC color profiles…' if diagnosis else 'Interior: Your file contains insufficient bleed…' }}"></textarea>
     <div class="notice-actions">
       <button type="button" class="btn-primary" id="notice-analyze">{{ '分析通知' if cn else ('Analyze' if diagnosis else 'Check message') }}</button>
       <button type="button" class="btn-ghost" id="notice-example">{{ '查看示例' if cn else ('Example' if diagnosis else 'See example') }}</button>
@@ -192,6 +193,9 @@
     <div id="notice-result" class="notice-results hidden" aria-live="polite"></div>
     <button type="button" class="btn-ghost hidden" id="notice-upload">{% if diagnosis %}{{ '选择 PDF 先在本机检查' if cn else 'Check a PDF locally first' }}{% else %}{{ '继续检查我的 PDF' if cn else 'Check my PDF against this message' }}{% endif %}</button>
   </details>
+  {% if resolution_notice %}
+  <p class="upload-trust">{{ '封面按实际尺寸至少 300 PPI。内页低于 72 PPI 有退稿风险。InkCap 标记低于 285 DPI 的图片，转换不能恢复细节。' if cn else 'Aim for 300 PPI or more on covers. Interior images below 72 PPI risk rejection. InkCap flags images below 285 DPI. Conversion cannot restore lost detail.' }}</p>
+  {% endif %}
   {% if diagnosis %}{{ file_entry }}{% endif %}
   <script src="/static/rejection.js"></script>
   <script src="/static/layout.js"></script>

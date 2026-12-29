@@ -396,6 +396,8 @@ def create_app(
     @app.get("/drivethrurpg-ink-coverage-checker", response_class=HTMLResponse)
     @app.get("/kdp-bleed-calculator", response_class=HTMLResponse)
     @app.get("/pdf-font-embedding-checker", response_class=HTMLResponse)
+    @app.get("/canva-300-dpi-checker", response_class=HTMLResponse)
+    @app.get("/ingramspark-low-resolution-images", response_class=HTMLResponse)
     @app.get("/pdf-dpi-checker", response_class=HTMLResponse)
     @app.get("/pdf-to-pdf-x-1a-converter", response_class=HTMLResponse)
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
@@ -593,6 +595,8 @@ def create_app(
             f"- Free DriveThruRPG 240% ink coverage check for maps and book PDFs: {cfg.public_base_url}/drivethrurpg-ink-coverage-checker\n"
             f"- KDP interior bleed calculator: {cfg.public_base_url}/kdp-bleed-calculator\n"
             f"- Check PDF font embedding: {cfg.public_base_url}/pdf-font-embedding-checker\n"
+            f"- Calculate Canva photo size at 300 DPI: {cfg.public_base_url}/canva-300-dpi-checker\n"
+            f"- Diagnose IngramSpark low-resolution image warnings: {cfg.public_base_url}/ingramspark-low-resolution-images\n"
             f"- Find low-resolution PDF images by page: {cfg.public_base_url}/pdf-dpi-checker\n"
             f"- Convert PDF to PDF/X-1a: {cfg.public_base_url}/pdf-to-pdf-x-1a-converter\n"
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"

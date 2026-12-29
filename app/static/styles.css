@@ -814,3 +814,38 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 @media (max-width:360px) {
   .thesis-proof .paper-review { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Print resolution tools */
+.resolution-card {
+  width: min(100%, 760px);
+  margin: 18px auto 24px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  border-radius: 12px;
+  box-sizing: border-box;
+  line-height: 1.55;
+}
+.resolution-card h2 { font: 600 1.45rem var(--serif); margin: 0 0 18px; }
+.resolution-card summary, .resolution-card a { cursor: pointer; font-weight: 600; color: #19584e; }
+.resolution-card p { font-size: .92rem; color: var(--muted); margin: 14px 0; }
+.resolution-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; }
+.resolution-grid fieldset { display: flex; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.resolution-grid fieldset + fieldset { margin-top: 14px; }
+.resolution-grid legend { font-weight: 650; padding: 0; }
+.resolution-grid label { font-size: .85rem; color: var(--muted); min-width: 0; flex: 1; }
+.resolution-grid :is(input,select) {
+  display: block; width: 100%; min-width: 0; height: 44px; box-sizing: border-box;
+  font: 1rem var(--mono); border: 1px solid var(--border-strong); color: var(--ink);
+  padding: 6px; border-radius: 6px; margin: 4px 0 0; background: var(--paper);
+}
+.resolution-output {
+  display: grid; align-content: center; gap: 6px; padding: 18px; background: #eaf3ef;
+  font-size: .9rem; color: #18493f; border-radius: 8px; overflow-wrap: anywhere;
+}
+.resolution-output strong { font: bold clamp(1.55rem, 3vw, 2rem) var(--mono); }
+.resolution-output b { border-top: 1px solid #bfd8cf; padding-top: 10px; margin-top: 6px; }
+@media (max-width: 700px) {
+  .resolution-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .resolution-grid fieldset label:nth-child(3):last-child { flex: .76; }
+}

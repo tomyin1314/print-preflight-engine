@@ -305,7 +305,7 @@
   });
   window.addEventListener("pagehide", clearPendingCover);
   const pagePlatform = coverCheck || byId("interior-bleed") || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
-    (location.pathname.startsWith("/fix-ingramspark-") || byId("cb-template") ? "ingram" : "other");
+    (location.pathname.startsWith("/fix-ingramspark-") || byId("cb-template") || noticePanel.hasAttribute("data-resolution") ? "ingram" : "other");
   let previewFailed = false;
   let verifiedSizePreset = null;
   function selectedPreset() {
@@ -367,6 +367,53 @@
   const previewStatus = document.getElementById("preview-status");
   const pageList = document.getElementById("page-guide");
   const zh = (en, cn) => isZh ? cn : en;
+  // Values stay in the current tab. Convert the physical size when units change.
+  const dpiCalc = byId("dpi-calc");
+  const targetPixels = inches => Math.ceil(inches * 300 - 1e-8);
+  if (dpiCalc) {
+    const unit = byId("dpi-unit");
+    let scale = Number(unit.value);
+    const sides = ["dpi-w", "dpi-h"].map(byId);
+    const pixels = ["dpi-x", "dpi-y"].map(byId);
+    const result = byId("dpi-result"), note = byId("dpi-note"), target = byId("dpi-target");
+    function calculateDpi() {
+      const next = Number(unit.value);
+      if (scale !== next) {
+        for (const field of sides) {
+          if (field.value)
+            field.value = String(Number((field.valueAsNumber / scale * next).toFixed(10)));
+        }
+        scale = next;
+      }
+      result.textContent = "—";
+      target.textContent = "";
+      if (!sides.every(field => field.validity.valid && field.valueAsNumber > 0)) {
+        note.textContent = zh("Enter both print dimensions between 0.001 and 10,000.", "印刷宽高均需在 0.001 至 10000 之间。");
+        return;
+      }
+      const [w, h] = sides.map(field => field.valueAsNumber / scale);
+      target.textContent = zh("For 300 DPI: ", "达到 300 DPI 需要 ") + targetPixels(w) + " × " + targetPixels(h) + " px";
+      if (pixels.every(field => !field.value && !field.validity.badInput)) {
+        note.textContent = zh("Add the pixel dimensions to check an image.", "输入图片像素可核算现有分辨率。");
+        return;
+      }
+      if (!pixels.every(field => field.validity.valid && Number.isInteger(field.valueAsNumber))) {
+        note.textContent = zh("Use two whole pixel counts from 1 to 1,000,000.", "请填写两个 1 至 1000000 的整数像素值。");
+        return;
+      }
+      const [x, y] = pixels.map(field => field.valueAsNumber);
+      const dpi = Math.min(x / w, y / h);
+      result.textContent = (dpi < 1 ? "<1" : Math.floor(dpi + 1e-8)) + " DPI";
+      note.textContent = (dpi + 1e-8 >= 300
+        ? zh("Meets the 300 DPI target.", "达到 300 DPI 目标。")
+        : zh("Use a larger original or print smaller.", "请换用更大的原图或缩小印刷尺寸。")) +
+        (Math.abs(x * h / (y * w) - 1) > 0.005
+          ? zh(" Proportions differ. Check the crop before printing.", " 宽高比例不同，请核对裁剪范围。") : "");
+    }
+    dpiCalc.addEventListener("input", calculateDpi);
+    calculateDpi();
+  }
+
   const mixamInk = byId("mixam-ink");
   if (mixamInk) {
     const plates = Array.from(mixamInk.querySelectorAll("input"));
@@ -541,9 +588,11 @@
   byId("notice-clear").addEventListener("click", clearNotice);
   byId("notice-example").addEventListener("click", () => {
     hide(noticeUpload);
-    const sample = ingramGuide
-      ? "IngramSpark\nCOVER: PDF CONTAINS ICC COLOR PROFILES\nINTERIOR: Total ink coverage exceeds 240%."
-      : "KDP\nCover: Reduce the size of your spine text.\nInterior: Your file contains insufficient bleed. See examples PDF page(s) 3, 8.";
+    const sample = noticePanel.hasAttribute("data-resolution")
+      ? "IngramSpark\nINTERIOR: LOW RESOLUTION IMAGES IN FILE"
+      : ingramGuide
+        ? "IngramSpark\nCOVER: PDF CONTAINS ICC COLOR PROFILES\nINTERIOR: Total ink coverage exceeds 240%."
+        : "KDP\nCover: Reduce the size of your spine text.\nInterior: Your file contains insufficient bleed. See examples PDF page(s) 3, 8.";
     InkCapNotice.render(noticeResult, InkCapNotice.parse(sample), zh, sample);
   });
   window.addEventListener("pagehide", clearNotice);
@@ -1346,12 +1395,16 @@
       for (const i of images) {
         const pixels = i.width_px && i.height_px ? " · " + i.width_px + " × " + i.height_px + " px" : "";
         const size = i.width_in && i.height_in ? " · " + i.width_in + " × " + i.height_in + " in" : "";
-        add(zh("Page " + i.page, "第 " + i.page + " 页") + " · " + i.effective_dpi + " DPI" + pixels + size);
+        const replacement = i.width_in > 0 && i.height_in > 0
+          ? zh("· Approx. pixels for 300 DPI: ", "· 300 DPI 约需 ") +
+            targetPixels(i.width_in) + " × " + targetPixels(i.height_in) + " px"
+          : undefined;
+        add(zh("Page " + i.page, "第 " + i.page + " 页") + " · " + i.effective_dpi + " DPI" + pixels + size, replacement);
       }
       advice.textContent = (total > images.length ? zh("Showing the first " + images.length + ". ", "仅显示前 " + images.length + " 条。") : "") +
         (total ? zh("Replace the originals or print them smaller. ", "请更换原图或缩小印刷尺寸。") : "") +
-        zh("KDP recommends at least 300 DPI. Images under 0.25 in on either side are skipped. Images from 285 to under 300 DPI are not flagged.",
-           "KDP 建议至少 300 DPI。宽或高不足 0.25 英寸的图片会被跳过。285 到不足 300 DPI 的图片不会报警。");
+        zh("Aim for 300 DPI. Images under 0.25 in on either side are skipped. Images from 285 to under 300 DPI are not flagged.",
+           "建议以 300 DPI 为目标。宽或高不足 0.25 英寸的图片会被跳过。285 到不足 300 DPI 的图片不会报警。");
     }
   }
 
