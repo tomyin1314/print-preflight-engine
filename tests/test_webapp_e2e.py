@@ -1259,6 +1259,42 @@ def test_indexnow_submits_public_changes_only(tmp_path, monkeypatch):
     assert sent[1:] == [[indexnow.ORIGIN + "/" + slug]] * 2
 
 
+def test_trust_pages_and_local_failure_categories(tmp_path):
+    import sqlite3
+
+    settings = _make_settings(tmp_path, file_ttl_hours=12)
+    with TestClient(create_app(settings=settings)) as client:
+        for suffix, identity, retention in (
+            ("", "independently operated by Jun Yin", "Job records remain"),
+            ("?lang=zh", "Jun Yin 个人独立运营", "数据库仍保留任务记录"),
+        ):
+            for path in ("/about", "/contact", "/privacy", "/terms", "/universities"):
+                html = client.get(path + suffix).raise_for_status().text
+                assert identity.lower() in html.lower()
+                assert f'href="/contact{suffix}"' in html
+                if path == "/universities":
+                    for tool in ("research-poster-size-checker", "pdf-page-size-checker"):
+                        assert f'href="/{tool}{suffix}"' in html
+                    assert 'type="file"' not in html
+                if path == "/privacy":
+                    assert retention in html
+                    assert ("12 小时" if suffix else "12 hours") in html
+                if path == "/contact":
+                    assert 'href="mailto:hi@inkcap.test"' in html.split("</main>")[0]
+        for reason in ("timeout", "locked", "invalid", "unavailable", "unreadable", "pages", "size", "oversized"):
+            payload = {"event": "local_failed", "reason": reason, "filename": "private.pdf"}
+            assert client.post("/api/events", json=payload).status_code == 204
+        assert client.post("/api/events", json={"event": "local_failed"}).status_code == 204
+        assert client.post("/api/events", json={"event": "local_failed", "reason": "private.pdf"}).status_code == 422
+        db = sqlite3.connect(settings.db_path)
+        try:
+            rows = db.execute("SELECT meta_json FROM funnel_events WHERE event_type='local_failed'").fetchall()
+        finally:
+            db.close()
+        assert len(rows) == 9 and all("private.pdf" not in row[0] for row in rows)
+        assert sum(json.loads(row[0]).get("reason") == "timeout" for row in rows) == 1
+
+
 def test_localized_sitemap_and_issue_links(tmp_path):
     import xml.etree.ElementTree as ET
     from app.i18n import SEO_COPY
@@ -1266,7 +1302,8 @@ def test_localized_sitemap_and_issue_links(tmp_path):
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
         root = ET.fromstring(client.get("/sitemap.xml").raise_for_status().content)
         urls = {item.findtext("{*}loc"): item.findtext("{*}lastmod") for item in root}
-        paths = ["/", "/pricing", "/privacy", "/terms", *("/" + key for key in SEO_COPY["en"])]
+        paths = ["/", "/pricing", "/privacy", "/terms", "/about", "/contact", "/universities",
+                 *("/" + key for key in SEO_COPY["en"])]
         assert len(root) == len(urls) == 2 * len(paths)
         for path in paths:
             en = "https://inkcap.test" + path
@@ -2091,8 +2128,16 @@ def test_local_check_requires_explicit_upload(tmp_path, path):
             for attempt in range(2):
                 if attempt and path != "/":
                     draft["buffer"] = _make_valid_pdf_bytes(1)
+                retry = path == "/" and attempt == 0
+                if retry:
+                    page.evaluate("() => {window.savedWorker = Worker; window.Worker = class { constructor(){ throw Error('offline'); } }}")
                 picker.set_input_files(draft)
+                if retry:
+                    page.locator("#local-retry").wait_for()
+                    page.evaluate("() => {window.Worker = window.savedWorker}")
+                    page.click("#local-retry")
                 page.locator("#local-check[open] .local-dimensions").wait_for()
+                assert page.locator("#local-retry").is_hidden()
                 assert "6 × 9 in" in page.inner_text("#local-result")
                 if path != "/":
                     assert ("Width short by 6.25 in" if attempt else "Found 2 pages") in page.inner_text("#local-result")

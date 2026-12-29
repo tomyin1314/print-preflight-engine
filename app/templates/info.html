@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+{% set cn = lang == 'zh' %}
+<article class="legal-doc info-page">
+  <p class="eyebrow">{{ ('高校资源' if cn else 'Campus resources') if canonical_path == '/universities' else 'InkCap' }}</p>
+  <h1>{{ heading }}</h1>
+  {% if canonical_path == '/universities' %}
+    <p class="info-intro">{{ '在校内打印前，用导出的 PDF 核对海报和论文尺寸。两项尺寸检查均免费，无需账号或上传。' if cn else 'Check the exported PDF before you visit the print desk. Both size checks are free and run in your browser without an account or upload.' }}</p>
+    <div class="campus-tools">
+      <section class="legal-section">
+        <h2>{{ '学术海报' if cn else 'Research posters' }}</h2>
+        <p>{{ '输入打印中心要求的成品尺寸，核对缩放比例和卷纸宽度。若需放大，可输入原图分辨率估算输出清晰度。' if cn else 'Enter the required print size to check scaling and roll width. If you enlarge your poster, enter the original image resolution to estimate the printed resolution.' }}</p>
+        <a href="/research-poster-size-checker{{ lang_suffix }}">{{ '检查海报尺寸' if cn else 'Check poster size' }} →</a>
+      </section>
+      <section class="legal-section">
+        <h2>{{ '论文与讲义' if cn else 'Theses and handouts' }}</h2>
+        <p>{{ '检查每页的纸张尺寸，定位误混的 A4 和美式信纸页。完成本机检查后即可关闭窗口。' if cn else 'Check page dimensions and spot a stray US Letter page in an A4 document. Choose “Close without uploading” when you finish the local check.' }}</p>
+        <a href="/pdf-page-size-checker{{ lang_suffix }}">{{ '检查页面尺寸' if cn else 'Check page sizes' }} →</a>
+      </section>
+    </div>
+    <section class="legal-section">
+      <h2>{{ '供图书馆与打印中心参考' if cn else 'For librarians and print staff' }}</h2>
+      <p>{{ '可直接分享以上链接。请以学校的投稿要求及打印设备规格为准。尺寸检查不代表学校审核通过。' if cn else 'You can share either link with students. Use your institution’s submission rules and printer specifications for final approval.' }}</p>
+      <p>{{ '尺寸检查在浏览器中完成。页面会记录基本使用事件。页面尺寸工具另有可选的服务器检测，只有主动选择上传才会发送 PDF。处理未发表或受限材料时，请遵守学校政策。' if cn else 'Size checks stay in the browser. The site records basic usage events. The page size tool also offers a separate server check that sends the PDF only if you choose to upload it. Follow campus policy for unpublished or restricted work.' }}</p>
+    </section>
+  {% elif canonical_path == '/about' %}
+    <p class="info-intro">{{ '我是 Jun Yin，InkCap 由我个人独立运营。这款工具帮助作者、设计师和学生在送印前核对 PDF，并判断哪些问题需要回到源稿处理。' if cn else 'I’m Jun Yin, the independent operator of InkCap. This tool helps authors, designers and students check PDFs before printing and see which problems need a change to the original artwork.' }}</p>
+    <section class="legal-section">
+      <h2>{{ '可以免费完成什么' if cn else 'What you can check for free' }}</h2>
+      <p>{{ '在浏览器中核对尺寸。如需检测字体、墨量和透明度，可选择上传 PDF，查看免费报告。符合转换条件的文件可以免费预览一页。' if cn else 'Check dimensions in your browser. For a free report on fonts, ink and transparency, choose to upload the PDF. Eligible files include a free one-page conversion preview.' }}</p>
+      <a href="/universities{{ lang_suffix }}">{{ '高校印刷工具' if cn else 'Tools for universities' }} →</a>
+    </section>
+    <section class="legal-section">
+      <h2>{{ '何时需要付费' if cn else 'When you pay' }}</h2>
+      <p>{{ '按份购买整份 PDF/X-1a 技术转换时，一次性支付 ' if cn else 'A single-file PDF/X-1a conversion costs ' }}{{ price_display }} USD{{ '。转换不能恢复模糊图片的细节，也不能保证出版平台收稿。' if cn else '. Conversion cannot recover missing image detail or guarantee acceptance by a publisher.' }}</p>
+      <a href="/terms{{ lang_suffix }}">{{ '服务与退款条款' if cn else 'Terms and refunds' }} →</a>
+    </section>
+  {% else %}
+    <p class="info-intro">{{ '我是 Jun Yin，InkCap 由我个人独立运营。检测、订单、隐私或高校资源问题都可以通过下方邮箱联系我。' if cn else 'I’m Jun Yin, the independent operator of InkCap. Contact me about a report, an order, privacy or a campus resource.' }}</p>
+    <section class="legal-section">
+      <h2>{{ '支持邮箱' if cn else 'Email support' }}</h2>
+      {% if support_email %}<p><a class="support-address" href="mailto:{{ support_email }}">{{ support_email }}</a></p>{% endif %}
+      <p>{{ '请说明遇到问题的步骤和大致时间。涉及付款时可附订单号。请勿附上书稿、私有下载链接、访问令牌或银行卡信息。' if cn else 'Describe the step and approximate time. For a payment question, include your order ID if available. Leave out manuscripts, private download links, access tokens and card details.' }}</p>
+    </section>
+    <section class="legal-section">
+      <h2>{{ '申请提前删除' if cn else 'Request early deletion' }}</h2>
+      <p>{{ '邮件主题请写“删除请求”，附上传时间和时区。如也希望删除任务记录，请在邮件中说明。' if cn else 'Use “Deletion request” as the subject and include the upload time and time zone. Mention whether your request also covers the job record.' }}</p>
+    </section>
+  {% endif %}
+  <p class="operator">{{ '由 Jun Yin 个人独立运营' if cn else 'Independently operated by Jun Yin' }} ·
+    <a href="/privacy{{ lang_suffix }}">{{ '隐私与文件处理' if cn else 'Privacy and file handling' }}</a>
+    {% if canonical_path != '/contact' %} · <a href="/contact{{ lang_suffix }}">{{ '联系支持' if cn else 'Contact' }}</a>{% endif %}
+  </p>
+</article>
+{% endblock %}

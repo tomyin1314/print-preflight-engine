@@ -72,7 +72,8 @@
     {% if tool == 'size' %}{{ '打开后可设置纸张、方向和允许误差。' if cn else 'Set paper size, orientation and tolerance after opening.' }}
     {% else %}{{ '上传后 ' ~ ttl_hours ~ ' 小时内删除，不用于 AI 训练。' if cn else 'Uploads deleted within ' ~ ttl_hours ~ ' hours. No AI training.' }}{% endif %}
     {% else %}{{ '文件留在本机，确认后才上传。无需注册，不用于 AI 训练。' if cn else 'Your PDF stays on this device until you confirm upload. No account or AI training.' }}{% endif %}
-    <a href="/privacy" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a></p>
+    <a href="/privacy{{ lang_suffix }}" target="_blank" rel="noopener">{{ '隐私说明' if cn else 'Privacy' }}</a> ·
+    <a href="/about{{ lang_suffix }}" target="_blank" rel="noopener">{{ '运营者 Jun Yin' if cn else 'Operated by Jun Yin' }}</a></p>
   {% endset %}
   {% if specialty %}
   <div class="print-start">
@@ -223,6 +224,7 @@
       <h2 id="local-heading" dir="auto"></h2>
     </div>
     <div id="local-result" aria-live="polite"></div>
+    <button type="button" class="btn-ghost" id="local-retry" hidden>{{ '在本机重试，不上传' if cn else 'Retry on this device without uploading' }}</button>
     <div id="local-offer" hidden>
       <p id="local-offer-copy">{% if tool == 'size' %}{{ '需要检查字体、图片清晰度和颜色时，可选择上传。文件将在 ' if cn else 'You can stop here or upload for a free font, image and color check. Files are deleted within ' }}{% elif tool == 'cmyk' %}{{ '上传后可查看 RGB、CMYK 和 ICC 所在页。文件将在 ' if cn else 'Upload to locate RGB, CMYK and ICC by page. Files are deleted within ' }}{% elif tool == 'pdfx' %}{{ '上传后可免费查看转换建议，符合条件时可预览一页。文件将在 ' if cn else 'Upload for a free report and a one-page preview if eligible. Files are deleted within ' }}{% elif tool in ('fonts','dpi') %}{{ '目前仅检查了尺寸。上传后运行免费专项检查，文件将在 ' if cn else 'Only dimensions have been checked. Upload for a free detailed scan. Files are deleted within ' }}{% elif kdp_cover %}{{ '避免被 KDP 二次退稿：上传这份 PDF，免费检查低清图片（<285 DPI）、未嵌入字体、透明层与总墨量。上传后 ' if cn else 'Catch hidden KDP rejection triggers before uploading to Amazon: run a free report for low-resolution images (<285 DPI), unembedded fonts, live transparency and ink coverage. Files are deleted within ' }}{% else %}{{ '需要检查墨量、字体嵌入、ICC 或透明效果？可将这份 PDF 上传至 InkCap 免费检查。上传后 ' if cn else 'Want to check ink coverage, embedded fonts, ICC profiles and transparency? Upload this PDF to InkCap for a free report. Files are deleted within ' }}{% endif %}{{ ttl_hours }}{{ ' 小时内删除。' if cn else ' hours of upload.' }}</p>
       <button type="button" class="btn-primary" id="local-upload">{% if tool == 'size' %}{{ '上传并免费检查印刷问题' if cn else 'Upload for free print checks' }}{% elif tool == 'cmyk' %}{{ '上传并免费检查颜色' if cn else 'Upload for a free color report' }}{% elif tool == 'pdfx' %}{{ '上传并免费检查转换条件' if cn else 'Upload to check conversion options' }}{% elif tool == 'fonts' %}{{ '上传并免费检查字体' if cn else 'Upload PDF for a free font check' }}{% elif tool == 'dpi' %}{{ '上传并免费检查图片 DPI' if cn else 'Upload PDF for a free DPI check' }}{% elif kdp_cover %}{{ '上传这份 PDF，免费 KDP 深度检查' if cn else 'Upload PDF for a free KDP report' }}{% else %}{{ '上传这份 PDF，免费详细检查' if cn else 'Upload PDF for a free report' }}{% endif %}</button>
@@ -329,6 +331,12 @@
       </select>
     </nav>
     <div id="guidance" class="guidance">
+      <section id="partial-scope" class="hidden">
+        <h3>{{ '本次转换范围' if cn else 'What conversion covers' }}</h3>
+        <p><strong>{{ price_display }} {{ '整份技术转换' if cn else 'for the full PDF' }}</strong> · <span id="scope-fixes"></span></p>
+        <p id="scope-original"></p>
+        <a href="#output-options" id="scope-settings">{{ '核对印刷设置' if cn else 'Review print settings' }}</a>
+      </section>
       <label for="platform">{{ '出版平台' if cn else 'Publishing platform' }}</label>
       <select id="platform">
         <option value="other">{{ '其他 / 尚未确定' if cn else 'Other / not sure yet' }}</option>

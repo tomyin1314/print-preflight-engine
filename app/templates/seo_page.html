@@ -287,7 +287,8 @@
     {% endfor %}
   </p>
   {% elif seo.tool == 'poster' %}
-  <p class="study-links"><a href="/pdf-dpi-checker{{ lang_suffix }}">{{ '另行上传检查图片分辨率' if lang == 'zh' else 'Upload separately for an image resolution check' }}</a>
+  <p class="study-links"><a href="/universities{{ lang_suffix }}">{{ '高校印刷工具与隐私说明' if lang == 'zh' else 'Campus tools and privacy' }}</a>
+  <a href="/pdf-dpi-checker{{ lang_suffix }}">{{ '另行上传检查图片分辨率' if lang == 'zh' else 'Upload separately for an image resolution check' }}</a>
   <a href="/pdf-font-embedding-checker{{ lang_suffix }}">{{ '检查字体嵌入' if lang == 'zh' else 'Check font embedding' }}</a></p>
   {% elif seo.tool and not seo.editor %}
   <p class="study-links">

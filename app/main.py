@@ -86,6 +86,7 @@ class Interaction(BaseModel):
                    "revision_clear", "revision_remaining", "revision_inconclusive", "revision_new"]
     job_id: str | None = None
     touch: str = ""
+    reason: Literal["size", "pages", "locked", "invalid", "unreadable", "timeout", "unavailable", "oversized"] | None = None
 
 
 class RecoverRequest(BaseModel):
@@ -408,6 +409,36 @@ def create_app(
         )
         return attach_lang_cookie(resp, request, lang)
 
+    @app.get("/about", response_class=HTMLResponse)
+    @app.get("/contact", response_class=HTMLResponse)
+    @app.get("/universities", response_class=HTMLResponse)
+    async def info_page(request: Request):
+        lang = resolve_lang(request)
+        cn = lang == "zh"
+        title, description = {
+            "/about": (
+                "关于 InkCap" if cn else "About InkCap",
+                "了解独立运营者 Jun Yin、印前检测工具与收费范围。" if cn else
+                "Meet Jun Yin, the independent operator of InkCap. See which PDF checks are free and when conversion costs money.",
+            ),
+            "/contact": (
+                "联系 InkCap" if cn else "Contact InkCap",
+                "联系 Jun Yin，咨询检测、订单、文件删除和高校资源问题。" if cn else
+                "Contact Jun Yin about a PDF check, an order, file deletion or a university resource.",
+            ),
+            "/universities": (
+                "高校印刷工具" if cn else "Print tools for universities",
+                "在浏览器内核对学术海报、论文尺寸和缩放比例，无需上传 PDF。" if cn else
+                "Check research poster scaling and thesis page sizes in your browser without uploading a PDF.",
+            ),
+        }[request.url.path]
+        resp = TEMPLATES.TemplateResponse(request=request, name="info.html", context={
+            **_base_ctx(request, lang), "page_title": title + " — " + cfg.brand_name,
+            "heading": title, "meta_description": description, "canonical_path": request.url.path,
+            "default_preset": "ingramspark_cover",
+        })
+        return attach_lang_cookie(resp, request, lang)
+
     @app.get("/privacy", response_class=HTMLResponse)
     @app.get("/terms", response_class=HTMLResponse)
     async def legal_page(request: Request):
@@ -556,7 +587,8 @@ def create_app(
 
     @app.get("/sitemap.xml")
     async def sitemap_xml():
-        paths = ["/", "/pricing", *("/" + slug for slug in SEO_COPY["en"]), "/privacy", "/terms"]
+        paths = ["/", "/pricing", *("/" + slug for slug in SEO_COPY["en"]),
+                 "/privacy", "/terms", "/about", "/contact", "/universities"]
         # Use verified content release dates only, never the request date.
         updated = {
             "/": "2026-12-27",
@@ -611,7 +643,10 @@ def create_app(
         if db.count_recent_events(body.event, ip, 3600) >= max(60, cfg.rate_limit_per_hour * 5):
             raise HTTPException(429, "Event limit reached.")
         if body.event in ENTRY_EVENTS or body.event in {"view_engaged", "sample_viewed", "file_selected", "file_too_large", "notice_analyzed"}:
-            db.log_event(body.event, client_ip_hash=ip, meta={"touch": upload_touch(body.touch)})
+            meta = {"touch": upload_touch(body.touch)}
+            if body.event == "local_failed" and body.reason:
+                meta["reason"] = body.reason
+            db.log_event(body.event, client_ip_hash=ip, meta=meta)
         else:
             job = _require_job_token(db.get_job(body.job_id or ""), x_job_token)
             if body.event.startswith("revision_") and not (

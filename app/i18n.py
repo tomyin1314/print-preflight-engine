@@ -1503,7 +1503,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "ready_badge": "已通过严格 PDF/X-1a:2001 复检 · 可下载",
             "ready_title": "修复完成，已通过 InkCap 复检，请在送印前核对版面",
             "btn_download": "立即下载修复后的 PDF/X-1a",
-            "ready_ttl": f"下载链接保留 {ttl_hours} 小时，到期后服务器将自动永久销毁原文件与成品。",
+            "ready_ttl": f"任务有效期为 {ttl_hours} 小时，到期后链接失效，原文件与成品自动清理。",
             "ready_low_dpi_title": "印前提醒：以下原图分辨率低于 285 DPI（格式转换无法补回缺失像素，建议印前在 Canva 换高清原图）：",
             "paid_failed_badge": "已付款 · 质检拦截 / 转换异常（请勿重复付费）",
             "paid_failed_title": "您的订单已付款成功，但本文件未能自动通过严格 PDF/X-1a 质检",
@@ -1559,7 +1559,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "seo_cta_summary": "可查看示例或免费检查自己的 PDF。下单印刷前，请核对印刷方提供的校样。",
             "seo_cta_btn": "回到上方检查 PDF ↑",
             "footer_desc": "专注 Canva → IngramSpark / Amazon KDP 的确定性印前预检与 PDF/X-1a:2001 转换工具。",
-            "footer_meta_1": f"文件全自动处理并在 {ttl_hours} 小时内从服务器彻底删除，免注册账号。底层引擎基于",
+            "footer_meta_1": f"上传的 PDF 保存期为 {ttl_hours} 小时，到期自动清理。免注册账号。底层引擎基于",
             "footer_agpl_link": "开源 AGPLv3 印前引擎（Ghostscript + PyMuPDF + LittleCMS2）",
             "footer_period": "。",
             "aria_nav": "报错修复指南",
@@ -1590,16 +1590,17 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
             "legal_privacy": {
                 "eyebrow": "隐私与书稿安全",
                 "title": f"隐私政策 — {brand}",
-                "meta_description": f"{brand} 隐私政策：上传 PDF 仅用于印前检测与转换，{ttl_hours} 小时自动永久销毁。",
+                "meta_description": f"{brand} 隐私政策，了解本地检测、上传 PDF 的 {ttl_hours} 小时保存期、任务记录和删除申请。",
                 "h1": "隐私政策（Privacy Policy）",
-                "updated": "最后更新：2026-12-09",
+                "updated": "最后更新：2026-12-29",
                 "back_home": "← 返回首页",
                 "sections": [
                     {
                         "heading": "1. 我们收集哪些数据",
                         "paragraphs": [
                             "选择或拖入 PDF 后，页数、页面尺寸和基础预检结果仅在浏览器中处理。只有明确点击上传按钮，文件及文件名才会发送到 InkCap。",
-                            f"你上传的 PDF 书稿仅用于在服务器上执行即时的印前预检与 PDF/X-1a:2001 格式转换。原文件与转换成品均绑定在随机私有令牌下，并在 {ttl_hours} 小时内从服务器磁盘自动永久删除。",
+                            f"上传的 PDF 用于印前检测、预览和转换。报告和下载需要私有访问令牌，请妥善保管链接。原文件与转换成品随任务到期自动清理，任务有效期为 {ttl_hours} 小时。清理失败时系统会重试。",
+                            "清理 PDF 文件后，数据库仍保留任务记录，包括原文件名、检测结果、任务状态以及适用的订单编号。这些记录不随 PDF 一同删除。需要删除记录时，请联系运营者。",
                             "我们不会将你的书稿内容用于 AI 模型训练、广告投放或向任何第三方出售、共享。",
                         ],
                     },
@@ -1607,7 +1608,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                         "heading": "2. 技术日志与防滥用限流",
                         "paragraphs": [
                             "为防止恶意刷量与服务器过载，我们会使用服务端随机加盐后的单向 SHA-256 哈希处理来访 IP 地址用于小时频控与匿名漏斗统计，不存储明文 IP 地址。",
-                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。我们记录疑似自动访问、页面初始化、首次交互或连续可见 10 秒、上传区可见、选择或取消文件、拖放、打开通知分析、示例和隐私链接、本地预检是否完成、是否确认上传及上传错误类别。行为统计不记录文件名、通知原文、错误正文、按键内容、点击位置或完整浏览器标识。",
+                            "每次打开检测页面都会生成一个随机编号，用于汇总页面停留、交互和该页发起的检测。我们记录疑似自动访问、页面初始化、首次交互或连续可见 10 秒、上传区可见、选择或取消文件、拖放、打开通知分析、示例和隐私链接、本地预检结果类别、是否确认上传及上传错误类别。行为统计不记录文件名、通知原文、错误正文、按键内容、点击位置或完整浏览器标识。",
                             "浏览器使用 inkcap_lang 记住语言偏好，localStorage 保留 24 小时内的任务恢复记录。sessionStorage 在当前标签页最多保留 24 小时的来源、媒介、活动及入口页标签，用于汇总访问和转化。你可随时清除这些记录。",
                         ],
                     },
@@ -1620,7 +1621,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     {
                         "heading": "4. 欧盟（GDPR）及全球用户权利",
                         "paragraphs": [
-                            "由于书稿文件在 24 小时内自动销毁且免注册账号，如你希望提前立即删除特定任务文件或查询/删除与订单号关联的记录，请凭任务编号（Job ID）或 Creem 订单号联系页脚客服邮箱，我们将在 3 个工作日内处理。",
+                            "如需提前删除文件或查询、删除任务记录，请邮件联系页脚所列的支持邮箱，注明上传时间和时区。如有订单，可附 Creem 订单号。我们将在 3 个工作日内回复。",
                         ],
                     },
                 ],
@@ -1734,7 +1735,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "ready_badge": "VERIFIED PDF/X-1a:2001 READY",
         "ready_title": "Your PDF passed InkCap checks. Review the layout before printing.",
         "btn_download": "Download Fixed PDF/X-1a",
-        "ready_ttl": f"Link stays active for {ttl_hours} hours before files are permanently wiped.",
+        "ready_ttl": f"Jobs expire after {ttl_hours} hours. Links expire with the job and PDF files are cleaned up automatically.",
         "ready_low_dpi_title": "Prepress reminder: your original PDF contained low-resolution (<285 DPI) photos (conversion cannot invent missing pixels — swap them in Canva if sharpness is critical):",
         "paid_failed_badge": "PAYMENT RECEIVED · DELIVERY BLOCKED (DO NOT PAY AGAIN)",
         "paid_failed_title": "Your payment succeeded, but this file did not pass our strict PDF/X-1a quality gate",
@@ -1794,7 +1795,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "seo_cta_summary": "Try a sample or check your own PDF for free. Review the printer’s proof before ordering.",
         "seo_cta_btn": "Check your PDF above ↑",
         "footer_desc": "Deterministic prepress preflight & PDF/X-1a:2001 conversion for Canva → IngramSpark / Amazon KDP.",
-        "footer_meta_1": f"Files are processed automatically and deleted from disk within {ttl_hours} hours. No account required. Powered by",
+        "footer_meta_1": f"Uploaded PDFs expire after {ttl_hours} hours and are cleaned up automatically. No account required. Powered by",
         "footer_agpl_link": "open-source AGPLv3 engine (Ghostscript + PyMuPDF + LittleCMS2)",
         "footer_period": ".",
         "aria_nav": "Error guides",
@@ -1825,16 +1826,17 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
         "legal_privacy": {
             "eyebrow": "PRIVACY & MANUSCRIPT SECURITY",
             "title": f"Privacy Policy — {brand}",
-            "meta_description": f"{brand} Privacy Policy: uploaded PDFs are processed solely for preflight/conversion and automatically deleted within {ttl_hours} hours.",
+            "meta_description": f"How {brand} handles local checks, uploaded PDFs, the {ttl_hours}-hour file lifetime, job records and deletion requests.",
             "h1": "Privacy Policy",
-            "updated": "Last updated: 2026-12-09",
+            "updated": "Last updated: 2026-12-29",
             "back_home": "← Back to InkCap",
             "sections": [
                 {
-                    "heading": "1. Manuscript Files & Automatic 24-Hour Deletion",
+                    "heading": "1. PDF files and job records",
                     "paragraphs": [
                         "When you choose or drop a PDF, its page count, dimensions and local findings stay in your browser. Only clicking the upload button sends the file and its name to InkCap.",
-                        f"PDF files you upload are used solely to run automated prepress inspection and PDF/X-1a:2001 conversion. Both your original PDF and converted output are stored under a random private token and automatically deleted from disk within {ttl_hours} hours.",
+                        f"Uploaded PDFs are used for inspection, preview and conversion. Reports and downloads require a private access token. Keep your links private. Jobs expire after {ttl_hours} hours. The service automatically removes the original and converted PDFs at expiry and retries if cleanup fails.",
+                        "Job records remain in the database after PDF cleanup. They include the original filename, inspection results, job status and any applicable order references. Contact the operator to request deletion of these records.",
                         "We never sell, publish, share, or use your book manuscripts to train AI models.",
                     ],
                 },
@@ -1842,7 +1844,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                     "heading": "2. Technical Data, Rate Limiting & Cookies",
                     "paragraphs": [
                         "To prevent server abuse, we store a salted one-way SHA-256 hash of request IP addresses solely for hourly rate limiting and aggregate funnel counts; raw IP addresses are not stored in our database.",
-                        "Each tool page gets a random view ID to connect that page with checks started there. We count suspected automated visits, tool initialization, first interaction or 10 seconds of visibility, upload area visibility, file picker opens, selections, cancellations, drops, use of the message checker, samples and privacy link, local check completion or failure, upload confirmation and upload error categories. These events exclude filenames, rejection text, error messages, keystrokes, click coordinates and full browser identifiers.",
+                        "Each tool page gets a random view ID to connect that page with checks started there. We count suspected automated visits, tool initialization, first interaction or 10 seconds of visibility, upload area visibility, file picker opens, selections, cancellations, drops, use of the message checker, samples and privacy link, local check completion or failure category, upload confirmation and upload error categories. These events exclude filenames, rejection text, error messages, keystrokes, click coordinates and full browser identifiers.",
                         "We use an optional language cookie (inkcap_lang) and localStorage for 24-hour job recovery. For aggregate conversion statistics, sessionStorage remembers source, medium, campaign and landing page labels in this tab for up to 24 hours. You can clear these entries at any time.",
                     ],
                 },
@@ -1855,7 +1857,7 @@ def get_copy(lang: str, *, brand: str, price_display: str, ttl_hours: int, max_u
                 {
                     "heading": "4. EU/GDPR & Deletion Requests",
                     "paragraphs": [
-                        "No user account is required. If you want immediate deletion before the 24-hour automatic wipe, or have a data access/deletion request tied to an Order ID, email our support address listed in the footer; we respond within 3 business days.",
+                        "To request early file deletion or access to or deletion of a job record, email the support address in the footer. Include the upload time, time zone and, if available, your Creem order ID. We respond within 3 business days.",
                     ],
                 },
             ],

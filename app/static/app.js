@@ -74,10 +74,11 @@
   }
   firstTouch();
 
-  function record(event, job, token) {
+  function record(event, job, token, reason) {
     const headers = {"Content-Type":"application/json"};
     if (token) headers["X-Job-Token"] = token;
     const payload = job ? {event, job_id:job.job_id} : {event, touch:JSON.stringify(firstTouch())};
+    if (event === "local_failed" && reason) payload.reason = reason;
     fetch("/api/events", {method:"POST", headers, keepalive:true, body:JSON.stringify(payload)}).catch(()=>{});
   }
 
@@ -761,6 +762,7 @@
     dpiConsent.disabled = consent.disabled = true;
     btnCheckout.disabled = true;
     previewStatus.textContent = zh("Rendering one problem page…","正在生成单页预览…");
+    guidance();
     try {
       const res = await fetch("/api/jobs/"+currentJob.job_id+"/preview",{
         method:"POST", headers:{"Content-Type":"application/json","X-Job-Token":currentToken},
@@ -802,6 +804,7 @@
       ? zh("Check your printer’s template first. Use bleed for artwork reaching the cut edge.","请先核对印刷模板。画面延伸至裁切边时需要出血。")
       : summary+" · "+note;
     byId("preview-setting").textContent = edge.value === "unknown" ? zh("Choose a bleed setting above to preview.","请先在上方选择出血方式。") : summary;
+    byId("scope-settings").textContent = zh("Review settings", "核对设置") + " · " + summary;
     byId("confirm-summary").textContent = zh("I confirm these settings. ","我确认以下设置。")+summary;
   }
 
@@ -853,7 +856,12 @@
     target.scrollIntoView({block:"start"});
   }
   jump.onchange = () => { goToSection(jump.value); jump.value = ""; };
-  nextAction.onclick = () => goToSection(nextAction.dataset.target);
+  nextAction.onclick = () => {
+    if (nextAction.dataset.target === "preview-button") {
+      goToSection("proof-area");
+      if (!previewButton.disabled) previewButton.click();
+    } else goToSection(nextAction.dataset.target);
+  };
 
   function reportActions({held, blocked, needsChoice, needsProof, level}) {
     const sections = [
@@ -884,6 +892,9 @@
       return action("technical","Read the report","查看检查明细");
     }
     if (needsChoice) return action("output-options","Set print options","选择印刷设置");
+    if (previewStatus.dataset.busy === "yes") return action("proof-area","Rendering preview…","正在生成预览…");
+    if (level === "partial" && !verifiedSizePreset && !previewFailed && !dpiConsent.checked)
+      return action("preview-button","Preview one page free","免费预览一页");
     if (needsProof || previewFailed) return action("proof-area","Review preview","查看修复预览");
     if (visible("layout-line") && !layoutConsent.checked)
       return action("layout-decision",layout.review.flagged ? "Review layout risks" : "Confirm layout",
@@ -909,7 +920,16 @@
     if (pre.device_rgb_object_count || pre.object_icc_count) fixes.push(zh("convert colours for print", "转换印刷色彩"));
     if (pre.transparency_issue_count) fixes.push(zh("flatten transparency", "拼合透明图层"));
     if (pre.unembedded_fonts.length) fixes.push(zh("embed standard fonts", "嵌入标准字体"));
-    byId("conversion-scope").textContent = fixes.join(zh(", ", "、"));
+    const scope = fixes.join(zh(", ", "、"));
+    byId("conversion-scope").textContent = byId("scope-fixes").textContent = scope;
+    const n = pre.low_dpi_count;
+    byId("scope-original").textContent =
+      zh(n + (n === 1 ? " low-resolution image" : " low-resolution images"),
+         n + " 处低清图片") +
+      (risk ? zh(" · lowest " + risk.dpi + " DPI on page " + risk.page,
+                 " · 最低 " + risk.dpi + " DPI，位于第 " + risk.page + " 页") : "") +
+      zh(". Conversion cannot restore image detail or extend artwork for bleed.",
+         "。转换无法恢复图片细节或补绘出血区域。");
     byId("dpi-summary").textContent = zh("I want the technical fixes only. I understand that conversion cannot restore image detail.",
       "我只需要技术转换，已了解转换无法恢复图片细节。");
   }
@@ -921,7 +941,7 @@
       clear: zh("No critical issues detected","未发现关键问题"),
       optional: zh("Optional improvements","可选改进"),
       fixable: zh("Technical fixes available","可修复已检出的技术问题"),
-      partial: zh("Some issues need the original file","仅部分可修复，需先修改源稿"),
+      partial: zh("Some fixes available","可修复部分问题"),
       manual: zh("Check your source file","请检查源文件")
     };
     verdictBadge.textContent = labels[level];
@@ -931,7 +951,7 @@
       clear: zh("No purchase needed. Check layout and margins in your printer’s preview.","无需购买。请使用平台预览核对排版和页边距。"),
       manual: zh("Edit the original and export again. No payment needed.","请修改源文件后重新导出，无需付款。"),
       optional: zh("Conversion is optional. These findings alone do not predict rejection.","转换可选。仅凭这些检查结果不能判断平台会拒稿。"),
-      partial: zh("Replace low-resolution images in the original first, then export and check again for free. You can preview the technical fixes below.","建议先在源稿中替换低清图片，重新导出后免费复检。下方可免费预览技术修复效果。"),
+      partial: zh("For sharper prints, replace low-resolution images in the original and recheck for free.","如需提高印刷清晰度，请在源稿中替换低清图片后免费复检。"),
       fixable: zh("Preview the fixes below. Check margins, spine and final layout separately.","请先预览修复效果。页边距、书脊及最终版面仍需另行核对。")
     };
     const context = {
@@ -1043,13 +1063,14 @@
     byId("optional-line").classList.toggle("hidden", !(canBuy && optIn));
     byId("confirm-line").classList.toggle("hidden", !canBuy);
     const partial = level === "partial";
+    const needsChoice = !part.value || edge.value === "unknown";
     byId("dpi-line").classList.toggle("hidden", !canBuy || !partial);
-    if (canBuy && partial) describePartialFix(pre);
+    byId("partial-scope").classList.toggle("hidden", !editing || !partial || held || blocked || needsChoice || previewFailed);
+    if (editing && partial) describePartialFix(pre);
     byId("standard-offer").classList.toggle("hidden", partial);
     byId("partial-offer").classList.toggle("hidden", !partial);
     byId("confirm-hint").classList.toggle("hidden", !canBuy || !partial || consent.checked);
     layoutConsent.disabled = dpiConsent.disabled = consent.disabled = previewStatus.dataset.busy === "yes";
-    const needsChoice = !part.value || edge.value === "unknown";
     if (editing) {
       explainPreset();
       checkoutPanel.classList.toggle("hidden", !canBuy || needsChoice || previewFailed || (partial && !dpiConsent.checked) || (optIn && !optional.checked));
@@ -1598,6 +1619,8 @@
     }
     const result = byId("local-result"), offer = byId("local-offer"), upload = byId("local-upload");
     const offerCopy = byId("local-offer-copy");
+    const retry = byId("local-retry");
+    retry.hidden = true;
     byId("local-heading").textContent = file.name;
     offer.hidden = true;
     result.textContent = zh("Reading page sizes on this device…", "正在本机读取页面尺寸…");
@@ -1619,7 +1642,7 @@
     dialog.onclose = () => {
       stop();
       window.removeEventListener("pagehide", dismiss);
-      byId("local-close").onclick = upload.onclick = dialog.onclose = null;
+      byId("local-close").onclick = retry.onclick = upload.onclick = dialog.onclose = null;
       byId("local-heading").textContent = "";
       result.replaceChildren();
       offer.hidden = true;
@@ -1648,7 +1671,9 @@
         p.className = type;
         result.append(p);
       }
-      record(error ? "local_failed" : "local_checked");
+      const reason = error || (oversized.length ? "oversized" : undefined);
+      record(reason ? "local_failed" : "local_checked", null, null, reason);
+      retry.hidden = !["unavailable","timeout","unreadable"].includes(error);
       if (error) {
         const messages = {
           size: fmt(t.err_size_tpl, {mb:(file.size / 1048576).toFixed(1), max:cfg.maxUploadMb}),
@@ -1656,10 +1681,11 @@
           locked: zh("This PDF is encrypted. Export an unprotected copy first.", "此 PDF 已加密，请先导出无密码保护的副本。"),
           invalid: zh("No readable PDF pages. Export a new PDF and try again.", "未找到可读的 PDF 页面，请重新导出。"),
           unreadable: zh("Couldn’t read this PDF locally. Try exporting a new, unprotected PDF.", "本机无法读取这份 PDF，请重新导出无密码保护的副本。"),
-          unavailable: zh("Local check unavailable. Try reloading, or choose a server check below.", "本机预检暂不可用。可重新加载页面，或自行选择下方的服务器检查。")
+          timeout: zh("The local check took too long. Retry here or choose the server check below.", "本机检查超时。可在本机重试，也可自行选择下方的服务器检查。"),
+          unavailable: zh("Local check unavailable. Retry here or choose the server check below.", "本机预检暂不可用。可在本机重试，也可自行选择下方的服务器检查。")
         };
         line(messages[error], "local-warning");
-        offer.hidden = error !== "unavailable";
+        offer.hidden = !["unavailable","timeout"].includes(error);
         return;
       }
       const inches = first.map(v => +v.toFixed(3)).join(" × ");
@@ -1721,16 +1747,25 @@
       display({error:"size"});
       return;
     }
-    try {
-      worker = new Worker("/static/local-check.js?v=academic1");
-      const unavailable = () => display({error:"unavailable"});
-      timer = setTimeout(unavailable, 15000);
-      worker.onerror = unavailable;
-      worker.onmessage = event => display(event.data);
-      worker.postMessage({file, groupSizes:printTool === "size", maxPages:cfg.maxPages, maxSide:cfg.maxSide, maxArea:cfg.maxArea});
-    } catch {
-      display({error:"unavailable"});
+    function checkLocal() {
+      if (worker || !dialog.open || confirmed) return;
+      offer.hidden = retry.hidden = true;
+      result.textContent = zh("Reading page sizes on this device…", "正在本机读取页面尺寸…");
+      try {
+        const active = worker = new Worker("/static/local-check.js?v=academic1");
+        const finish = data => {
+          if (worker === active && dialog.open && !confirmed) display(data);
+        };
+        timer = setTimeout(() => finish({error:"timeout"}), 15000);
+        active.onerror = () => finish({error:"unavailable"});
+        active.onmessage = event => finish(event.data);
+        active.postMessage({file, groupSizes:printTool === "size", maxPages:cfg.maxPages, maxSide:cfg.maxSide, maxArea:cfg.maxArea});
+      } catch {
+        display({error:"unavailable"});
+      }
     }
+    retry.onclick = checkLocal;
+    checkLocal();
   }
 
   async function uploadFile(file, baseline) {
@@ -1755,6 +1790,10 @@
     }
 
     let failureStage = "upload_network_error";
+    const slowUpload = setTimeout(() => {
+      loadingSub.textContent = zh("Upload or inspection is still in progress. Keep this tab open. You don't need to submit again.",
+        "仍在上传或检测中。请保持此页面打开，无需重复提交。");
+    }, 15000);
     try {
       const headers = baseline ? {"X-Job-Token":currentToken} : {};
       const resp = await fetch("/api/inspect", { method: "POST", headers, body: form });
@@ -1779,6 +1818,8 @@
       show(uploadPanel);
       show(recoveryArea);
       showError(err.message);
+    } finally {
+      clearTimeout(slowUpload);
     }
   }
 

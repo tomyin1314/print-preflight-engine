@@ -4,6 +4,9 @@
   <p class="eyebrow">{{ legal.eyebrow }}</p>
   <h1>{{ legal.h1 }}</h1>
   <p class="muted legal-updated">{{ legal.updated }}</p>
+  <p class="operator">{{ 'InkCap 由 Jun Yin 个人独立运营。' if lang == 'zh' else 'InkCap is independently operated by Jun Yin.' }}
+    <a href="/contact{{ lang_suffix }}">{{ '联系运营者或申请删除' if lang == 'zh' else 'Contact the operator or request deletion' }}</a>
+  </p>
 
   {% for sec in legal.sections %}
   <section class="legal-section">

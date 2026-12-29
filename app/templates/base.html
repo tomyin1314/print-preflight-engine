@@ -17,13 +17,14 @@
   <meta property="og:description" content="{{ meta_description }}" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=academic2" />
+  <link rel="stylesheet" href="/static/styles.css?v=trust1" />
   {% if json_ld_json %}
   <script type="application/ld+json">{{ json_ld_json | safe }}</script>
   {% endif %}
 </head>
 <body>
   {% set lang_suffix = '?lang=zh' if lang == 'zh' else '' %}
+  {% set campus = canonical_path in ('/universities', '/research-poster-size-checker') %}
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/{{ lang_suffix }}">
@@ -34,6 +35,14 @@
         <span class="brand-tag">PDF/X-1a:2001</span>
       </a>
       <div class="topbar-right">
+        {% if campus %}
+        <nav class="topnav" aria-label="{{ '高校资源' if lang == 'zh' else 'Campus resources' }}">
+          <a href="/research-poster-size-checker{{ lang_suffix }}">{{ '海报尺寸' if lang == 'zh' else 'Poster size' }}</a>
+          <a href="/pdf-page-size-checker{{ lang_suffix }}">{{ '页面尺寸' if lang == 'zh' else 'Page sizes' }}</a>
+          <a href="/privacy{{ lang_suffix }}">{{ '隐私' if lang == 'zh' else 'Privacy' }}</a>
+          <a href="/contact{{ lang_suffix }}">{{ '联系支持' if lang == 'zh' else 'Contact' }}</a>
+        </nav>
+        {% else %}
         <nav class="topnav" aria-label="{{ t.aria_nav }}">
           <a href="/fix-ingramspark-240-ink-limit{{ lang_suffix }}">{{ t.nav_ink }}</a>
           <a href="/canva-to-pdf-x-1a-2001{{ lang_suffix }}">{{ t.nav_pdfx }}</a>
@@ -41,6 +50,7 @@
           <a href="/pricing{{ lang_suffix }}">{{ '定价' if lang == 'zh' else 'Pricing' }}</a>
           <a href="/redeem{{ lang_suffix }}">{{ '兑换码' if lang == 'zh' else 'Redeem' }}</a>
         </nav>
+        {% endif %}
         <div class="lang-switch" role="group" aria-label="{{ t.aria_lang }}">
           <a href="{{ canonical_path }}?lang=en" class="{% if lang == 'en' %}active{% endif %}">EN</a>
           <a href="{{ canonical_path }}?lang=zh" class="{% if lang == 'zh' %}active{% endif %}">中文</a>
@@ -56,7 +66,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <strong>{{ brand }}</strong> — {{ t.footer_desc }}
+        <strong>{{ brand }}</strong> · {{ '由 Jun Yin 个人独立运营' if lang == 'zh' else 'Independently operated by Jun Yin' }}
         <p class="footer-meta">
           {{ t.footer_meta_1 }}
           <a href="{{ agpl_source_url }}" target="_blank" rel="noopener">{{ t.footer_agpl_link }}</a>{{ t.footer_period }}
@@ -64,9 +74,12 @@
           · {{ t.footer_support }}<a href="mailto:{{ support_email }}">{{ support_email }}</a>
           {% endif %}
         </p>
-        <p class="footer-meta footer-disclaimer">{{ t.footer_disclaimer }}</p>
+        {% if not campus %}<p class="footer-meta footer-disclaimer">{{ t.footer_disclaimer }}</p>{% endif %}
       </div>
       <div class="footer-links">
+        <a href="/about{{ lang_suffix }}">{{ '关于我们' if lang == 'zh' else 'About' }}</a>
+        <a href="/contact{{ lang_suffix }}">{{ '联系支持' if lang == 'zh' else 'Contact' }}</a>
+        <a href="/universities{{ lang_suffix }}">{{ '高校印刷工具' if lang == 'zh' else 'For universities' }}</a>
         {% for href, label in t.footer_links %}
         <a href="{{ href }}{{ lang_suffix if href.startswith('/') and '?' not in href else '' }}">{{ label }}</a>
         {% endfor %}
@@ -88,6 +101,6 @@
       creemReady: {{ creem_ready | tojson }}
     };
   </script>
-  <script src="/static/app.js?v=academic2"></script>
+  <script src="/static/app.js?v=trust1"></script>
 </body>
 </html>

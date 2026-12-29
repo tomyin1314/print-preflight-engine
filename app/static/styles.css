@@ -176,6 +176,20 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .legal-section p { margin: 0 0 10px; font-size: 0.93rem; color: #36342f; }
 .legal-section p:last-child { margin-bottom: 0; }
 .legal-back { margin-top: 22px; }
+.info-page { margin-inline:auto; }
+.info-intro { font-size:1.1rem; line-height:1.6; margin:1rem 0 1.5rem; }
+.campus-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr)); gap:0 14px; }
+.campus-tools section { display:flex; flex-direction:column; border-top:3px solid #267658; }
+.campus-tools a { margin-top:auto; }
+.info-page a, .operator a, #partial-scope a { color:#16583f; text-decoration:underline; text-underline-offset:3px; }
+.support-address { overflow-wrap:anywhere; font-size:1.15rem; }
+.operator { font-size:.93rem; margin:1.2rem 0; color:var(--muted); }
+.operator a { display:inline-block; }
+#partial-scope { margin-bottom:1rem; border-left:3px solid #267658; padding:10px 14px; background:#f4faf6; }
+#partial-scope h3 { font-size:1.05rem; margin:0; color:#16583f; }
+#partial-scope p { margin:.35rem 0; }
+#scope-original { color:var(--warn); }
+#local-retry[hidden] { display:none; }
 
 @media (max-width: 720px) {
   .topbar { position: static; }
