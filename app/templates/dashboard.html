@@ -226,9 +226,12 @@ function render(m) {
   journey.replaceChildren();
   const stages = add(journey,"table");
   for (const row of [
-    ["体验与检查",["查看示例","sample_viewed"],["选择文件","file_selected"],["超限","file_too_large"],["检查失败","inspect_failed"],["查看报告","reports"]],
-    ["预览与结算",["预览尝试","preview_attempts"],["预览成功","previews"],["预览失败","preview_failed"],["点击付款","checkout_clicks"],["结算失败","checkout_failed"]],
-    ["检测建议",["无需处理","clear"],["可选转换","optional"],["技术可修","eligible"],["部分可修","partial"],["需要回源","manual"]],
+    ["体验与检查",["查看示例","sample_viewed"],["选择文件","file_selected"],["超限","file_too_large"],["检查失败","inspect_failed"],["报告已渲染","reports"]],
+    ["免费预览",["按钮可见","preview_visible"],["点击预览","preview_clicks"],["服务端尝试","preview_attempts"],["已生成","previews"],["复检通过","preview_passed"]],
+    ["结账入口",["面板展开","offers"],["按钮可见","checkout_visible"],["确认后可用","checkout_enabled"],["点击结账","checkout_clicks"],["发起结账","checkouts"]],
+    ["处理异常",["预览生成失败","preview_failed"],["结算失败","checkout_failed"]],
+    ["报告首次显示",["无需处理","report_clear"],["可选转换","report_optional"],["技术可修","report_fixable"],["部分可修","report_partial"],["需要回源","report_manual"]],
+    ["跨平台汇总",["无需处理","clear"],["可选转换","optional"],["技术可修","eligible"],["部分可修","partial"],["需要回源","manual"]],
     ["部分修复",["确认限制后结算","partial_checkouts"]],
     ["购买前行为",["看示例后检查","after_sample_inspections"],["示例后结算","after_sample_checkouts"],["预览后结算","after_preview_checkouts"],["可选转换结算","optional_checkouts"],["可修复结算","fixable_checkouts"]],
     ["付款后",["修复失败","fix_failed"],["其中复检失败","postcheck_failed"],["重复收款待查","duplicate_payment"],["需复核退款","refund_required"]],
@@ -239,6 +242,7 @@ function render(m) {
     for (const [title,key] of row.slice(1)) add(tr,"td",title+"  "+(v[key]||0));
   }
   el("quality").textContent = "qa 验收流量已单列，访问 "+(m.qa?.page_view||0)+" 次，体检 "+(m.qa?.inspections||0)+" 次。示例和选文件按次数计，浏览器事件可能漏报。示例后检查指同一页面看示例后首次成功检查的任务，后续结算沿用该任务。预览后结算须在本窗口先有同一任务的预览记录。购买前行为可能重叠，不能相加或视为因果。新增事件仅覆盖上线后，历史未采集。本期实付并发送仅统计同一技术可修任务的付款、修复和完整发送，排除重复收款与退款待查。完整发送不代表客户已保存，需复核退款不代表已退款。";
+  add(journey,"p","各阶段按任务去重。报告首次显示取本期首次渲染时的平台建议，跨平台汇总沿用检测时的综合判断，两行不可相加。按钮可见指前台页面至少露出一半并持续 1 秒。快速点击可能先于可见记录，展开也不代表看过。部分流程可跳过预览，生成后也可能未通过复检。新增指标不回填历史。","detail");
   el("bars").replaceChildren();
   const max = Math.max(1,...m.daily.flatMap(d=>[d.inspections||0,d.eligible||0,d.payments||0]));
   for (const d of m.daily) {

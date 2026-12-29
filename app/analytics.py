@@ -192,6 +192,8 @@ VISIT_EVENTS = {"notice_analyzed", "page_view", "view_engaged", "sample_viewed",
 STAGES = {
     "inspect_completed": "inspections", "report_viewed": "reports",
     "layout_completed": "layout_checks", "checkout_offered": "offers",
+    "preview_visible": "preview_visible", "preview_clicked": "preview_clicks",
+    "checkout_visible": "checkout_visible", "checkout_enabled": "checkout_enabled",
     "revision_clear": "revision_clear", "revision_remaining": "revision_remaining",
     "revision_inconclusive": "revision_inconclusive", "revision_new": "revision_new",
     "preview_attempt": "preview_attempts", "preview_completed": "previews", "preview_failed": "preview_failed",
@@ -257,8 +259,10 @@ def experiment(conn, start=None):
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
         SELECT e.event_type, e.job_id, e.client_ip_hash, e.created_at,
+               CASE WHEN e.event_type='preview_completed' THEN json_extract(e.meta_json,'$.passed') END AS preview_passed,
                CASE WHEN e.event_type='layout_completed' THEN json_extract(e.meta_json,'$.flagged') END AS flagged,
-               CASE WHEN e.event_type='checkout_started' THEN json_extract(e.meta_json,'$.guidance') END AS guidance,
+               CASE WHEN e.event_type IN ('checkout_started', 'report_viewed')
+                    THEN json_extract(e.meta_json,'$.guidance') END AS guidance,
                CASE WHEN e.job_id IS NULL OR e.event_type='inspect_completed'
                     THEN e.meta_json ELSE i.meta_json END AS meta,
                CASE WHEN e.event_type='inspect_completed'
@@ -278,17 +282,29 @@ def experiment(conn, start=None):
             continue
         if row["flagged"]:
             flagged.add(job)
+        stages = []
         if kind in STAGES:
-            if not job or (job, kind) in seen:
+            if not job:
                 continue
-            seen.add((job, kind))
+            if (job, kind) not in seen:
+                seen.add((job, kind))
+                stages.append(STAGES[kind])
+            # A retry can pass after a failed check. Old renders have no pass flag.
+            if kind == "preview_completed" and row["preview_passed"] and (job, "preview_passed") not in seen:
+                seen.add((job, "preview_passed"))
+                stages.append("preview_passed")
+            if not stages:
+                continue
+        else:
+            stages.append(kind)
         meta = json.loads(row["meta"] or "{}")
         touch = meta.get("touch") or {}
         channel = tuple(touch.get(key, "unknown") for key in ("source", "medium", "campaign"))
         landing = touch.get("landing", meta.get("path", "unknown"))
         day = dt.datetime.fromisoformat(row["created_at"]).astimezone(SHANGHAI).date().isoformat()
-        stages = [STAGES.get(kind, kind)]
         # Behavioural signals only. Preserve the original experiment's eligibility and payment rules.
+        if kind == "report_viewed" and row["guidance"] in {"clear", "optional", "fixable", "partial", "manual"}:
+            stages.append("report_" + row["guidance"])
         if meta.get("after_sample") in {"cover", "interior", "colour"}:
             if kind == "inspect_completed":
                 stages.append("after_sample_inspections")

@@ -48,6 +48,7 @@ from app.service import (
     hash_ip,
     matches_layout_size,
     sanitize_filename,
+    print_guidance,
     summarize_issues,
     validate_pdf_file,
 )
@@ -83,7 +84,9 @@ class CheckoutRequest(BaseModel):
 class Interaction(BaseModel):
     event: EntryEvent | Literal["view_engaged", "sample_viewed", "file_selected", "file_too_large", "report_viewed",
                    "checkout_clicked", "download_clicked", "notice_analyzed", "checkout_offered",
+                   "preview_visible", "preview_clicked", "checkout_visible", "checkout_enabled",
                    "revision_clear", "revision_remaining", "revision_inconclusive", "revision_new"]
+    platform: Literal["kdp", "ingram", "other"] | None = None
     job_id: str | None = None
     touch: str = ""
     reason: Literal["size", "pages", "locked", "invalid", "unreadable", "timeout", "unavailable", "oversized"] | None = None
@@ -683,7 +686,10 @@ def create_app(
                 job["inspect_json"].get("revision_of") and job["inspect_json"].get("layout_review")
             ):
                 raise HTTPException(422, "No revision check for this report.")
-            db.log_event(body.event, job_id=job["id"], client_ip_hash=ip)
+            meta = None
+            if body.platform and job.get("inspect_json"):
+                meta = {"platform": body.platform, "guidance": print_guidance(job["inspect_json"])[body.platform]}
+            db.log_event(body.event, job_id=job["id"], client_ip_hash=ip, meta=meta)
         return Response(status_code=204)
 
     @app.get("/api/sample")
@@ -758,11 +764,12 @@ def create_app(
                                         len(row.get("flags", [])), row["max_tac_pct"]))["page"]
         if db.count_recent_events("preview_attempt", job["client_ip_hash"], 3600) >= cfg.rate_limit_per_hour:
             raise HTTPException(429, "Preview limit reached. Please try later.")
-        db.log_event("preview_attempt", job_id=job_id, client_ip_hash=job["client_ip_hash"])
+        context = {"platform": body.platform, "guidance": print_guidance(report)[body.platform]}
+        db.log_event("preview_attempt", job_id=job_id, client_ip_hash=job["client_ip_hash"], meta=context)
         try:
             result = await service.preview(service.input_pdf_path(job_id), page, body.preset)
         except (OSError, RuntimeError, asyncio.TimeoutError) as exc:
-            db.log_event("preview_failed", job_id=job_id)
+            db.log_event("preview_failed", job_id=job_id, meta=context)
             raise HTTPException(503, "Could not render this preview.") from exc
         if review and not matches_layout_size(result.get("size"), review["expected"]):
             blocked = dict(review, blocked=True, id=uuid.uuid4().hex)
@@ -772,7 +779,9 @@ def create_app(
             verified = dict(review, previewed=body.preset if result.get("passed") else None)
             if not db.save_layout_review(job_id, verified, review["id"]):
                 raise HTTPException(409, "Layout changed. Please preview the current settings.")
-        db.log_event("preview_completed", job_id=job_id, meta={"page":page, "preset":body.preset})
+        db.log_event("preview_completed", job_id=job_id, meta={
+            **context, "page": page, "preset": body.preset, "passed": bool(result.get("passed")),
+        })
         return JSONResponse(result, headers={"Cache-Control":"no-store"})
 
     @app.post("/api/inspect")

@@ -78,6 +78,7 @@
     const headers = {"Content-Type":"application/json"};
     if (token) headers["X-Job-Token"] = token;
     const payload = job ? {event, job_id:job.job_id} : {event, touch:JSON.stringify(firstTouch())};
+    if (job && platform.value) payload.platform = platform.value;
     if (event === "local_failed" && reason) payload.reason = reason;
     fetch("/api/events", {method:"POST", headers, keepalive:true, body:JSON.stringify(payload)}).catch(()=>{});
   }
@@ -470,7 +471,14 @@
     luluSize.addEventListener("input", updateLuluSize);
     updateLuluSize();
   }
-  const offered = new Set();
+  const milestones = new Set();
+  function reportOnce(event) {
+    if (currentJob?.status !== "inspected" || !currentToken) return;
+    const key = currentJob.job_id + "/" + event;
+    if (milestones.has(key)) return;
+    milestones.add(key);
+    record(event, currentJob, currentToken);
+  }
   const layoutConsent = byId("confirm-layout");
   const layout = window.inkCapLayout(zh, handleFile, () => {
     clearPreview();
@@ -633,7 +641,6 @@
     const ink = pre.tac_pages?.find(r=>r.page===data.page)?.max_tac_pct;
     const original = zh("Original", "原始效果"), corrected = zh("Converted", "转换效果");
     const metric = value => value == null ? "" : " · " + value.toFixed(1) + "% TAC";
-    const sizes = data.original_size ? data.original_size.join(" × ") + " in → " : "";
     const toggle = (id, text) => '<button type="button" aria-pressed="false" id="'+id+'">'+text+'</button>';
     comparison.innerHTML = '<h3>'+zh('Preview · Page ', '修复预览 · 页码 ')+data.page+'</h3>'+
       '<div class="proof-controls">'+toggle("split-proof", zh("Slide to compare","滑动对比"))+
@@ -644,8 +651,22 @@
       '</figcaption></figure></div>'+
       '<label class="proof-range hidden">'+original+'<input type="range" min="0" max="100" value="50" aria-label="'+
       zh("Reveal original page","显示原始页面")+'">'+corrected+'</label>'+
-      '<p class="proof-note"></p><p>'+sizes+data.size.join(" × ")+' in · '+
+      '<p class="proof-note"></p><p>'+
       zh("One page only. Screen colours are approximate.","仅展示所选样页，屏幕颜色仅供参考。")+'</p>';
+    const changes = document.createElement("div");
+    changes.className = "proof-changes";
+    function line(text) {
+      const row = document.createElement("div");
+      row.textContent = text;
+      changes.append(row);
+    }
+    if (ink != null && data.after_tac != null)
+      line(zh("Peak ink ", "峰值墨量 ") + ink.toFixed(1) + "% → " + data.after_tac.toFixed(1) + "%");
+    const originalSize = data.original_size?.join(" × ");
+    const size = data.size.join(" × ");
+    line(zh("Page size ", "页面尺寸 ") + (originalSize && originalSize !== size ? originalSize + " → " : "") + size + " in");
+    if (pre.low_dpi_count) line(zh("Conversion cannot restore missing image detail.", "转换无法恢复低清图片的细节。"));
+    comparison.querySelector("h3").after(changes);
     const grid = comparison.querySelector(".proof-grid");
     const [before, after] = grid.querySelectorAll("img");
     function addFindings(image, result) {
@@ -752,6 +773,7 @@
   }
   previewButton.addEventListener("click", async () => {
     if (currentJob?.status !== "inspected" || previewButton.disabled) return;
+    record("preview_clicked", currentJob, currentToken);
     clearPreview();
     const seq = previewSequence;
     previewButton.disabled = true;
@@ -846,6 +868,46 @@
   }
 
   const reportNav = byId("report-nav"), nextAction = byId("report-next"), jump = byId("report-jump");
+  // A visible button is a different milestone from rendering or enabling it.
+  const exposureTimers = new Map();
+  function inView(button) {
+    const r = button.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const w = Math.min(innerWidth, r.right) - Math.max(0, r.left);
+    const h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
+    if (w <= 0 || h <= 0 || w*h < r.width*r.height/2) return false;
+    return button.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+  }
+  function cancelExposure(button) {
+    clearTimeout(exposureTimers.get(button));
+    exposureTimers.delete(button);
+  }
+  function checkExposure() {
+    if (currentJob?.status !== "inspected" || document.hidden || !currentToken) return clearExposure();
+    for (const button of [nextAction, previewButton, btnCheckout]) {
+      const event = button === btnCheckout ? "checkout_visible" : "preview_visible";
+      if (milestones.has(currentJob.job_id + "/" + event) ||
+          (button === nextAction && button.dataset.target !== "preview-button") ||
+          (button === previewButton && button.disabled) || !inView(button)) {
+        cancelExposure(button);
+      } else if (!exposureTimers.has(button)) {
+        exposureTimers.set(button, setTimeout(() => {
+          checkExposure();
+          if (exposureTimers.has(button)) reportOnce(event);
+          cancelExposure(button);
+        }, 1000));
+      }
+    }
+  }
+  function clearExposure() {
+    for (const button of exposureTimers.keys()) cancelExposure(button);
+  }
+  window.addEventListener("scroll", checkExposure, {passive:true});
+  window.addEventListener("resize", checkExposure);
+  window.addEventListener("pagehide", clearExposure);
+  window.addEventListener("pageshow", checkExposure);
+  document.addEventListener("visibilitychange", checkExposure);
+  if ("ResizeObserver" in window) new ResizeObserver(checkExposure).observe(reportPanel);
   function goToSection(id) {
     const target = byId(id);
     if (!target || target.classList.contains("hidden")) return;
@@ -893,7 +955,8 @@
     }
     if (needsChoice) return action("output-options","Set print options","选择印刷设置");
     if (previewStatus.dataset.busy === "yes") return action("proof-area","Rendering preview…","正在生成预览…");
-    if (level === "partial" && !verifiedSizePreset && !previewFailed && !dpiConsent.checked)
+    if (!verifiedSizePreset && !previewFailed && !consent.checked &&
+        (level === "partial" ? !dpiConsent.checked : !optional.checked))
       return action("preview-button","Preview one page free","免费预览一页");
     if (needsProof || previewFailed) return action("proof-area","Review preview","查看修复预览");
     if (visible("layout-line") && !layoutConsent.checked)
@@ -901,8 +964,7 @@
                     layout.review.flagged ? "核对版面风险" : "确认版面");
     if (visible("optional-line") && !optional.checked) return action("optional-line","Review optional fix","查看可选转换");
     if (visible("dpi-line") && !dpiConsent.checked) return action("dpi-line","Review image quality","核对图片质量");
-    if (!verifiedSizePreset && !consent.checked) return action("proof-area","Preview a page","预览一页效果");
-    if (level === "partial" && visible("checkout-panel") && !consent.checked)
+    if (visible("checkout-panel") && !consent.checked)
       return action("confirm-line","Confirm print settings","确认印刷设置");
     return action("checkout-panel","Review your order","核对订单");
   }
@@ -1076,15 +1138,14 @@
       checkoutPanel.classList.toggle("hidden", !canBuy || needsChoice || previewFailed || (partial && !dpiConsent.checked) || (optIn && !optional.checked));
       previewButton.disabled = blocked || needsChoice || previewStatus.dataset.busy === "yes";
       reportActions({held,blocked,needsChoice,needsProof,level});
-      if (!checkoutPanel.classList.contains("hidden") && !offered.has(currentJob.job_id)) {
-        offered.add(currentJob.job_id);
-        record("checkout_offered", currentJob, currentToken);
-      }
+      if (!checkoutPanel.classList.contains("hidden")) reportOnce("checkout_offered");
     }
     reportNav.classList.toggle("hidden", !editing);
     const canSubmitCheckout = !currentJob.paid_at && (pending || (canBuy && consent.checked &&
       (!partial || dpiConsent.checked) && !previewFailed && !needsChoice && (!optIn || optional.checked)));
     btnCheckout.disabled = !canSubmitCheckout;
+    if (editing && canSubmitCheckout) reportOnce("checkout_enabled");
+    checkExposure();
     updateLicenseButtonState(canSubmitCheckout && !pending);
   }
 
@@ -1146,11 +1207,22 @@
     optional.checked = dpiConsent.checked = consent.checked = false;
     guidance();
   });
-  optional.addEventListener("change", () => { dpiConsent.checked = consent.checked = false; guidance(); });
-  dpiConsent.addEventListener("change", () => { consent.checked = false; guidance(); });
+  // Expanding checkout can cause the browser to anchor to the content below it.
+  function refreshConsent(event) {
+    const field = event.currentTarget;
+    const top = field.getBoundingClientRect().top;
+    if (field === optional) dpiConsent.checked = false;
+    consent.checked = false;
+    guidance();
+    const shift = field.getBoundingClientRect().top - top;
+    if (Math.abs(shift) > 1) window.scrollBy({top:shift, behavior:"instant"});
+  }
+  optional.addEventListener("change", refreshConsent);
+  dpiConsent.addEventListener("change", refreshConsent);
   consent.addEventListener("change", guidance);
 
   function resetToUpload() {
+    clearExposure();
     clearPendingCover();
     coverCheck?.();
     layout.reset();
@@ -1307,6 +1379,7 @@
   }
 
   function renderJob(job, token, baseline = null) {
+    clearExposure();
     layout.bind(job, token, baseline);
     const newReport = job.job_id && job.job_id !== currentJob?.job_id;
     if (job.status === "demo" || (newReport && !job.token)) coverCheck?.();

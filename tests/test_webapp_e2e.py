@@ -1146,6 +1146,45 @@ def test_sample_separate_from_real_jobs_and_preview_peak_page(tmp_path):
         assert app.state.db.get_job(job["job_id"])["status"] == "inspected"
 
 
+def test_preview_funnel_consent_visibility_and_retry(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail)
+    results = iter((False, True, True))
+
+    async def preview(path, page, preset):
+        return {"page": page, "passed": next(results)}
+
+    app.state.service.preview = preview
+    with TestClient(app) as client:
+        for campaign in ("preflight", "qa"):
+            job = client.post("/api/inspect", files={"file": ("ok.pdf", _make_valid_pdf_bytes(1), "application/pdf")},
+                              data={"touch": json.dumps({"campaign": campaign, "landing": "/"})}).json()
+            headers = {"X-Job-Token": job["token"]}
+            payload = {"event": "preview_visible", "job_id": job["job_id"], "platform": "other"}
+            assert client.post("/api/events", json=payload).is_error
+            assert client.post("/api/events", headers=headers, json=dict(payload, platform="bad")).status_code == 422
+            assert client.post("/api/events", headers=headers, json=dict(payload, event="preview_passed")).status_code == 422
+            for platform in ("other", "ingram"):
+                event = dict(payload, event="report_viewed", platform=platform)
+                assert client.post("/api/events", headers=headers, json=event).status_code == 204
+            for kind in ("preview_visible", "preview_visible", "preview_clicked", "checkout_offered",
+                         "checkout_visible", "checkout_enabled", "checkout_clicked"):
+                assert client.post("/api/events", headers=headers, json=dict(payload, event=kind)).status_code == 204
+            for passed in ([False, True] if campaign == "preflight" else [True]):
+                response = client.post(f"/api/jobs/{job['job_id']}/preview", headers=headers,
+                                       json={"preset": job["preset"], "platform": "other"})
+                assert response.json()["passed"] is passed
+                if not passed:
+                    assert not app.state.db.experiment_metrics()["totals"].get("preview_passed")
+        with app.state.db.connect() as conn:
+            meta = conn.execute("SELECT meta_json FROM funnel_events WHERE event_type='preview_clicked'").fetchone()[0]
+            assert json.loads(meta) == {"platform": "other", "guidance": job["pre_inspect"]["guidance"]["other"]}
+        m = app.state.db.experiment_metrics()
+        for key in ("reports", "report_" + job["pre_inspect"]["guidance"]["other"],
+                    "preview_visible", "preview_clicks", "preview_attempts", "previews", "preview_passed",
+                    "offers", "checkout_visible", "checkout_enabled", "checkout_clicks"):
+            assert m["totals"][key] == m["qa"][key] == 1
+
+
 def test_anonymous_funnel_and_qa_separation(tmp_path):
     app = create_app(settings=_make_settings(tmp_path), inspect_fn=_fake_inspect_fail)
     with TestClient(app) as client:
