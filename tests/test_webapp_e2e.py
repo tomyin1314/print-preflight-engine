@@ -1826,16 +1826,25 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                 if "icc-profile" in slug:
                     assert "pdf contains icc color profiles" in visible.lower()
                     if lang == "en":
-                        heading = "How to Fix IngramSpark ICC Color Profile Errors"
-                        assert f"<title>{heading} | InkCap</title>" in page
-                        assert f"<h1>{heading}</h1>" in visible
-                        assert 'name="description" content="IngramSpark rejected your PDF for ICC color profiles?' in page
+                        assert "<title>Fix IngramSpark’s “PDF Contains ICC Color Profiles” Error</title>" in page
+                        assert "<h1>Find ICC profiles in your IngramSpark PDF</h1>" in visible
+                        assert 'name="description" content="Still seeing an IngramSpark ICC error after exporting in CMYK?' in page
                         hero = visible.split('id="preflight-tool"', 1)[0]
                         assert 'href="#preflight-tool">Check My PDF for Free</a>' in hero
-                        assert "Preview a converted page for free" in hero
+                        assert "Preview a converted page for free if eligible" in hero
                         assert "Optional PDF/X-1a conversion" in hero
                         assert "Open Technical scan" in hero
                         assert visible.count("Open Technical scan") == 1
+                if lang == "en" and slug == "free-ingramspark-pdf-preflight-checker":
+                    assert "<title>Free IngramSpark PDF Checker for Covers and Interiors</title>" in page
+                    assert "<h1>Free IngramSpark PDF preflight checker</h1>" in visible
+                    assert "Check the cover and interior as separate PDFs." in visible
+                    assert 'name="description" content="Check an IngramSpark cover or interior PDF for ink over 240%' in page
+                if lang == "en" and slug == "canva-to-pdf-x-1a-2001":
+                    assert "<title>Canva to PDF/X-1a:2001 Converter | Free Print Check</title>" in page
+                    assert "<h1>Check and convert a Canva PDF to PDF/X-1a:2001</h1>" in visible
+                    assert 'name="description" content="Does your printer require PDF/X-1a?' in page
+                    assert "Free check · One-page preview if eligible" in visible
                 if lang != "en" or "icc-profile" not in slug:
                     assert "Check My PDF for Free" not in visible
                 if lang == "en" and slug in (paths[2], paths[3]):
