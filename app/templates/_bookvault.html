@@ -1,0 +1,67 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/book-size.css?v=1">
+<section id="preflight-tool" class="tool-shell book-size" data-tool="bookvault" data-limit="{{ max_upload_mb }}" aria-label="{{ seo.h1 }}">
+  <div class="bs-row">
+    <label>{{ '平装文件' if cn else 'Paperback PDF' }}
+      <select id="bv-part">
+        <option value="inside">{{ '内页 · 逐页' if cn else 'Interior · single pages' }}</option>
+        <option value="cover">{{ '外封 · 单张整封' if cn else 'Outer cover · one spread' }}</option>
+        <option value="other">{{ '其他装订或双面封面' if cn else 'Other binding or two-sided cover' }}</option>
+      </select>
+    </label>
+    <label>{{ '单位' if cn else 'Units' }}
+      <select id="bv-unit"><option>mm</option><option>in</option></select>
+    </label>
+    <button id="bv-demo">{{ '内页跨页示例' if cn else 'Try a spread' }}</button>
+    <button id="bv-cover">{{ '封面过窄示例' if cn else 'Try a narrow cover' }}</button>
+    <button id="bv-clear">{{ '清空' if cn else 'Reset' }}</button>
+  </div>
+  <p id="bv-info"></p>
+  <div id="bv-controls">
+    <div class="bs-grid">
+      <div>
+        <h2><span>1</span> {{ '模板标注尺寸' if cn else 'Template dimensions' }}</h2>
+        <p><a href="https://help.bookvault.app/guide-downloading-bookvault-templates" target="_blank" rel="noopener noreferrer">{{ '获取官方模板' if cn else 'Get your Bookvault template' }} ↗</a></p>
+        <div class="bs-pair">
+          {% for key,en,zh in [('w','Width','宽度'),('h','Height','高度')] %}
+          <label>{{ zh if cn else en }} <small class="bv-u">mm</small>
+            <input id="bv-{{ key }}" type="number" min="0" step="any" inputmode="decimal" required>
+          </label>
+          {% endfor %}
+        </div>
+        <details>
+          <summary>{{ '或读取单页模板 PDF 的外框' if cn else 'Or read a one-page template PDF' }}</summary>
+          <input type="file" id="bv-ref" accept=".pdf,application/pdf" aria-label="{{ '模板 PDF' if cn else 'Template PDF' }}">
+          <p id="bv-ref-status" role="status"></p>
+        </details>
+        <label class="bs-confirm"><input type="checkbox" id="bv-confirm">
+          {{ '已核对模板标注的完整宽高，排除额外打印标记。' if cn else 'I checked the full size printed on the template, excluding extra printer marks.' }}
+        </label>
+      </div>
+      <div>
+        <h2><span>2</span> {{ '导出的 PDF' if cn else 'Exported PDF' }}</h2>
+        <p>{{ '读取整页外框（MediaBox），保留原始方向。' if cn else 'Reads the full page (MediaBox) before rotation.' }}</p>
+        <input type="file" id="bv-file" accept=".pdf,application/pdf" aria-label="{{ '待检测 PDF' if cn else 'Exported PDF' }}">
+        <p id="bv-status" role="status"></p>
+        <button id="bv-run" class="bs-primary">{{ '对照模板检查 PDF' if cn else 'Check my PDF against the template' }}</button>
+      </div>
+    </div>
+    <p id="bv-message" role="status"></p>
+    <div id="bv-results" hidden>
+      <h2 id="bv-title" tabindex="-1"></h2>
+      <p id="bv-summary"></p>
+      <div class="bs-table" tabindex="0">
+        <table>
+          <thead><tr>{% for en,zh in [('Page','页码'),('Actual W × H','实际宽 × 高'),('Δ W / H','宽差 / 高差'),('Review','复核')] %}<th scope="col">{{ zh if cn else en }}</th>{% endfor %}</tr></thead>
+          <tbody id="bv-rows"></tbody>
+        </table>
+      </div>
+      <p id="bv-next"></p>
+      <a id="bv-split" href="/split-pdf-spreads{{ lang_suffix }}" hidden>{{ '拆分内页跨页' if cn else 'Split interior spreads' }} →</a>
+      <a id="bv-font" href="/pdf-font-embedding-checker{{ lang_suffix }}" hidden>{{ '另行上传检查字体' if cn else 'Upload separately to check fonts' }} →</a>
+    </div>
+    <small>{{ '差值为实际减目标。±0.1 mm 是 InkCap 的比较精度，Bookvault 另行验证。' if cn else 'Differences are actual minus target. ±0.1 mm is an InkCap comparison threshold only. Bookvault validates your file separately.' }}</small>
+  </div>
+  <noscript>{{ '请启用 JavaScript。' if cn else 'Enable JavaScript to compare your PDF.' }}</noscript>
+</section>
+<script defer src="/static/bookvault.js?v=1"></script>

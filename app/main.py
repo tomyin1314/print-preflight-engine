@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, StrictBool
 
 from app import indexnow
-from app.config import PRESETS, PROFILES_DIR, Settings, load_settings
+from app.config import KDP_GUTTER_PT, PRESETS, PROFILES_DIR, Settings, load_settings
 from app.creem import (
     CheckoutSession,
     CreemError,
@@ -398,6 +398,7 @@ def create_app(
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
     @app.get("/research-poster-size-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-cover-size-checker", response_class=HTMLResponse)
+    @app.get("/bookvault-pdf-size-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-black-text-checker", response_class=HTMLResponse)
     @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
     @app.get("/make-pdf-pages-same-size", response_class=HTMLResponse)
@@ -424,6 +425,7 @@ def create_app(
                 **_base_ctx(request, lang, page_faqs=page.get("faqs")),
                 "touch": touch,
                 "seo": page,
+                "gutter_tiers": KDP_GUTTER_PT,
                 "page_title": page["title"],
                 "meta_description": page["meta_description"],
                 "canonical_path": f"/{slug}",
@@ -590,6 +592,7 @@ def create_app(
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
             f"- Check research poster size: {cfg.public_base_url}/research-poster-size-checker\n"
             f"- Compare an IngramSpark cover PDF with the template dimensions locally: {cfg.public_base_url}/ingramspark-cover-size-checker\n"
+            f"- Compare Bookvault paperback interior pages or a full cover with template dimensions: {cfg.public_base_url}/bookvault-pdf-size-checker\n"
             f"- Locate rich black text and thin strokes locally: {cfg.public_base_url}/ingramspark-black-text-checker\n"
             f"- Check PDF page size: {cfg.public_base_url}/pdf-page-size-checker\n"
             f"- Make PDF pages the same size: {cfg.public_base_url}/make-pdf-pages-same-size\n"

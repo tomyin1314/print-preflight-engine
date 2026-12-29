@@ -68,6 +68,32 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             ],
             "default_preset": "ingramspark_cover"
         },
+            "bookvault-pdf-size-checker": {
+                "slug": "bookvault-pdf-size-checker",
+                "tool": "bookvault",
+                "title": "Bookvault PDF Size Checker | Compare Cover & Interior to Template",
+                "meta_description": "Compare paperback pages or a full cover to Bookvault template dimensions. Find mixed sizes, spreads and page differences in mm or inches locally.",
+                "eyebrow": "Bookvault · Paperback",
+                "h1": "Bookvault PDF size checker",
+                "lead": "Use the full dimensions on your template to see which pages differ and by how much.",
+                "default_preset": "no_bleed_cmyk",
+                "steps": "What if Bookvault file validation failed on size?",
+                "why_rejected": [
+                    "Check trim, paper, binding and final page count. Get a new template if any of these changed.",
+                    "Export individual interior pages and a single wraparound outer cover. Check for extra marks or scaling at export.",
+                    "Correct the source file, export at actual size and compare again. Review bleed, spine placement and safe areas separately."
+                ],
+                "faqs": [
+                    {
+                        "q": "Can I enter the finished trim size?",
+                        "a": "Use the full PDF dimensions on your template. Finished trim may exclude bleed. Check which measurement is the width."
+                    },
+                    {
+                        "q": "Does a size match guarantee approval?",
+                        "a": "A match only describes the page boundary. Check artwork, spine placement, bleed and fonts separately before Bookvault validation."
+                    }
+                ]
+            },
         "ingramspark-cover-size-checker": {
             "slug": "ingramspark-cover-size-checker",
             "tool": "ingram-cover",
@@ -696,11 +722,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-kdp-alternating-bleed-zero-gutter": {
             "slug": "canva-kdp-alternating-bleed-zero-gutter",
-            "title": "Canva to KDP interior bleed and gutter margins | InkCap",
-            "meta_description": "Check a 6 × 9 inch KDP interior with bleed. Remove extra bleed at the binding edge and keep the inside margin required for your page count.",
+            "title": "KDP Insufficient Gutter | Inside Margins & Canva Bleed",
+            "meta_description": "Find the binding edge and minimum inside margin for a flagged KDP paperback page. Calculate the shortfall and check your Canva export for bleed errors.",
             "eyebrow": "KDP · BOOK INTERIORS",
-            "h1": "Set the right bleed for KDP book interiors",
-            "lead": "For a 6 × 9 in book with edge artwork, use 6.125 × 9.25 in pages. Keep an inside text margin even though there is no bleed at the binding.",
+            "h1": "How to fix KDP’s “Insufficient gutter” error",
+            "lead": "Start with the trim size and bleed setting in KDP. Then check the inside margin on the PDF page flagged in Print Previewer.",
             "default_preset": "kdp_color_interior",
             "table_heading": "Example for a left-to-right book with a 6 × 9 in trim",
             "table_headers": [
@@ -842,6 +868,32 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             ],
             "default_preset": "ingramspark_cover"
         },
+            "bookvault-pdf-size-checker": {
+                "slug": "bookvault-pdf-size-checker",
+                "tool": "bookvault",
+                "title": "Bookvault PDF 尺寸检测 | 平装内页与整封模板对照",
+                "meta_description": "在浏览器中对照 Bookvault 模板，逐页核对 PDF 宽高差，定位跨页、混合尺寸、旋转和裁切。",
+                "eyebrow": "Bookvault · 平装书",
+                "h1": "核对 Bookvault 内页与封面尺寸",
+                "lead": "输入模板标注的完整宽高，找出尺寸不符的页面，查看每页相差多少。",
+                "default_preset": "no_bleed_cmyk",
+                "steps": "Bookvault 尺寸验证失败怎么办？",
+                "why_rejected": [
+                    "确认开本、纸张、装订和最终页数。规格变化时重新下载模板。",
+                    "内页按单页导出。整封需将封底、书脊和封面排在同一张上。检查导出时是否额外加了标记或缩放。",
+                    "修改源文件后按实际尺寸重新导出。对照模板核对出血、书脊位置和安全区。"
+                ],
+                "faqs": [
+                    {
+                        "q": "可以填写成品开本吗？",
+                        "a": "请用模板标注的完整 PDF 尺寸。成品尺寸可能没有包含出血。注意分清宽度和高度。"
+                    },
+                    {
+                        "q": "尺寸吻合就能通过验证吗？",
+                        "a": "这里只比较页面外框，无法确认图稿、书脊、出血和字体是否合规。最终以平台验证为准。"
+                    }
+                ]
+            },
         "ingramspark-cover-size-checker": {
             "slug": "ingramspark-cover-size-checker",
             "tool": "ingram-cover",
@@ -1465,11 +1517,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-kdp-alternating-bleed-zero-gutter": {
             "slug": "canva-kdp-alternating-bleed-zero-gutter",
-            "title": "Canva 转 KDP 内页出血与装订边距 | InkCap",
-            "meta_description": "核对 6 × 9 英寸 KDP 内页的到边印刷尺寸，裁掉装订侧多余出血，同时按页数保留内侧文字边距。",
+            "title": "KDP 装订边距不足 | 内侧边距计算与 Canva 出血排查",
+            "meta_description": "遇到 KDP Insufficient gutter 报错时，按平装书页数和 PDF 页码查装订方向、最低内侧边距和差额，核对 Canva 内页出血。",
             "eyebrow": "KDP · 书籍内页",
-            "h1": "为 KDP 内页设置正确出血",
-            "lead": "6 × 9 英寸的到边印刷内页，含出血尺寸为 6.125 × 9.25 英寸。装订侧无需出血，文字仍须留足内侧边距。",
+            "h1": "KDP 提示装订边距不足怎么办？",
+            "lead": "遇到 Insufficient gutter 时，先确认 KDP 开本和出血设置，再核对预览器标记的 PDF 页码与内侧边距。",
             "default_preset": "kdp_color_interior",
             "table_heading": "以从左向右翻阅、成品 6 × 9 英寸的书为例",
             "table_headers": [

@@ -9,6 +9,9 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PROFILES_DIR = ROOT_DIR / "profiles"
 
+# Inclusive paperback page ceiling and minimum inside margin in PDF points.
+KDP_GUTTER_PT = ((150, 27), (300, 36), (500, 45), (700, 54), (828, 63))
+
 
 @dataclass(frozen=True)
 class PrintPreset:

@@ -1,0 +1,24 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/book-size.css?v=1">
+<section class="tool-shell book-size" id="gutter-check" data-tiers='{{ gutter_tiers | tojson }}' aria-labelledby="kg-title">
+  <div class="bs-row">
+    <h2 id="kg-title">{{ '计算内侧边距差额' if cn else 'Check the binding edge' }}</h2>
+    <button id="kg-demo">{{ '试算 538 页示例' if cn else 'Try a 538-page example' }}</button>
+  </div>
+  <p>{{ '适用于从左向右阅读的平装内页。按 PDF 顺序从 1 开始计数，包含空白页。内侧边距已包含装订预留。' if cn else 'For left-to-right paperback interiors. Count PDF pages from 1, including blanks. The inside margin already includes the gutter.' }}</p>
+  <div class="bs-fields">
+    <label>{{ '内页总数' if cn else 'Total pages' }}<input id="kg-count" type="number" min="24" max="828" inputmode="numeric" placeholder="24–828" required></label>
+    <label>{{ '报错 PDF 页码' if cn else 'Flagged PDF page' }}<input id="kg-page" type="number" min="1" inputmode="numeric" placeholder="1" required></label>
+    <label>{{ '实测内距（选填）' if cn else 'Inside gap (optional)' }}<input id="kg-gap" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label>{{ '单位' if cn else 'Units' }}<select id="kg-unit"><option>in</option><option>mm</option></select></label>
+  </div>
+  <div class="bs-result" role="status"><strong id="kg-edge"></strong><div id="kg-result"></div></div>
+  <small>{{ '从装订侧量到最近文字。按 KDP 表中所选单位计算，毫米标准向上取整。' if cn else 'Measure from the binding edge to the nearest text. KDP lists rounded-up metric minimums. Use the unit in your layout app.' }}</small>
+  <p>{{ '如仍报错，检查镜像页边距、页眉和页码。下方可单独上传，核对开本和出血后定位文字越界。' if cn else 'Still flagged? Check mirrored margins, headers and page numbers. To locate text issues, upload below and confirm trim and bleed in the layout check.' }}</p>
+  <div class="bs-row">
+    <a href="#upload-panel">{{ '上传 PDF 检查版面' if cn else 'Upload a PDF for layout checks' }} ↓</a>
+    <a href="/kdp-bleed-calculator{{ lang_suffix }}">{{ '核对出血尺寸' if cn else 'Check bleed size' }}</a>
+    <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6/">{{ 'KDP 官方页边距表' if cn else 'KDP margin table' }} ↗</a>
+  </div>
+</section>
+<script defer src="/static/gutter.js?v=1"></script>

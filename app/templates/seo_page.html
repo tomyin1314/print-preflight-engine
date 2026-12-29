@@ -59,7 +59,7 @@
   {% elif seo.tool == 'ink-detail' %}
   <p class="print-terms"><strong>{{ '免费本机检测' if lang == 'zh' else 'Free local check' }}</strong>
     <span>{{ 'PDF 留在浏览器中，无需上传或注册。' if lang == 'zh' else 'Your PDF stays in this browser. No upload or account.' }}</span></p>
-  {% elif seo.tool in ('poster', 'ingram-cover') %}
+  {% elif seo.tool in ('poster', 'ingram-cover', 'bookvault') %}
   <p class="print-terms"><strong>{{ '免费查尺寸' if lang == 'zh' else 'Free size check' }}</strong>
   <span>{{ '文件留在本机，无需注册' if lang == 'zh' else 'Your PDF stays on this device. No account needed.' }}</span></p>
   {% elif seo.editor %}
@@ -77,6 +77,8 @@
   </p>
   {% elif seo.tool %}
   <p class="seo-price">{{ '免费检查 · 可选 PDF/X-1a 转换每份 ' if lang == 'zh' else 'Free check · Optional PDF/X-1a conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
+  {% elif seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}
+  <p class="seo-price">{{ '免费计算 · 无需上传。修改内侧边距需要回到排版源文件。' if lang == 'zh' else 'Free calculation · No upload. Adjust text margins in your source file.' }}</p>
   {% elif seo.slug == 'mixam-ink-coverage-checker' %}
   <p class="seo-price">{{ '免费查墨量 · 可选技术转换每份 ' if lang == 'zh' else 'Free ink check · Optional technical conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug in ('lulu-white-bleed-margin-checker', 'kdp-cover-size-checker') %}
@@ -115,6 +117,7 @@
 </section>
 {% endif %}
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
+{% if seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}{% include "_gutter.html" %}{% endif %}
 {% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
 {% if seo.slug == 'lulu-white-bleed-margin-checker' %}{% include "_lulu_size.html" %}{% endif %}
 {% if seo.slug == 'mixam-ink-coverage-checker' %}{% include "_mixam_ink.html" %}{% endif %}
@@ -122,6 +125,8 @@
 {% include "_poster.html" %}
 {% elif seo.tool == 'ingram-cover' %}
 {% include "_ingram_cover.html" %}
+{% elif seo.tool == 'bookvault' %}
+{% include "_bookvault.html" %}
 {% elif seo.tool == 'ink-detail' %}
 {% include "_ink_detail.html" %}
 {% elif seo.editor %}
@@ -178,6 +183,8 @@
     ('pdf-cmyk-checker', 'Check CMYK and RGB', '检查 CMYK 与 RGB'),
     ('pdf-page-size-checker', 'Check PDF page size', '查看 PDF 页面尺寸'),
     ('ingramspark-cover-size-checker', 'Check IngramSpark cover size', '核对 IngramSpark 封面尺寸'),
+    ('bookvault-pdf-size-checker', 'Check Bookvault PDF size', '核对 Bookvault 内页与封面尺寸'),
+    ('canva-kdp-alternating-bleed-zero-gutter', 'Fix KDP insufficient gutter', '排查 KDP 装订边距不足'),
     ('ingramspark-black-text-checker', 'Check black text and fine lines', '检查纯黑文字和极细线条'),
     ('research-poster-size-checker', 'Check research poster size', '核对学术海报尺寸'),
     ('make-pdf-pages-same-size', 'Make PDF pages the same size', '统一 PDF 页面尺寸'),
@@ -229,6 +236,8 @@
     {% for slug, en, zh in [
       ('kdp-cover-size-checker', 'KDP says the submitted cover size differs from the expected size', 'KDP 提示提交的封面尺寸与目标不符'),
       ('ingramspark-cover-size-checker', 'IngramSpark says the PDF document size is incorrect', 'IngramSpark 提示封面 PDF 文档尺寸不符'),
+      ('bookvault-pdf-size-checker', 'Bookvault file validation failed on page size', 'Bookvault 文件尺寸验证失败'),
+      ('canva-kdp-alternating-bleed-zero-gutter', 'KDP reports insufficient gutter', 'KDP 提示装订边距不足'),
       ('ingramspark-black-text-checker', 'Check the 24 pt black text and fine line recommendations', '核对 24 pt 文字用黑及极细线条建议'),
       ('fix-ingramspark-icc-profile-rejected', 'PDF contains ICC color profiles, even after CMYK export', '导出 CMYK 后仍提示 PDF 包含 ICC 配置'),
       ('fix-ingramspark-240-ink-limit', 'Total ink coverage exceeds 240%', '总墨量超过 240%'),
@@ -306,6 +315,11 @@
     <a href="https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf#page=11">{{ 'IngramSpark 官方文件制作指南' if lang == 'zh' else 'IngramSpark File Creation Guide' }}</a>
     <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ '检查 ICC 配置问题' if lang == 'zh' else 'Troubleshoot ICC profiles' }}</a>
   </p>
+  {% elif seo.tool == 'bookvault' %}
+  <p class="study-links">
+    <a href="https://help.bookvault.app/how-should-i-size-my-pdf">{{ 'Bookvault 官方尺寸说明' if lang == 'zh' else 'Bookvault PDF sizing guide' }}</a>
+    <a href="https://help.bookvault.app/what-does-the-bookvault-file-validation-check-for">{{ '官方文件验证范围' if lang == 'zh' else 'What Bookvault validates' }}</a>
+  </p>
   {% elif seo.tool == 'ingram-cover' %}
   <p class="study-links">
     <a href="https://www.ingramspark.com/blog/understanding-ingramspark-title-processing">{{ 'IngramSpark 官方退稿说明' if lang == 'zh' else 'IngramSpark file review guidance' }}</a>
@@ -336,14 +350,14 @@
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
   </p>
   {% endif %}
-{% if not seo.study and not print_check and seo.tool not in ('poster','ingram-cover','ink-detail') %}
+{% if not seo.study and not print_check and seo.tool not in ('poster','ingram-cover','ink-detail','bookvault') %}
   <p class="study-links">
     <a href="/flatten-pdf-transparency-keep-text{{ lang_suffix }}">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
     <a href="/inkcap-vs-printpdfx{{ lang_suffix }}">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">
-    {% if seo.editor or seo.tool in ('poster','ingram-cover','ink-detail') %}
+    {% if seo.editor or seo.tool in ('poster','ingram-cover','ink-detail','bookvault') %}
     <span>{{ seo.h1 }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ '返回工具' if lang == 'zh' else 'Back to the tool' }}</a>
     {% elif print_check %}

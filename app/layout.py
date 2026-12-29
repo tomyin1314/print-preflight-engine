@@ -6,10 +6,11 @@ import base64
 import numpy as np
 import pymupdf as fitz
 
+from app.config import KDP_GUTTER_PT
+
 
 def gutter_points(count):
-    return next(size for limit, size in ((150, 27), (300, 36), (500, 45), (700, 54), (float("inf"), 63))
-                if count <= limit)
+    return next((size for limit, size in KDP_GUTTER_PT if count <= limit), KDP_GUTTER_PT[-1][1])
 
 
 def _box(rect):
