@@ -34,6 +34,40 @@ def attach_lang_cookie(response: Response, request: Request, lang: str) -> Respo
 
 SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
     "en": {
+        "ingramspark-black-text-checker": {
+            "slug": "ingramspark-black-text-checker",
+            "tool": "ink-detail",
+            "title": "IngramSpark Black Text Checker | 100% K & PDF Hairlines",
+            "meta_description": "Check PDF text up to 24 pt for rich black, RGB and gray. Locate strokes under 0.125 pt on the page before printing with IngramSpark. Free, on your device.",
+            "eyebrow": "IngramSpark · PDF preflight",
+            "h1": "Is your black text really black ink only?",
+            "lead": "See which text uses more than the black plate and where fine lines may disappear in print.",
+            "steps": "How to review your file",
+            "why_rejected": [
+                "Open your PDF and select a finding to see it on the page.",
+                "For black body copy, set the source text to C0 M0 Y0 K100. Keep intentional colors separate.",
+                "Check thin rules at final print size. Increase their weight in the source file and export again."
+            ],
+            "faqs": [
+                {
+                    "q": "Does IngramSpark require 24 pt text?",
+                    "a": "No. For best results IngramSpark recommends 100% black for body text at 24 pt or below. You can use smaller type. Review intentional color and reversed text separately."
+                },
+                {
+                    "q": "Why can RGB black look fine on screen?",
+                    "a": "RGB 0/0/0 can separate into several inks during conversion. For CMYK type, 100% K with no cyan, magenta or yellow uses only the black plate. DeviceGray black is reported separately."
+                },
+                {
+                    "q": "What counts as a hairline?",
+                    "a": "IngramSpark recommends at least 0.125 pt at 100% black for rules. Here, thinner vector strokes and zero-width device hairlines are flagged. Light strokes and filled shapes still need a visual check."
+                },
+                {
+                    "q": "Will a clean report guarantee print approval?",
+                    "a": "No. This is a check of paint instructions, not a separation proof. It cannot identify body copy by intent or check outlined text, scans, clipping, overprinting or the appearance after flattening. Review a printed proof."
+                }
+            ],
+            "default_preset": "ingramspark_cover"
+        },
         "ingramspark-cover-size-checker": {
             "slug": "ingramspark-cover-size-checker",
             "tool": "ingram-cover",
@@ -774,6 +808,40 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "zh": {
+        "ingramspark-black-text-checker": {
+            "slug": "ingramspark-black-text-checker",
+            "tool": "ink-detail",
+            "title": "IngramSpark 纯黑文字与极细线条检测 | InkCap",
+            "meta_description": "在浏览器本地检查 PDF 中 24 pt 及以下的四色黑、RGB 黑和灰色文字，定位小于 0.125 pt 的矢量描边，逐页核对印刷风险。",
+            "eyebrow": "IngramSpark · PDF 印前检查",
+            "h1": "黑色文字只用了黑墨吗？",
+            "lead": "找出可能由多色油墨叠印的文字和印刷时可能丢失的细线，点击结果查看它在原页上的位置。",
+            "steps": "如何复核和修改",
+            "why_rejected": [
+                "选择 PDF，点击结果，在原页上核对标记位置。",
+                "在源文件中把需要纯黑的正文设置为 C0 M0 Y0 K100，保留有意使用的彩色设计。",
+                "按最终印刷尺寸核对线宽，在源文件中加粗过细的描边后重新导出。"
+            ],
+            "faqs": [
+                {
+                    "q": "IngramSpark 要求正文至少 24 pt 吗？",
+                    "a": "没有这个最低字号要求。IngramSpark 建议 24 pt 及以下的正文使用 100% 黑。彩色设计和反白文字请结合画面单独判断。"
+                },
+                {
+                    "q": "为什么 RGB 黑在屏幕上看起来没有问题？",
+                    "a": "RGB 0/0/0 在印刷转换时可能分成多种油墨。CMYK 中只有 C0 M0 Y0 K100 是纯 K 黑。工具会单独说明是否检测到灰度空间的实黑。"
+                },
+                {
+                    "q": "什么样的线会被标记？",
+                    "a": "IngramSpark 建议使用至少 0.125 pt 的实黑线。本工具标记小于该宽度的矢量描边及零宽度的设备发丝线。浅色线和填充形状仍需目视复核。"
+                },
+                {
+                    "q": "没有标记就能保证通过印刷审核吗？",
+                    "a": "不能。本工具读取绘制指令，无法判断文字用途，也无法替代分色打样。转曲文字、扫描图、裁剪遮挡、叠印及透明度拼合后的外观仍要人工检查。"
+                }
+            ],
+            "default_preset": "ingramspark_cover"
+        },
         "ingramspark-cover-size-checker": {
             "slug": "ingramspark-cover-size-checker",
             "tool": "ingram-cover",

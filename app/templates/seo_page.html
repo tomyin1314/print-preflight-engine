@@ -56,6 +56,9 @@
     <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional full conversion · ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per PDF' }}</span>
     <a href="#canva-export">{{ '查看导出步骤' if lang == 'zh' else 'Canva export steps' }} ↓</a>
   </p>
+  {% elif seo.tool == 'ink-detail' %}
+  <p class="print-terms"><strong>{{ '免费本机检测' if lang == 'zh' else 'Free local check' }}</strong>
+    <span>{{ 'PDF 留在浏览器中，无需上传或注册。' if lang == 'zh' else 'Your PDF stays in this browser. No upload or account.' }}</span></p>
   {% elif seo.tool in ('poster', 'ingram-cover') %}
   <p class="print-terms"><strong>{{ '免费查尺寸' if lang == 'zh' else 'Free size check' }}</strong>
   <span>{{ '文件留在本机，无需注册' if lang == 'zh' else 'Your PDF stays on this device. No account needed.' }}</span></p>
@@ -119,6 +122,8 @@
 {% include "_poster.html" %}
 {% elif seo.tool == 'ingram-cover' %}
 {% include "_ingram_cover.html" %}
+{% elif seo.tool == 'ink-detail' %}
+{% include "_ink_detail.html" %}
 {% elif seo.editor %}
 {% include "_page_editor.html" %}
 {% else %}
@@ -173,6 +178,7 @@
     ('pdf-cmyk-checker', 'Check CMYK and RGB', '检查 CMYK 与 RGB'),
     ('pdf-page-size-checker', 'Check PDF page size', '查看 PDF 页面尺寸'),
     ('ingramspark-cover-size-checker', 'Check IngramSpark cover size', '核对 IngramSpark 封面尺寸'),
+    ('ingramspark-black-text-checker', 'Check black text and fine lines', '检查纯黑文字和极细线条'),
     ('research-poster-size-checker', 'Check research poster size', '核对学术海报尺寸'),
     ('make-pdf-pages-same-size', 'Make PDF pages the same size', '统一 PDF 页面尺寸'),
     ('remove-crop-marks-from-pdf', 'Remove crop marks from a PDF', '去掉 PDF 裁切标记'),
@@ -223,6 +229,7 @@
     {% for slug, en, zh in [
       ('kdp-cover-size-checker', 'KDP says the submitted cover size differs from the expected size', 'KDP 提示提交的封面尺寸与目标不符'),
       ('ingramspark-cover-size-checker', 'IngramSpark says the PDF document size is incorrect', 'IngramSpark 提示封面 PDF 文档尺寸不符'),
+      ('ingramspark-black-text-checker', 'Check the 24 pt black text and fine line recommendations', '核对 24 pt 文字用黑及极细线条建议'),
       ('fix-ingramspark-icc-profile-rejected', 'PDF contains ICC color profiles, even after CMYK export', '导出 CMYK 后仍提示 PDF 包含 ICC 配置'),
       ('fix-ingramspark-240-ink-limit', 'Total ink coverage exceeds 240%', '总墨量超过 240%'),
       ('drivethrurpg-ink-coverage-checker', 'Check a DriveThruRPG map or illustrated page for heavy ink', '检测 DriveThruRPG 地图或插图内页的墨量'),
@@ -294,6 +301,11 @@
   <p class="study-links"><a href="/universities{{ lang_suffix }}">{{ '高校印刷工具与隐私说明' if lang == 'zh' else 'Campus tools and privacy' }}</a>
   <a href="/pdf-dpi-checker{{ lang_suffix }}">{{ '另行上传检查图片分辨率' if lang == 'zh' else 'Upload separately for an image resolution check' }}</a>
   <a href="/pdf-font-embedding-checker{{ lang_suffix }}">{{ '检查字体嵌入' if lang == 'zh' else 'Check font embedding' }}</a></p>
+  {% elif seo.tool == 'ink-detail' %}
+  <p class="study-links">
+    <a href="https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf#page=11">{{ 'IngramSpark 官方文件制作指南' if lang == 'zh' else 'IngramSpark File Creation Guide' }}</a>
+    <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ '检查 ICC 配置问题' if lang == 'zh' else 'Troubleshoot ICC profiles' }}</a>
+  </p>
   {% elif seo.tool == 'ingram-cover' %}
   <p class="study-links">
     <a href="https://www.ingramspark.com/blog/understanding-ingramspark-title-processing">{{ 'IngramSpark 官方退稿说明' if lang == 'zh' else 'IngramSpark file review guidance' }}</a>
@@ -324,14 +336,14 @@
     · {{ '请按印刷方最新模板核对成品，预检不保证平台接收。' if lang == 'zh' else 'Check your printer’s template. Preflight cannot guarantee acceptance.' }}
   </p>
   {% endif %}
-  {% if not seo.study and not print_check and seo.tool not in ('poster','ingram-cover') %}
+{% if not seo.study and not print_check and seo.tool not in ('poster','ingram-cover','ink-detail') %}
   <p class="study-links">
     <a href="/flatten-pdf-transparency-keep-text{{ lang_suffix }}">{{ '试选拼合后的 PDF 文字' if lang == 'zh' else 'Try selecting text after flattening' }}</a>
     <a href="/inkcap-vs-printpdfx{{ lang_suffix }}">{{ '查看 7 份文件的对比结果' if lang == 'zh' else 'Compare InkCap and PrintPDFX on seven files' }}</a>
   </p>
   {% endif %}
   <div class="seo-cta-bar">
-    {% if seo.editor or seo.tool in ('poster','ingram-cover') %}
+    {% if seo.editor or seo.tool in ('poster','ingram-cover','ink-detail') %}
     <span>{{ seo.h1 }}</span>
     <a href="#preflight-tool" class="btn-ghost">{{ '返回工具' if lang == 'zh' else 'Back to the tool' }}</a>
     {% elif print_check %}

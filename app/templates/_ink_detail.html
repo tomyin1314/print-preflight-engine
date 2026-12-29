@@ -1,0 +1,47 @@
+{% set cn = lang == 'zh' %}
+<link rel="stylesheet" href="/static/ink-detail.css?v=1">
+<section id="preflight-tool" class="proof" data-tool="ink-detail">
+  <div class="proof-bar">
+    <input id="id-file" type="file" accept=".pdf,application/pdf" hidden>
+    <button id="id-open" type="button">{{ '选择 PDF' if cn else 'Choose a PDF' }}</button>
+    <button id="id-demo" type="button">{{ '试用示例' if cn else 'Try a sample' }}</button>
+    <button id="id-clear" type="button" hidden>{{ '清空' if cn else 'Clear' }}</button>
+    <small>{{ '可拖入单个文件' if cn else 'Or drop one file' }} · 30 MB · {{ '最多 300 页' if cn else '300 pages max' }}</small>
+  </div>
+  <p id="id-message" role="status" hidden></p>
+  <div id="id-start">
+    <div class="proof-swatch" aria-hidden="true">
+      <div><b>Aa</b><strong>100 K</strong></div>
+      <div><b>Aa</b><strong>CMYK</strong></div>
+    </div>
+    <div>
+      <h2>{{ '看上去一样，印出来可能不同' if cn else 'Same on screen, different on press' }}</h2>
+      <p>{{ '多色油墨稍有错位，小字边缘就可能出现彩边。先核对正文用墨，再查看可能印不清的细线。' if cn else 'A slight shift between plates can leave colored edges on small type. Check the ink mix and spot lines that may drop out.' }}</p>
+      <div class="proof-spec"><span>{{ '文字' if cn else 'Type' }} ≤ 24 pt</span><span>{{ '描边' if cn else 'Strokes' }} &lt; 0.125 pt</span></div>
+    </div>
+  </div>
+  <section id="id-results" hidden aria-label="{{ '复核区域' if cn else 'Review findings' }}">
+    <div class="proof-grid">
+      <div class="proof-preview">
+        <header><span id="id-page"></span><span>{{ '原页定位' if cn else 'Original page' }}</span></header>
+        <div id="id-paper" hidden><img id="id-image" alt="{{ '原 PDF 页面' if cn else 'Original PDF page' }}"><div id="id-mark"></div></div>
+        <p id="id-render" role="status"></p>
+      </div>
+      <div class="proof-report">
+        <h2 id="id-title"></h2>
+        <div id="id-filters" aria-label="{{ '筛选结果' if cn else 'Filter results' }}"></div>
+        <p id="id-help"></p>
+        <div id="id-list"></div>
+        <p id="id-notes"></p>
+      </div>
+    </div>
+  </section>
+  <details class="proof-limits">
+    <summary>{{ '检查范围和局限' if cn else 'What this check covers' }}</summary>
+    <p>{{ '比较可读取文字的字号和绘制色值，标出零宽或极细的矢量描边。按绘制片段计数，位置为近似范围。彩色、反白、专色及带透明度的文字需人工判断。图像、转曲文字和填充细条不在对应检测范围内，裁剪、蒙版和叠印可能影响实际印刷效果。不会修改文件。' if cn else 'Checks text paint and size, plus zero-width and very thin vector strokes. Counts are paint runs, with approximate locations. Check design colors, reversed type, spot inks and transparency manually. Scans, outlined type and thin filled shapes are outside the respective checks. Clipping, masks and overprint may affect the result. Your file is unchanged.' }}</p>
+    <p>{{ '本机解析组件' if cn else 'Local reader' }} · <a href="https://www.npmjs.com/package/mupdf/v/1.28.6">MuPDF.js 1.28.6</a> © Artifex Software · <a href="/static/mupdf-1.28.6/LICENSE">AGPL-3.0</a></p>
+    <p><a href="{{ agpl_source_url }}">{{ 'InkCap 源码' if cn else 'InkCap source' }}</a> ·
+      <a href="https://github.com/ArtifexSoftware/mupdf/tree/1.28.6">{{ 'MuPDF 源码' if cn else 'MuPDF source' }}</a></p>
+  </details>
+</section>
+<script defer src="/static/ink-detail.js?v=1"></script>

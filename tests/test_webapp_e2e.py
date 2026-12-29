@@ -1317,8 +1317,9 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     assert f'hreflang="{language}" href="{target}"' in html
                 if path == "/":
                     links = html.split('<nav class="issue-links"', 1)[1].split("</nav>", 1)[0]
-                    assert links.count("<a ") == 17
-                    assert links.count("?lang=zh") == (17 if url == zh else 0)
+                    assert links.count("<a ") == 18
+                    assert links.count("?lang=zh") == (18 if url == zh else 0)
+                    assert 'href="/ingramspark-black-text-checker' in links
                     assert 'href="/ingramspark-cover-size-checker' in links
                     for slug in (
                         "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",

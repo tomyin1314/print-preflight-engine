@@ -262,6 +262,27 @@ def create_app(
     app.state.settings = cfg
     app.state.db = db
     app.state.service = service
+
+    # The versioned WASM is requested only after a local PDF check starts.
+    # Serve the vendor's precompressed build without recompressing it per request.
+    @app.api_route("/static/mupdf-1.28.6/mupdf-wasm.wasm", methods=["GET", "HEAD"], include_in_schema=False)
+    async def local_pdf_reader(request: Request):
+        path = APP_DIR / "static" / "mupdf-1.28.6" / "mupdf-wasm.wasm"
+        headers = {"Vary": "Accept-Encoding", "Cache-Control": "public, max-age=31536000, immutable"}
+        for token in request.headers.get("accept-encoding", "").lower().split(","):
+            coding, _, options = token.partition(";")
+            if coding.strip() != "br":
+                continue
+            try:
+                quality = float(options.strip().removeprefix("q=")) if options else 1.0
+            except ValueError:
+                quality = 0.0
+            if 0 < quality <= 1:
+                path = path.with_suffix(".wasm.br")
+                headers["Content-Encoding"] = "br"
+            break
+        return FileResponse(path, media_type="application/wasm", headers=headers)
+
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 
     def _base_ctx(request: Request, lang: str, *, page_faqs: list[dict[str, str]] | None = None) -> dict[str, Any]:
@@ -377,6 +398,7 @@ def create_app(
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
     @app.get("/research-poster-size-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-cover-size-checker", response_class=HTMLResponse)
+    @app.get("/ingramspark-black-text-checker", response_class=HTMLResponse)
     @app.get("/pdf-page-size-checker", response_class=HTMLResponse)
     @app.get("/make-pdf-pages-same-size", response_class=HTMLResponse)
     @app.get("/remove-crop-marks-from-pdf", response_class=HTMLResponse)
@@ -568,6 +590,7 @@ def create_app(
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
             f"- Check research poster size: {cfg.public_base_url}/research-poster-size-checker\n"
             f"- Compare an IngramSpark cover PDF with the template dimensions locally: {cfg.public_base_url}/ingramspark-cover-size-checker\n"
+            f"- Locate rich black text and thin strokes locally: {cfg.public_base_url}/ingramspark-black-text-checker\n"
             f"- Check PDF page size: {cfg.public_base_url}/pdf-page-size-checker\n"
             f"- Make PDF pages the same size: {cfg.public_base_url}/make-pdf-pages-same-size\n"
             f"- Remove crop marks from a PDF: {cfg.public_base_url}/remove-crop-marks-from-pdf\n"
