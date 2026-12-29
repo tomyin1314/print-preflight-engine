@@ -33,7 +33,117 @@
     if (url) URL.revokeObjectURL(url);
     url=null;
   }
+  const choices=new Set();
+  let ticket=0,proofTimer,pending=false;
+  const chosen=()=>Array.from(choices).filter(item=>item.page===selected?.page);
+  function refreshPanel() {
+    const items=chosen();
+    el("selection").hidden=!items.length && !Number.isInteger(selected?.slot);
+    el("page-count").textContent=pageLabel(selected?.page)+" · "+
+      t(items.length+" selected","已勾选 "+items.length+" 处");
+    el("uncheck").disabled=!items.length;
+    el("apply").disabled=pending || !items.length || current!==selected?.page;
+  }
+  function invalidate() {
+    ticket++;
+    clearTimeout(proofTimer);
+    pending=false;
+    el("compare").hidden=true;
+    el("pairs").replaceChildren();
+    el("feedback").textContent="";
+  }
+  function checkOption(item,button) {
+    const option=document.createElement("label");
+    option.className="id-choice";
+    const box=document.createElement("input");
+    box.type="checkbox";
+    box.item=item;
+    box.checked=choices.has(item);
+    box.setAttribute("aria-label",pageLabel(item.page)+" · "+item.ink+" · "+(item.slot+1));
+    box.onchange=()=>{
+      button.click();
+      if (box.checked && chosen().length>=12) {
+        box.checked=false;
+        el("feedback").textContent=t("Select up to 12 locations per page.","每页最多勾选 12 处。");
+        return;
+      }
+      if (box.checked) choices.add(item); else choices.delete(item);
+      invalidate();
+      refreshPanel();
+    };
+    option.append(box,t("Change to 100% K","改成纯 K"));
+    return option;
+  }
+  el("uncheck").onclick=()=>{
+    for (const item of chosen()) choices.delete(item);
+    for (const box of el("list").querySelectorAll("input")) box.checked=choices.has(box.item);
+    invalidate();
+    refreshPanel();
+  };
+  el("hide").onclick=()=>{invalidate();el("apply").focus();};
+  el("apply").onclick=()=>{
+    if (!chosen().length || current!==selected?.page || pending) return;
+    invalidate();
+    pending=true;
+    refreshPanel();
+    el("feedback").textContent=t("Verifying page and ink values…","正在复核本页位置和色值…");
+    proofTimer=setTimeout(()=>fail("timeout"),20000);
+    worker.postMessage({page:current,chosen:chosen().map(x=>x.slot),ticket});
+  };
+  function crop(image,box) {
+    const [l,t,r,b]=box, w=image.naturalWidth, h=image.naturalHeight;
+    const pad=Math.max(9,(b-t)*h*.38);
+    const x=Math.max(0,Math.floor(l*w-pad)),y=Math.max(0,Math.floor(t*h-pad));
+    const width=Math.min(w-x,Math.ceil((r-l)*w+2*pad)),height=Math.min(h-y,Math.ceil((b-t)*h+2*pad));
+    const canvas=document.createElement("canvas");
+    canvas.width=width; canvas.height=height;
+    canvas.getContext("2d").drawImage(image,x,y,width,height,0,0,width,height);
+    return canvas;
+  }
+  async function compare(data) {
+    if (ticket!==data.ticket) return;
+    let link;
+    try {
+      const items=chosen();
+      if (data.error || current!==data.page || data.count!==items.length) throw Error("mismatch");
+      const image=new Image();
+      link=URL.createObjectURL(new Blob([data.fixed],{type:"image/png"}));
+      image.src=link;
+      await image.decode();
+      if (ticket!==data.ticket) return;
+      for (const item of items) {
+        const pair=document.createElement("div");
+        pair.className="id-pair";
+        for (const [label,source,ink] of [[t("Original","原始"),el("image"),item.ink],
+          [t("Corrected","修复后"),image,"CMYK 0% / 0% / 0% / 100%"]]) {
+          const cell=document.createElement("div"), title=document.createElement("strong");
+          const total=source===image ? 100 : item.total;
+          title.textContent=label+t(" · Text ink "," · 文字墨量 ")+total+"%";
+          const value=document.createElement("small");
+          value.textContent=ink;
+          cell.append(title,crop(source,item.box),value);
+          pair.append(cell);
+        }
+        el("pairs").append(pair);
+      }
+      el("comp-title").textContent=pageLabel(current)+t(" · Pure K preview"," · 纯 K 修复预览");
+      el("compare").hidden=false;
+      el("feedback").textContent=t("Verified "+items.length+" in the page copy.","已在本页副本中验证 "+items.length+" 处。");
+      el("compare").scrollIntoView({block:"nearest"});
+    } catch {
+      if (ticket===data.ticket) {
+        el("pairs").replaceChildren();
+        el("feedback").textContent=t("Could not isolate this selection. Review it in your design file.","无法安全分离这组文字，请在设计源文件中核对。");
+      }
+    } finally {
+      if (link) URL.revokeObjectURL(link);
+      if (ticket===data.ticket) {clearTimeout(proofTimer);pending=false;refreshPanel();}
+    }
+  }
   function reset() {
+    choices.clear();
+    invalidate();
+    el("selection").hidden=true;
     version++;
     clearTimeout(timer);
     controller?.abort();
@@ -62,7 +172,9 @@
     });
   }
   function show(item) {
+    if (item?.page!==selected?.page) invalidate();
     selected=item;
+    refreshPanel();
     const page=item?.page || 1;
     el("page").textContent=pageLabel(page);
     if (current===page) return mark();
@@ -87,6 +199,7 @@
     image.onload=()=>{
       el("render").textContent="";
       current=data.page;
+      refreshPanel();
       mark();
       el("paper").hidden=false;
     };
@@ -122,7 +235,9 @@
       el("help").textContent=!items.length ? t("Check the source PDF manually.","请人工复核源文件。") :
         key==="line" ? t("Increase thin rules to at least 0.125 pt at final size.","建议将过细的实黑线加粗至成品尺寸下至少 0.125 pt。") :
         key==="manual" ? t("Keep intentional colors. Check profiles and opacity in the source.","请保留有意使用的配色，核实源文件中的色彩配置及透明度。") :
-        t("Select a location. Use 100% K for intended black body text. Review reversed text separately.","点击条目定位。需要实黑的正文建议使用纯 K，反白文字请单独判断。");
+        items.some(x=>Number.isInteger(x.slot)) ?
+          t("Tick only text intended to print black. Leave design colors unchanged.","仅勾选应印成实黑的正文，保留有意使用的设计色。") :
+          t("Select a location. Use 100% K for intended black body text. Review reversed text separately.","点击条目定位。需要实黑的正文建议使用纯 K，反白文字请单独判断。");
       for (const x of items) {
         const b=document.createElement("button");
         b.type="button";
@@ -140,10 +255,18 @@
           b.setAttribute("aria-pressed","true");
           show(x);
         };
-        list.append(b);
+        if (Number.isInteger(x.slot)) {
+          const row=document.createElement("div");
+          row.className="id-row";
+          row.append(b,checkOption(x,b));
+          list.append(row);
+        } else {
+          if (x.kind==="rich") b.append(t("Review only","仅供复核"));
+          list.append(b);
+        }
       }
       list.scrollTop=0;
-      if (items.length) list.firstChild.click();
+      if (items.length) list.querySelector("button").click();
       else show(null);
     }
     if (!counts.all) return filter("all",null);
@@ -174,10 +297,11 @@
       }
       if (id!==version) return;
       if (!file || file.size>30*1048576) return fail("size");
-      worker=new Worker("/static/ink-detail-worker.js?v=1",{type:"module"});
+      worker=new Worker("/static/ink-detail-worker.js?v=2",{type:"module"});
       worker.onerror=()=>{if (id===version) fail("unavailable");};
       worker.onmessage=({data})=>{
         if (id!==version) return;
+        if (data.ticket!==undefined) return compare(data);
         if (data.progress) return message(t("Checking ","检查中 ")+data.progress+" / "+data.pages);
         if (data.png || data.error==="preview") return receive(data);
         clearTimeout(timer);

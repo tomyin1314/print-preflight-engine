@@ -95,6 +95,88 @@ def check(page, document):
     assert page.is_visible("#id-paper"), page.inner_text("#id-message")
 
 
+def test_local_k_proof(browser_page):
+    p = browser_page
+    p.click("#id-demo")
+    p.locator("#id-paper").wait_for()
+    assert p.locator("#id-list input").count() == 1, p.inner_text("#id-list")
+    p.check("#id-list input")
+    p.click("#id-apply")
+    p.locator("#id-apply:enabled").wait_for()
+    assert p.is_visible("#id-compare"), p.inner_text("#id-feedback")
+    assert "0% / 0% / 0% / 100%" in p.inner_text("#id-pairs")
+    assert "Text ink 240%" in p.inner_text("#id-pairs")
+    assert "Text ink 100%" in p.inner_text("#id-pairs")
+    assert p.locator("#id-pairs canvas").evaluate_all(
+        "nodes=>nodes.length===2 && nodes[0].toDataURL()!==nodes[1].toDataURL()"
+    )
+    p.uncheck("#id-list input")
+    assert p.is_hidden("#id-compare") and p.is_disabled("#id-apply")
+
+
+def test_two_locations_and_page_changes(browser_page):
+    p = browser_page
+    content = (
+        "q .6 .4 .4 1 k BT /F 14 Tf 35 330 Td (Body) Tj ET 160 325 40 20 re f Q "
+        "BT /F 18 Tf 35 265 Td .4 .2 .2 1 k [(Text) 10 (Block)] TJ ET"
+    )
+    check(p, sample(content, content))
+    boxes = p.locator("#id-list input")
+    assert boxes.count() == 4
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    p.click("#id-apply")
+    p.locator("#id-apply:enabled").wait_for()
+    assert p.locator(".id-pair").count() == 2, p.inner_text("#id-feedback")
+    boxes.nth(2).check()
+    p.locator("#id-apply:enabled").wait_for()
+    assert p.is_hidden("#id-compare")
+    assert p.inner_text("#id-page-count") == "Page 2 · 1 selected"
+    p.click("#id-apply")
+    p.locator("#id-apply:enabled").wait_for()
+    assert p.locator(".id-pair").count() == 1
+    p.click("#id-uncheck")
+    assert p.locator("#id-list input:checked").count() == 2
+    assert p.is_hidden("#id-compare")
+    p.click('[data-filter="type"]')
+    p.locator("#id-apply:enabled").wait_for()
+    p.click("#id-apply")
+    p.click("#id-clear")
+    assert p.is_hidden("#id-compare") and p.locator(".id-pair").count() == 0
+
+
+def test_unsupported_paints_stay_read_only(browser_page):
+    p = browser_page
+    paint = "BT /F 12 Tf 14 310 Td .6 .4 .4 1 k (Body) Tj ET"
+    check(p, sample("/A gs " + paint, "q 0 0 390 460 re W n " + paint + " Q",
+                    "BT /F 12 Tf 30 280 Td 0 0 0 rg (RGB) Tj ET", alpha=0.6))
+    assert p.locator('[data-kind="opacity"]').count() == 1
+    assert p.locator('[data-kind="rich"]').count() == 1
+    assert p.locator("#id-list input").count() == 0 and p.is_hidden("#id-selection")
+
+
+def test_preview_replacement_and_rotation(browser_page):
+    p = browser_page
+    check(p, sample("BT /F 24 Tf 45 150 Td .6 .4 .4 1 k (Rich) Tj ET", rotate=90))
+    p.check("#id-list input")
+    p.click("#id-apply")
+    p.locator("#id-apply:enabled").wait_for()
+    assert p.is_visible("#id-compare")
+    p.set_input_files("#id-file", sample("", password=True))
+    p.locator("#id-message[data-error=true]").wait_for()
+    assert p.is_hidden("#id-compare") and p.locator("#id-list input").count() == 0
+
+
+def test_ambiguous_and_saturated_fills_are_review_only(browser_page):
+    p = browser_page
+    check(p, sample(
+        "BT /F 12 Tf 35 400 Td .6 .4 .4 1 k (Body) Tj /F 30 Tf 0 -55 Td (Title) Tj ET",
+        "BT /F 14 Tf 35 400 Td 1 .05 .05 1 k (Dark blue) Tj ET",
+    ))
+    assert p.locator('[data-kind="rich"]').count() == 2
+    assert p.locator("#id-list input").count() == 0
+
+
 def test_sample_filters_and_reset(browser_page):
     p = browser_page
     p.click("#id-demo")

@@ -41,10 +41,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "Check PDF text up to 24 pt for rich black, RGB and gray. Locate strokes under 0.125 pt on the page before printing with IngramSpark. Free, on your device.",
             "eyebrow": "IngramSpark · PDF preflight",
             "h1": "Is your black text really black ink only?",
-            "lead": "See which text uses more than the black plate and where fine lines may disappear in print.",
+            "lead": "Find mixed black text and fragile lines. Select eligible text to preview a pure K fix on your device.",
             "steps": "How to review your file",
             "why_rejected": [
-                "Open your PDF and select a finding to see it on the page.",
+                "Select a finding to see it on the page. Tick eligible black text and preview the change for free.",
                 "For black body copy, set the source text to C0 M0 Y0 K100. Keep intentional colors separate.",
                 "Check thin rules at final print size. Increase their weight in the source file and export again."
             ],
@@ -815,10 +815,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
             "meta_description": "在浏览器本地检查 PDF 中 24 pt 及以下的四色黑、RGB 黑和灰色文字，定位小于 0.125 pt 的矢量描边，逐页核对印刷风险。",
             "eyebrow": "IngramSpark · PDF 印前检查",
             "h1": "黑色文字只用了黑墨吗？",
-            "lead": "找出可能由多色油墨叠印的文字和印刷时可能丢失的细线，点击结果查看它在原页上的位置。",
+            "lead": "找出多色叠印的黑字和可能印不清的细线。勾选可修复的文字，在本机免费预览纯 K 效果。",
             "steps": "如何复核和修改",
             "why_rejected": [
-                "选择 PDF，点击结果，在原页上核对标记位置。",
+                "选择 PDF，点击结果核对原页位置。勾选需要改成纯黑的文字，免费预览本页修复。"
                 "在源文件中把需要纯黑的正文设置为 C0 M0 Y0 K100，保留有意使用的彩色设计。",
                 "按最终印刷尺寸核对线宽，在源文件中加粗过细的描边后重新导出。"
             ],

@@ -1,5 +1,5 @@
 {% set cn = lang == 'zh' %}
-<link rel="stylesheet" href="/static/ink-detail.css?v=1">
+<link rel="stylesheet" href="/static/ink-detail.css?v=2">
 <section id="preflight-tool" class="proof" data-tool="ink-detail">
   <div class="proof-bar">
     <input id="id-file" type="file" accept=".pdf,application/pdf" hidden>
@@ -32,16 +32,28 @@
         <div id="id-filters" aria-label="{{ '筛选结果' if cn else 'Filter results' }}"></div>
         <p id="id-help"></p>
         <div id="id-list"></div>
+        <div id="id-selection" hidden>
+          <div class="id-top"><strong id="id-page-count"></strong><button id="id-uncheck" type="button">{{ '取消勾选' if cn else 'Deselect' }}</button></div>
+          <button id="id-apply" type="button">{{ '免费预览本页修复' if cn else 'Preview page fix for free' }}</button>
+          <p id="id-feedback" role="status"></p>
+        </div>
         <p id="id-notes"></p>
       </div>
     </div>
+    <section id="id-compare" hidden aria-labelledby="id-comp-title">
+      <div class="id-top"><h2 id="id-comp-title"></h2><button type="button" id="id-hide">{{ '关闭预览' if cn else 'Close preview' }}</button></div>
+      <p>{{ '已将勾选文字改为纯 K，原 PDF 保持不变。以下显示本页的局部对照。' if cn else 'The selected text is now K-only in this page proof. Your original PDF is unchanged.' }}</p>
+      <div id="id-pairs"></div>
+      <p>{{ '屏幕颜色仅供参考，印刷前请核对分色和纸样。本地预览不含整份 PDF 导出。' if cn else 'Screen color is approximate. Check separations and a print proof. This local preview does not export a full PDF.' }}</p>
+    </section>
   </section>
   <details class="proof-limits">
     <summary>{{ '检查范围和局限' if cn else 'What this check covers' }}</summary>
     <p>{{ '比较可读取文字的字号和绘制色值，标出零宽或极细的矢量描边。按绘制片段计数，位置为近似范围。彩色、反白、专色及带透明度的文字需人工判断。图像、转曲文字和填充细条不在对应检测范围内，裁剪、蒙版和叠印可能影响实际印刷效果。不会修改文件。' if cn else 'Checks text paint and size, plus zero-width and very thin vector strokes. Counts are paint runs, with approximate locations. Check design colors, reversed type, spot inks and transparency manually. Scans, outlined type and thin filled shapes are outside the respective checks. Clipping, masks and overprint may affect the result. Your file is unchanged.' }}</p>
+    <p>{{ '只为能独立定位的 CMYK 实色小字提供修复预览。多段合并、透明、叠印或复杂图层可能只能查看。每页独立勾选，最多预览 12 处。' if cn else 'Only isolated solid CMYK text is eligible. Merged text, transparency, overprint and complex layers may be review-only. Preview up to 12 selections per page.' }}</p>
     <p>{{ '本机解析组件' if cn else 'Local reader' }} · <a href="https://www.npmjs.com/package/mupdf/v/1.28.6">MuPDF.js 1.28.6</a> © Artifex Software · <a href="/static/mupdf-1.28.6/LICENSE">AGPL-3.0</a></p>
     <p><a href="{{ agpl_source_url }}">{{ 'InkCap 源码' if cn else 'InkCap source' }}</a> ·
       <a href="https://github.com/ArtifexSoftware/mupdf/tree/1.28.6">{{ 'MuPDF 源码' if cn else 'MuPDF source' }}</a></p>
   </details>
 </section>
-<script defer src="/static/ink-detail.js?v=1"></script>
+<script defer src="/static/ink-detail.js?v=2"></script>
