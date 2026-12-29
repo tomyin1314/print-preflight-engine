@@ -305,7 +305,7 @@
   });
   window.addEventListener("pagehide", clearPendingCover);
   const pagePlatform = coverCheck || byId("interior-bleed") || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
-    (location.pathname.startsWith("/fix-ingramspark-") ? "ingram" : "other");
+    (location.pathname.startsWith("/fix-ingramspark-") || byId("cb-template") ? "ingram" : "other");
   let previewFailed = false;
   let verifiedSizePreset = null;
   function selectedPreset() {
@@ -1153,6 +1153,7 @@
     output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
     platform.value = pagePlatform;
     part.value = job.preset==="ingramspark_cover" || (coverCheck && job.status !== "demo") ? "cover" : "interior";
+    if (job.canvaPart) part.value = job.canvaPart;
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
     if (luluSize || coverCheck) {
@@ -1168,7 +1169,7 @@
       part.value = files.size === 1 && !files.has("unknown") ? job.notice.issues[0].part : "";
       edge.value = "unknown";
     }
-    const draft = job.status === "inspected" &&
+    const draft = !job.canvaPart && job.status === "inspected" &&
       loadRecentJobs().find(x => x.jobId === job.job_id && x.token === currentToken)?.draft;
     if (!job.notice && draft && draftFields.every(el => Array.from(el.options).some(opt => opt.value === draft[el.id]))) {
       draftFields.forEach(el => { el.value = draft[el.id]; });
@@ -1391,7 +1392,9 @@
     if (job.status !== "demo") {
       awaitingPaymentConfirm = job.status === "checkout_pending" && (awaitingPaymentConfirm ||
         loadRecentJobs().some(item => item.jobId === job.job_id && item.confirming));
-      saveRecentJob(job.job_id, token, job.filename);
+      saveRecentJob(job.job_id, token, job.filename, job.canvaPart && !job.notice ? {
+        platform: "ingram", "print-part": job.canvaPart, colour: "cmyk", edge: "keep"
+      } : undefined);
     }
     waitBack.classList.toggle("hidden", !(awaitingPaymentConfirm || ["processing", "paid"].includes(job.status))
       || !loadRecentJobs().some(item => item.jobId === job.job_id));
@@ -1678,6 +1681,54 @@
     paperDemo.append(panel, choose);
   }
 
+  function compareCanvaBook(result, offer, {count, first, mixed, rotated, cropped}) {
+    const box = byId("cb-template").content.firstElementChild.cloneNode(true);
+    result.append(box);
+    const type = byId("cb-part"), bleed = byId("cb-bleed"), summary = byId("cb-result");
+    const dimensions = [byId("cb-width"), byId("cb-height")];
+    type.value = count === 1 ? "cover" : "interior";
+    function compare() {
+      const cover = type.value === "cover";
+      const invalidCover = cover && count !== 1;
+      byId("cb-fields").hidden = offer.hidden = invalidCover;
+      byId("cb-edges").hidden = cover;
+      byId("cb-help").textContent = cover
+        ? zh("Optional · Enter the full PDF dimensions from your cover template, including all surrounding space.", "可选 · 输入封面模板的整张 PDF 尺寸，包含模板四周留白。")
+        : zh("Optional · Enter the finished trim size of a single page, without bleed.", "可选 · 输入单页裁切后的成品尺寸，不含出血。");
+      summary.className = "local-warning";
+      if (invalidCover) {
+        summary.textContent = zh("Export the whole cover as one page, separate from the interior.", "请将完整封面单独导出为一页，与内页分开。");
+        return;
+      }
+      if (mixed.length || cropped.length || rotated.length) {
+        summary.textContent = zh("Review the page warnings above before comparing dimensions.", "页面有尺寸、裁切或旋转提示，请先核对后再比较。");
+        return;
+      }
+      const target = dimensions.map(el => el.valueAsNumber);
+      if (!dimensions.every(el => el.validity.valid && Number.isFinite(el.valueAsNumber))) {
+        summary.textContent = dimensions.every(el => !el.value && el.validity.valid) ? "" :
+          zh("Enter a positive width and height in inches.", "请输入有效的宽度和高度，单位为英寸。");
+        return;
+      }
+      if (!cover && bleed.checked) {
+        target[0] += 0.125;
+        target[1] += 0.25;
+      }
+      const match = target.every((v,i) => Math.abs(v - first[i]) < 0.001);
+      summary.className = match ? "interior-comparison" : "local-warning";
+      summary.textContent = zh("Target ", "目标 ") + target.map(v => +v.toFixed(4)).join(" × ") + " in · " +
+        (match ? zh("Page 1 matches. Check the artwork and margins separately.", "第 1 页尺寸一致，仍需另行核对图案和边距。")
+               : zh("Page 1 differs. Check the canvas size and bleed in Canva before conversion.", "第 1 页尺寸不同。转换前请在 Canva 核对画布和出血。"));
+    }
+    type.onchange = () => {
+      for (const el of dimensions) el.value = "";
+      bleed.checked = false;
+      compare();
+    };
+    for (const el of [...dimensions, bleed]) el.oninput = compare;
+    compare();
+  }
+
   function handleFile(file, baseline = null) {
     if (!file) return;
     const dialog = byId("local-check");
@@ -1717,6 +1768,7 @@
       window.removeEventListener("pagehide", dismiss);
       byId("local-close").onclick = retry.onclick = upload.onclick = dialog.onclose = null;
       byId("local-heading").textContent = "";
+      const canvaPart = byId("cb-part")?.value;
       result.replaceChildren();
       offer.hidden = true;
       if (!confirmed) {
@@ -1728,7 +1780,7 @@
       }
       clearPendingCover();
       if (currentJob?.status === "demo") resetToUpload();
-      uploadFile(file, baseline);
+      uploadFile(file, baseline, canvaPart);
     };
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -1814,6 +1866,7 @@
       }
       canKeepCover = Boolean(coverCheck && !baseline);
       offer.hidden = false;
+      if (!baseline && byId("cb-template")) compareCanvaBook(result, offer, data);
     }
     if (file.size > cfg.maxUploadMb * 1048576) {
       record("file_too_large");
@@ -1841,7 +1894,7 @@
     checkLocal();
   }
 
-  async function uploadFile(file, baseline) {
+  async function uploadFile(file, baseline, canvaPart) {
     hide(uploadPanel);
     hide(recoveryArea);
     hide(errorPanel);
@@ -1878,6 +1931,7 @@
       viewedSample = "";
       // Local only. Never include notice text in the upload or saved job settings.
       if (notice) data.notice = notice;
+      else if (canvaPart) data.canvaPart = canvaPart;
       clearNotice();
       renderJob(data, data.token, baseline);
     } catch (err) {

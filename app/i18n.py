@@ -641,6 +641,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "canva-to-ingramspark-pdf-checker": {
+            "slug": "canva-to-ingramspark-pdf-checker",
+            "tool": "canva-ingram",
+            "title": "Canva to IngramSpark PDF Checker | Cover & Interior",
+            "meta_description": "Check Canva PDF Print dimensions against your IngramSpark cover template or interior trim. Check ICC, RGB and ink coverage free after upload.",
+            "eyebrow": "CANVA PDF PRINT · BOOK PREFLIGHT",
+            "h1": "Check a Canva PDF for IngramSpark",
+            "lead": "Compare a full cover or interior with your target size on this device. Confirm upload to check ICC profiles, RGB, transparency, fonts and ink peaks over 240%.",
+            "default_preset": "no_bleed_cmyk",
+            "guide_heading": "How to export a Canva book for IngramSpark",
+            "why_rejected": [
+                "Make two PDFs. Build the cover on the full IngramSpark template, including the back, spine and front. Hide the template layer before export.",
+                "Use single pages for the interior. For bleed, add 0.125 in at the top, bottom and outside edge only. A 6 × 9 in book needs 6.125 × 9.25 in pages with bleed.",
+                "Choose PDF Print in Canva. If your canvas already includes bleed, avoid adding it twice. Zoom in on the corners, remove crop marks and check the exported size."
+            ],
+            "faqs": [
+                {
+                    "q": "Why did IngramSpark reject my Canva PDF?",
+                    "a": "Start with the file named in the message. Compare size errors with the template. For ICC, color or transparency warnings, check the exported PDF. Correct missing artwork or the wrong spine width in Canva."
+                },
+                {
+                    "q": "Does every Canva export need PDF/X-1a conversion?",
+                    "a": "Check your printer’s requirements and your report first. Eligible files have a free one-page preview. Conversion cannot recover lost image detail or guarantee acceptance."
+                },
+                {
+                    "q": "Can I check the dimensions without uploading?",
+                    "a": "Yes. The browser reads page sizes on your device. A full preflight starts only after you confirm the upload."
+                }
+            ]
+        },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
             "title": "Canva to PDF/X-1a:2001 Converter | Free Print Check",
@@ -1468,6 +1498,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "已经导出 CMYK，为什么还会超限？",
                     "a": "CMYK 说明使用哪四种油墨。总墨量取决于同一点上四种油墨的用量之和，应以最终导出的 PDF 为准。"
+                }
+            ]
+        },
+        "canva-to-ingramspark-pdf-checker": {
+            "slug": "canva-to-ingramspark-pdf-checker",
+            "tool": "canva-ingram",
+            "title": "Canva 转 IngramSpark 印前检查 | 封面和内页 PDF",
+            "meta_description": "核对 Canva 导出的完整封面或内页 PDF 尺寸与出血。确认上传后免费检查 ICC、RGB、透明度、字体和墨量，符合条件可预览一页修复效果。",
+            "eyebrow": "CANVA PDF 印刷 · 图书印前检查",
+            "h1": "检查 Canva 导出的 IngramSpark 印刷稿",
+            "lead": "先在本机比对整张封面模板或内页开本。确认上传后，再查 ICC、RGB、透明度、字体和超过 240% 的墨量。",
+            "default_preset": "no_bleed_cmyk",
+            "guide_heading": "从 Canva 导出到 IngramSpark 的三个步骤",
+            "why_rejected": [
+                "把封面和内页分成两份 PDF。封面按 IngramSpark 官方模板整张尺寸制作，包含封底、书脊和封面。导出前隐藏模板图层。",
+                "内页按单页排版。需要出血时，顶部、底部和外侧各留 0.125 英寸，装订边不加。6 × 9 英寸的内页加出血后应为 6.125 × 9.25 英寸。",
+                "在 Canva 选择「PDF 印刷」。如画布已包含出血，不要重复添加。放大检查四角，去掉裁切标记，再核对导出尺寸。"
+            ],
+            "faqs": [
+                {
+                    "q": "IngramSpark 退回了 Canva 文件，先检查什么？",
+                    "a": "先看通知指向封面还是内页。尺寸报错请对照模板，ICC、颜色或透明度提示请检查导出的 PDF。源稿缺少的画面和错误的书脊宽度需要回 Canva 修改。"
+                },
+                {
+                    "q": "必须把每份 Canva PDF 都转成 PDF/X-1a 吗？",
+                    "a": "请以印刷要求和检查结果为准。符合条件的文件可以先免费预览一页。技术转换不能恢复低清图片细节，也不能保证平台接收。"
+                },
+                {
+                    "q": "只核对尺寸需要上传吗？",
+                    "a": "不需要。浏览器先读取 PDF 纸张尺寸。只有确认上传后才会进行详细印前检测。"
                 }
             ]
         },

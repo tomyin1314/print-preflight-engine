@@ -252,6 +252,14 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #preview-button { background: #174d45; color: white; border-color: #174d45; font-weight: 600; }
 #preview-button:hover { background: #103b34; }
 #preview-button:disabled { opacity: .6; }
+.print-example .cb-note { color:#daebe2; font-size:.9rem; line-height:1.5; }
+.cb-target { margin:12px 0; padding:14px; background:#f4f7f4; border:1px solid var(--border); border-radius:10px; }
+.cb-target label { display:block; font-size:.9rem; font-weight:600; }
+.cb-target select, .cb-pair input { display:block; width:100%; min-width:0; margin-top:4px; padding:9px; background:white; color:var(--ink); border:1px solid var(--border-strong); border-radius:6px; font:inherit; font-size:1rem; }
+.cb-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:10px 0; }
+.cb-target label[hidden], .cb-target p:empty { display:none; }
+#cb-result { padding-top:8px; font-weight:600; }
+#canva-book-guide { scroll-margin-top:90px; }
 #preview-setting, #preview-status { display: block; margin-top: .5rem; font-size: .88rem; }
 #comparison h3 { margin: .6rem 0; font-size: 1.12rem; }
 .proof-changes { margin: .6rem 0 1rem; padding: .65rem .85rem; border-left: 3px solid #267658; background: #eef7f2; font-size: .92rem; line-height: 1.55; font-variant-numeric: tabular-nums; }

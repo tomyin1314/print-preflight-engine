@@ -1,5 +1,6 @@
 {% set canva_export = canonical_path == '/canva-to-pdf-x-1a-2001' %}
-{% set tool = 'pdfx' if canva_export else (seo.tool|default('') if seo is defined else '') %}
+{% set canva_book = canonical_path == '/canva-to-ingramspark-pdf-checker' %}
+{% set tool = 'pdfx' if canva_export or canva_book else (seo.tool|default('') if seo is defined else '') %}
 <section class="tool-shell" id="preflight-tool" data-tool="{{ tool }}" aria-label="{{ t.aria_tool }}">
   <div class="crop-mark tl" aria-hidden="true"></div>
   <div class="crop-mark tr" aria-hidden="true"></div>
@@ -31,7 +32,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
       {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Choose PDF to check' }}
       {% elif tool == 'cmyk' %}{{ '选择 PDF 查颜色' if cn else 'Choose PDF for color check' }}
-      {% elif canva_export %}{{ '选择 Canva 导出的 PDF' if cn else 'Choose a Canva PDF' }}
+      {% elif canva_export or canva_book %}{{ '选择 Canva 导出的 PDF' if cn else 'Choose a Canva PDF' }}
       {% elif tool == 'pdfx' %}{{ '选择 PDF 开始预检' if cn else 'Choose PDF to check' }}
       {% else %}{{ '选择 PDF，在本机检查' if cn else 'Choose PDF · Check locally' }}{% endif %}
     </span>
@@ -40,7 +41,7 @@
         {{ '或拖入 PDF，查看每页尺寸。' if cn else 'Or drop your PDF here to see all page sizes.' }}
       {% elif tool == 'cmyk' %}
         {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再查颜色。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload to scan colors.' }}
-      {% elif canva_export %}
+      {% elif canva_export or canva_book %}
         {{ '也可拖入文件。先在本机核对尺寸，确认上传后才检查印刷问题。' if cn else 'Or drop your file here. Check the size on this device. Upload only when you confirm.' }}
       {% elif tool == 'pdfx' %}
         {{ '也可拖入 PDF。先在本机读尺寸，确认上传后再检查转换条件。' if cn else 'Or drop your PDF here. Check size locally, then confirm upload for a conversion report.' }}
@@ -79,7 +80,7 @@
   <div class="print-start">
     <div class="print-picker">
       {{ file_entry }}
-      {% if canva_export %}{{ sample_button }}{% endif %}
+      {% if canva_export or canva_book %}{{ sample_button }}{% endif %}
     </div>
     {% if tool == 'size' %}
     <aside class="thesis-proof">
@@ -100,7 +101,15 @@
     </aside>
     {% else %}
     <aside class="print-example">
-      {% if canva_export %}
+      {% if canva_book %}
+      <div class="example-caption">{{ '尺寸示例 · 英寸' if cn else 'Size example · inches' }}</div>
+      <h2>{{ '6 × 9 英寸内页' if cn else '6 × 9 book interior' }}</h2>
+      <dl>
+        <div><dt>{{ '无出血' if cn else 'No bleed' }}</dt><dd>6 × 9</dd></div>
+        <div><dt>{{ '三边出血' if cn else 'With bleed' }}</dt><dd>6.125 × 9.25</dd></div>
+      </dl>
+      <p class="cb-note">{{ '封面请用官方模板的整张尺寸，包含书脊。封面与内页分开检测。' if cn else 'For a cover, use the full template size including the spine. Check the cover and interior separately.' }}</p>
+      {% elif canva_export %}
       <div class="example-caption">{{ 'Canva 实测 · 两页传单' if cn else 'Canva export · 2-page flyer' }} <span>PDF</span></div>
       <h2>{{ '第 2 页转换前后' if cn else 'Page 2 before and after' }}</h2>
       <dl>
@@ -215,6 +224,27 @@
       <p role="status"></p>
       <small>{{ '按旋转后的纸张尺寸核对，不检查论文页边距。' if cn else 'Checks paper after rotation. Thesis margins are separate.' }}</small>
       <a href="/make-pdf-pages-same-size{{ lang_suffix }}" hidden>{{ '重新选择文件，统一纸张尺寸' if cn else 'Choose your file again to resize pages' }} →</a>
+    </div>
+  </template>
+  {% endif %}
+  {% if canva_book %}
+  <template id="cb-template">
+    <div class="cb-target">
+      <label>{{ '文件类型' if cn else 'Check as' }}
+        <select id="cb-part">
+          <option value="cover">{{ '完整封面展开图' if cn else 'Full cover spread' }}</option>
+          <option value="interior">{{ '书籍内页' if cn else 'Book interior' }}</option>
+        </select>
+      </label>
+      <div id="cb-fields">
+        <p id="cb-help"></p>
+        <div class="cb-pair">
+          <label>{{ '宽度（英寸）' if cn else 'Width (in)' }}<input id="cb-width" type="number" min="0.001" step="any" inputmode="decimal" aria-describedby="cb-help"></label>
+          <label>{{ '高度（英寸）' if cn else 'Height (in)' }}<input id="cb-height" type="number" min="0.001" step="any" inputmode="decimal" aria-describedby="cb-help"></label>
+        </div>
+        <label id="cb-edges"><input id="cb-bleed" type="checkbox"> {{ '三边出血（装订边除外）' if cn else 'Bleed on three edges, excluding the binding' }}</label>
+      </div>
+      <p id="cb-result" role="status"></p>
     </div>
   </template>
   {% endif %}

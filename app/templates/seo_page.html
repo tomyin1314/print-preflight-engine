@@ -50,6 +50,12 @@
     <summary>{{ seo.guide_heading }}</summary>
     {{ guide_steps }}
   </details>
+  {% elif seo.tool == 'canva-ingram' %}
+  <p class="print-terms">
+    <strong>{{ '免费检查，符合条件可预览一页' if lang == 'zh' else 'Free check · One-page preview if eligible' }}</strong>
+    <span>{{ '可选整份转换，每份 ' if lang == 'zh' else 'Optional conversion · ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per PDF' }}</span>
+    <a href="#canva-book-guide">{{ '导出步骤' if lang == 'zh' else 'Export settings' }} ↓</a>
+  </p>
   {% elif canva_export %}
   <p class="print-terms">
     <strong>{{ '免费检查，符合条件可预览一页' if lang == 'zh' else 'Free check · One-page preview if eligible' }}</strong>
@@ -190,6 +196,46 @@
   <a class="study-cta" href="#preflight-tool">{{ '检查我导出的 PDF' if lang == 'zh' else 'Check my Canva export' }}</a>
 </section>
 {% endif %}
+{% set canva_notes = {
+  'canva-to-pdf-x-1a-2001': (
+    'Canva PDF Print vs PDF/X-1a',
+    'Canva 的 PDF 印刷与 PDF/X-1a',
+    'If Canva offers only RGB, export PDF Print and check the result. A CMYK selection alone does not certify PDF/X-1a. Check embedded fonts and live transparency before you convert.',
+    '如果只能选 RGB，先导出 PDF 印刷版并检测。选择 CMYK 不能证明符合 PDF/X-1a，还要核对字体嵌入和透明效果。'
+  ),
+  'flatten-pdf-transparency-keep-text': (
+    'Blurry text after flattening a Canva PDF?',
+    'Canva 拼合 PDF 后文字模糊？',
+    'Export one page twice with Flatten PDF on and off. Try selecting a line of type and compare fine strokes at 400% in the same viewer. If the photo is blurry in both, replace it in Canva before exporting again.',
+    '分别开启和关闭「拼合 PDF」导出同一页。试选一行文字，并用同一阅读器放大至 400% 比较细笔画。如果两版照片都模糊，请先在 Canva 换原图。'
+  ),
+  'kdp-bleed-calculator': (
+    'Set a custom Canva page size for KDP',
+    '在 Canva 设置 KDP 内页尺寸',
+    'Choose Custom size and inches in Canva. For an 8.5 × 11 in paperback with bleed, enter 8.625 × 11.25 in. Extend artwork to the outside edge, alternating left and right. Export PDF Print without adding another bleed or crop marks.',
+    '在 Canva 选择自定义尺寸，单位选英寸。8.5 × 11 英寸的平装内页含出血时输入 8.625 × 11.25。左右页图案分别延伸至外侧，导出 PDF 印刷版时不要再加一层出血或裁切标记。'
+  ),
+  'remove-crop-marks-from-pdf': (
+    'Remove Canva crop marks and keep the bleed',
+    '去掉 Canva 裁切标记并保留出血',
+    'Check the printer’s requested page size first. Keep the artwork outside the trim line when removing marks. If your PDF has no reliable bleed box, compare all four corners before saving. Stop if a mark overlaps the artwork.',
+    '先看印厂要求的页面尺寸，去标记时保留裁切线外的图案。如果文件没有可靠的出血框，保存前逐角核对。标记与画面重叠时请回源稿修改。'
+  ),
+  'pdf-cmyk-checker': (
+    'How to check a Canva PDF for RGB after export',
+    'Canva 导出后怎么检查残留 RGB？',
+    'Export PDF Print, choosing CMYK if available. Confirm upload to see where RGB and ICC color spaces appear. Inspect the flagged pages against your printer’s instructions. A color profile alone does not mean an image is RGB.',
+    '导出 PDF 印刷版，有 CMYK 选项时按印厂要求选择。确认上传后查看包含 RGB 或 ICC 色彩空间的页面。存在 ICC 配置并不一定表示图片是 RGB。'
+  )
+} %}
+{% if seo.slug in canva_notes %}
+{% set en_title, cn_title, en_copy, cn_copy = canva_notes[seo.slug] %}
+<section class="seo-explain" id="canva-export-note">
+  <h2>{{ cn_title if lang == 'zh' else en_title }}</h2>
+  <p>{{ cn_copy if lang == 'zh' else en_copy }}</p>
+  <a href="/canva-to-ingramspark-pdf-checker{{ lang_suffix }}">{{ '检查提交给 IngramSpark 的 Canva 封面或内页' if lang == 'zh' else 'Check a Canva cover or interior for IngramSpark' }} →</a>
+</section>
+{% endif %}
 {% if seo.tool %}
 <nav class="issue-links tool-links" aria-label="{{ '相关工具' if lang == 'zh' else 'Related print tools' }}">
   {% for slug, en, zh in [
@@ -305,7 +351,21 @@
 {% endif %}
 
 <section class="seo-explain">
-  {% if seo.check_benefits %}
+  {% if seo.tool == 'canva-ingram' %}
+  <h2 id="canva-book-guide">{{ seo.guide_heading }}</h2>
+  {{ guide_steps }}
+  <p class="study-links">
+    {% for slug, en, zh in [
+      ('ingramspark-cover-size-checker','Inspect cover page boxes','细查封面页面框'),
+      ('fix-ingramspark-icc-profile-rejected','Read an ICC warning','看懂 ICC 提示'),
+      ('fix-ingramspark-240-ink-limit','Check the 240% ink limit','检查 240% 墨量限制'),
+      ('remove-crop-marks-from-pdf','Remove crop marks','去除裁切标记'),
+      ('canva-to-pdf-x-1a-2001','Review PDF/X-1a settings','核对 PDF/X-1a 设置')
+    ] %}
+    <a href="/{{ slug }}{{ lang_suffix }}">{{ zh if lang == 'zh' else en }}</a>
+    {% endfor %}
+  </p>
+  {% elif seo.check_benefits %}
   <h2>IngramSpark guidance and related checks</h2>
   {% elif canva_export %}
   <h2>{{ '交印前还要检查什么？' if lang == 'zh' else 'What should I check before sending to print?' }}</h2>
