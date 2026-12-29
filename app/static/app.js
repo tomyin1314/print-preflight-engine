@@ -2114,9 +2114,8 @@
   const licDrawer = byId("license-drawer");
   const licKeyInput = byId("license-key-input");
   const btnLicenseApply = byId("btn-license-apply");
-  const licRedeemLink = byId("license-redeem-link");
   const licMsg = byId("license-msg");
-  const originalLicenseText = btnLicenseUnlock?.textContent.trim() || zh("Fix with 1 License Credit ($0)", "使用 1 次终身额度免费转换 ($0)");
+  const originalLicenseText = btnLicenseUnlock?.textContent.trim() || zh("Fix with 1 License Credit ($0)", "使用 1 次授权额度转换 ($0)");
   let activeLicense = null;
   let lastCanLicenseUnlock = false;
 
@@ -2142,7 +2141,7 @@
     if (!licActiveBar || !licDrawer) return;
     if (!activeLicense) {
       hide(licActiveBar);
-      show(licDrawer);
+      hide(licDrawer);
       updateLicenseButtonState(lastCanLicenseUnlock);
       return;
     }
@@ -2171,11 +2170,7 @@
       }
       const lic = data.license;
       if (lic.status === "unused") {
-        if (licRedeemLink) licRedeemLink.href = `/redeem?code=${encodeURIComponent(lic.code)}`;
-        if (!silent) {
-          showLicMsg(zh("Code is valid but not activated yet. Activate it at /redeem with your email first.",
-            "该兑换码有效但尚未激活，请先点击下方链接前往 /redeem 绑定邮箱激活。"));
-        }
+        if (!silent) showLicMsg(zh("New activations are closed.", "新码激活已关闭。"));
         return null;
       }
       if (lic.status === "revoked") {
@@ -2204,7 +2199,7 @@
     hideLicMsg();
     const val = (licKeyInput?.value || "").trim();
     if (!val) {
-      showLicMsg(zh("Please paste your AppSumo license code.", "请先粘贴你的 AppSumo 授权码。"));
+      showLicMsg(zh("Please paste your active license code.", "请先粘贴已激活的授权码。"));
       return;
     }
     btnLicenseApply.disabled = true;
@@ -2220,7 +2215,10 @@
     if (licKeyInput) licKeyInput.value = "";
     hideLicMsg();
     renderLicenseWidget(null);
-    if (licDrawer) licDrawer.open = true;
+    if (licDrawer) {
+      show(licDrawer);
+      licDrawer.open = true;
+    }
     licKeyInput?.focus();
   });
 
@@ -2230,7 +2228,7 @@
     byId("layout-panel").inert = true;
     previewButton.disabled = btnNewFile.disabled = byId("dpi-recheck").disabled = true;
     btnCheckout.disabled = btnLicenseUnlock.disabled = true;
-    btnLicenseUnlock.textContent = zh("Unlocking with License Credit…", "正在使用终身额度解锁…");
+    btnLicenseUnlock.textContent = zh("Unlocking with License Credit…", "正在使用授权额度解锁…");
     hide(errorPanel);
     hideLicMsg();
     try {
@@ -2301,15 +2299,6 @@
       }
     });
   }
-
-  // Redirect root ?code=... smoothly to /redeem?code=... for AppSumo buyers
-  (function checkRootRedeemParam() {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    if (code && window.location.pathname === "/") {
-      window.location.replace(`/redeem?code=${encodeURIComponent(code)}`);
-    }
-  })();
 
   // Resume flow when returning from Creem success_url (?job=...&token=...&paid=1)
   (async function resumeFromUrl() {

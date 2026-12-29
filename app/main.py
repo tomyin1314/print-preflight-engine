@@ -38,7 +38,6 @@ from app.licenses import (
     is_valid_email,
     normalize_email,
     normalize_license_code,
-    tier_label,
 )
 from app.analytics import ENTRY_EVENTS, EntryEvent, page_touch, suspected_agent, upload_touch
 from app.i18n import SEO_COPY, attach_lang_cookie, get_copy, resolve_lang
@@ -497,15 +496,11 @@ def create_app(
         lang = resolve_lang(request)
         ctx = _base_ctx(request, lang)
         touch = log_view(request, lang)
-        title = (
-            f"定价与 AppSumo 终身版 — {cfg.brand_name}"
-            if lang == "zh"
-            else f"Pricing & Lifetime Plans — {cfg.brand_name}"
-        )
+        title = ("定价" if lang == "zh" else "Pricing") + f" — {cfg.brand_name}"
         desc = (
-            f"免费印前体检；按份 {cfg.price_usd_display} 一次性转换，或选择 AppSumo 终身版（$49/码，每月 20 次 PDF/X-1a 转换，最多叠加 3 码达 60 次/月）。"
+            f"免费印前检测，PDF/X-1a 修复每份 {cfg.price_usd_display}，无需订阅。"
             if lang == "zh"
-            else f"Free PDF preflight checks, {cfg.price_usd_display} pay-per-file PDF/X-1a:2001 fix, or AppSumo Lifetime Deal ($49/code for 20 fixes/mo, stackable up to 3 codes / 60 fixes/mo)."
+            else f"Free PDF preflight checks. PDF/X-1a fixes cost {cfg.price_usd_display} per file with no subscription."
         )
         resp = TEMPLATES.TemplateResponse(
             request=request,
@@ -525,16 +520,8 @@ def create_app(
     async def redeem_page(request: Request, code: str = Query(default="")):
         lang = resolve_lang(request)
         ctx = _base_ctx(request, lang)
-        title = (
-            f"激活 AppSumo 终身兑换码 — {cfg.brand_name}"
-            if lang == "zh"
-            else f"Redeem AppSumo Lifetime Code — {cfg.brand_name}"
-        )
-        desc = (
-            f"激活你的 {cfg.brand_name} AppSumo 终身版兑换码，每月自动重置 PDF/X-1a 转换额度。"
-            if lang == "zh"
-            else f"Activate your {cfg.brand_name} AppSumo Lifetime Deal code in seconds — no credit card required."
-        )
+        title = ("恢复已有授权" if lang == "zh" else "Restore your license") + f" — {cfg.brand_name}"
+        desc = "仅供已激活授权恢复使用。" if lang == "zh" else "Restore access to an existing license."
         resp = TEMPLATES.TemplateResponse(
             request=request,
             name="redeem.html",
@@ -633,10 +620,10 @@ def create_app(
             "/": "2026-12-27",
             "/kdp-cover-size-checker": "2026-12-26",
             "/fix-ingramspark-icc-profile-rejected": "2026-12-23",
-            "/pricing": "2026-12-24",
+            "/pricing": "2026-12-29",
             "/?lang=zh": "2026-12-27",
             "/kdp-cover-size-checker?lang=zh": "2026-12-26",
-            "/pricing?lang=zh": "2026-12-24",
+            "/pricing?lang=zh": "2026-12-29",
         }
         for slug in (
             "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
@@ -959,7 +946,7 @@ def create_app(
     def _format_license_public(summary: dict[str, Any], lang: str = "en") -> dict[str, Any]:
         return {
             **summary,
-            "tier_label": tier_label(summary["tier"], lang=lang),
+            "tier_label": "已有授权" if lang == "zh" else "Existing license",
         }
 
     def _validate_job_for_fix(job: dict[str, Any], body: CheckoutRequest) -> tuple[dict[str, Any], str]:
@@ -1011,7 +998,7 @@ def create_app(
         code = normalize_license_code(body.code)
         email = normalize_email(body.email)
         if not is_valid_code_format(code):
-            raise HTTPException(status_code=400, detail="Please enter a valid AppSumo redemption code.")
+            raise HTTPException(status_code=400, detail="Please enter a valid license code.")
         if not is_valid_email(email):
             raise HTTPException(status_code=400, detail="Please enter a valid email address.")
         outcome, summary = db.redeem_license(code, email)
@@ -1024,11 +1011,8 @@ def create_app(
                 status_code=409,
                 detail="This code has already been redeemed by a different email address. Use the original email or contact support.",
             )
-        if outcome == "max_stack_reached":
-            raise HTTPException(
-                status_code=409,
-                detail="This email has already stacked the maximum of 3 AppSumo codes (60 fixes/month).",
-            )
+        if outcome == "closed":
+            raise HTTPException(status_code=410, detail="New code activations are closed.")
         lang = resolve_lang(request)
         db.log_event(
             "license_redeemed",
@@ -1096,7 +1080,7 @@ def create_app(
         if outcome == "not_redeemed":
             raise HTTPException(
                 status_code=409,
-                detail="Please activate your AppSumo code with your email at /redeem before unlocking a PDF fix.",
+                detail="Only previously activated licenses can unlock files.",
             )
         if outcome == "quota_exceeded":
             raise HTTPException(

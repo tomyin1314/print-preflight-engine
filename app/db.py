@@ -493,64 +493,21 @@ class Database:
         *,
         now: dt.datetime | None = None,
     ) -> tuple[str, dict[str, Any] | None]:
-        """Atomically redeem an unused code or confirm re-activation for the same bound email."""
+        """Restore an existing binding only. Never activate or stack unused codes."""
         code = normalize_license_code(raw_code)
         email = normalize_email(raw_email)
-        ref = now or dt.datetime.now(dt.timezone.utc)
-        now_iso = ref.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat()
-        month = current_usage_month(ref)
-        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA foreign_keys=ON;")
-        try:
-            conn.execute("BEGIN IMMEDIATE;")
+        month = current_usage_month(now)
+        with self.connect() as conn:
             row = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
             if not row:
-                conn.execute("ROLLBACK;")
                 return "not_found", None
-            status = str(row["status"])
-            if status == "revoked":
-                summary = self._license_summary_from_conn(conn, row, usage_month=month)
-                conn.execute("ROLLBACK;")
-                return "revoked", summary
-            if status == "active":
-                existing_email = normalize_email(row["email"])
-                if existing_email == email:
-                    summary = self._license_summary_from_conn(conn, row, usage_month=month)
-                    conn.execute("COMMIT;")
-                    return "already_active", summary
-                conn.execute("ROLLBACK;")
+            if row["status"] == "revoked":
+                return "revoked", None
+            if row["status"] != "active":
+                return "closed", None
+            if not email or normalize_email(row["email"]) != email:
                 return "already_redeemed_other", None
-            existing_count_row = conn.execute(
-                "SELECT COUNT(*) AS cnt FROM licenses WHERE email = ? AND status = 'active'",
-                (email,),
-            ).fetchone()
-            existing_active_count = int(existing_count_row["cnt"]) if existing_count_row else 0
-            if existing_active_count >= MAX_STACK_CODES:
-                conn.execute("ROLLBACK;")
-                return "max_stack_reached", None
-            conn.execute(
-                """
-                UPDATE licenses
-                   SET status = 'active',
-                       email = ?,
-                       redeemed_at = ?,
-                       updated_at = ?
-                 WHERE code = ? AND status = 'unused'
-                """,
-                (email, now_iso, now_iso, code),
-            )
-            updated = conn.execute("SELECT * FROM licenses WHERE code = ?", (code,)).fetchone()
-            summary = self._license_summary_from_conn(conn, updated, usage_month=month)
-            conn.execute("COMMIT;")
-            return ("stacked" if existing_active_count > 0 else "redeemed"), summary
-        except Exception:
-            if conn.in_transaction:
-                conn.execute("ROLLBACK;")
-            raise
-        finally:
-            conn.close()
+            return "already_active", self._license_summary_from_conn(conn, row, usage_month=month)
 
     def unlock_job_with_license(
         self,

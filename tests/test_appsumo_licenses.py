@@ -147,18 +147,30 @@ def _upload_job(client: TestClient) -> tuple[str, str]:
     return payload["job_id"], payload["token"]
 
 
+def _existing(app, code: str, email: str) -> None:
+    """Simulate an activation made before the offer closed in the test database."""
+    with app.state.db.connect() as conn:
+        assert conn.execute(
+            "UPDATE licenses SET status='active', email=?, redeemed_at=updated_at WHERE code=? AND status='unused'",
+            (email.lower(), code),
+        ).rowcount == 1
+
+
 def test_pricing_and_redeem_pages_render_bilingual_and_sitemap(tmp_path: Path):
     _app, client = _build_client(tmp_path)
 
-    r_en = client.get("/pricing")
-    assert r_en.status_code == 200
-    assert "$49" in r_en.text and "20 PDF/X-1a fixes / month" in r_en.text
-    assert "60 fixes / month" in r_en.text
-    assert "/redeem" in r_en.text
-
-    r_zh = client.get("/pricing?lang=zh")
-    assert r_zh.status_code == 200
-    assert "每月 20 次" in r_zh.text and "60 次" in r_zh.text
+    for suffix in ("", "?lang=zh"):
+        pricing = client.get("/pricing" + suffix)
+        assert pricing.status_code == 200
+        assert "$0" in pricing.text and "$9" in pricing.text
+        assert pricing.text.count('href="/' + suffix + '#preflight-tool"') >= 2
+        for page in (pricing, client.get("/" + suffix), client.get("/terms" + suffix)):
+            assert page.status_code == 200
+            for retired in ("appsumo", "$49", "/redeem", "终身", "叠码", "lifetime plans"):
+                assert retired not in page.text.lower()
+        restore = client.get("/redeem" + suffix)
+        assert ("新码激活已关闭" if suffix else "New activations are closed") in restore.text
+        assert "appsumo" not in restore.text.lower()
 
     rd = client.get("/redeem?code=icas-abcd-efgh-2345")
     assert rd.status_code == 200
@@ -207,14 +219,20 @@ def test_appsumo_seed_redeem_unlock_and_download_flow(tmp_path: Path):
     )
     assert unredeemed.status_code == 409
 
-    # 3. Redeem Tier 1 code with email (case-insensitive normalization)
+    # Closed even for a valid, unused code. No email binding is created.
+    for code in (t1_codes[0], t2_code):
+        denied = client.post("/api/licenses/redeem", json={"code": code, "email": "author@example.com"})
+        assert denied.status_code == 410
+        assert app.state.db.get_license_summary(code)["status"] == "unused"
+
+    _existing(app, t1_codes[0], "author@example.com")
     red = client.post(
         "/api/licenses/redeem",
         json={"code": t1_codes[0].lower(), "email": "Author@Example.com"},
     )
     assert red.status_code == 200, red.text
     lic = red.json()["license"]
-    assert red.json()["outcome"] == "redeemed"
+    assert red.json()["outcome"] == "already_active"
     assert lic["status"] == "active"
     assert lic["monthly_limit"] == 15
     assert lic["remaining_this_month"] == 15
@@ -283,6 +301,7 @@ def test_failed_quality_gate_auto_refunds_monthly_credit(tmp_path: Path):
         headers=adm,
         json={"codes": [{"code": "ICAS1-FAIL-TEST-9999", "tier": "appsumo_tier1"}]},
     )
+    _existing(_app, "ICAS1-FAIL-TEST-9999", "writer@example.com")
     assert client.post(
         "/api/licenses/redeem",
         json={"code": "ICAS1-FAIL-TEST-9999", "email": "writer@example.com"},
@@ -319,6 +338,7 @@ def test_monthly_quota_enforced_resets_next_month_and_revoke_blocks(tmp_path: Pa
         headers=adm,
         json={"codes": [{"code": "ICAS1-QUOT-TEST-2222", "tier": "appsumo_tier1", "monthly_limit": 2}]},
     )
+    _existing(app, "ICAS1-QUOT-TEST-2222", "quota@example.com")
     assert client.post(
         "/api/licenses/redeem",
         json={"code": "ICAS1-QUOT-TEST-2222", "email": "quota@example.com"},
@@ -386,7 +406,7 @@ def test_admin_license_endpoints_require_bearer_token(tmp_path: Path):
     assert client.post("/api/admin/licenses/revoke", json={"codes": ["ICAS-XXXX-XXXX-XXXX"]}).status_code == 401
 
 
-def test_appsumo_code_stacking_up_to_3_and_partial_revoke(tmp_path: Path):
+def test_existing_stack_preserved_but_new_codes_rejected_and_partial_revoke(tmp_path: Path):
     _app, client = _build_client(tmp_path, fix_passes=True)
     adm = {"Authorization": "Bearer adm_secret_test_token"}
 
@@ -399,17 +419,20 @@ def test_appsumo_code_stacking_up_to_3_and_partial_revoke(tmp_path: Path):
     c1, c2, c3, c4 = seeded.json()["generated_codes"]
     assert c1.startswith("ICAS-")
 
-    # 1st code: 20/mo
+    _existing(_app, c1, "stacker@example.com")
     r1 = client.post("/api/licenses/redeem", json={"code": c1, "email": "stacker@example.com"})
     assert r1.status_code == 200
-    assert r1.json()["outcome"] == "redeemed"
+    assert r1.json()["outcome"] == "already_active"
     assert r1.json()["license"]["monthly_limit"] == 20
     assert r1.json()["license"]["stacked_codes"] == 1
 
-    # 2nd code same email: stacks to 40/mo across BOTH codes
+    # Even below the old limit, adding another code is closed.
+    assert client.post("/api/licenses/redeem", json={"code": c2, "email": "stacker@example.com"}).status_code == 410
+    assert _app.state.db.get_license_summary(c1)["monthly_limit"] == 20
+    _existing(_app, c2, "stacker@example.com")
     r2 = client.post("/api/licenses/redeem", json={"code": c2, "email": "STACKER@example.com"})
     assert r2.status_code == 200
-    assert r2.json()["outcome"] == "stacked"
+    assert r2.json()["outcome"] == "already_active"
     assert r2.json()["license"]["monthly_limit"] == 40
     assert r2.json()["license"]["stacked_codes"] == 2
 
@@ -426,15 +449,14 @@ def test_appsumo_code_stacking_up_to_3_and_partial_revoke(tmp_path: Path):
     st2 = client.get(f"/api/licenses/status?code={c2}").json()["license"]
     assert st2["monthly_limit"] == 40 and st2["used_this_month"] == 1 and st2["remaining_this_month"] == 39
 
-    # 3rd code stacks to 60/mo; 4th code rejected (max 3)
+    _existing(_app, c3, "stacker@example.com")
     r3 = client.post("/api/licenses/redeem", json={"code": c3, "email": "stacker@example.com"})
     assert r3.status_code == 200
     assert r3.json()["license"]["monthly_limit"] == 60
     assert r3.json()["license"]["stacked_codes"] == 3
 
     r4 = client.post("/api/licenses/redeem", json={"code": c4, "email": "stacker@example.com"})
-    assert r4.status_code == 409
-    assert "maximum of 3" in r4.json()["detail"]
+    assert r4.status_code == 410
 
     # Partial revoke of c2 drops account limit cleanly from 60 -> 40 (c1 & c3 stay active)
     rev = client.post("/api/admin/licenses/revoke", headers=adm, json={"codes": [c2], "reason": "partial_refund"})

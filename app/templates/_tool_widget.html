@@ -534,15 +534,15 @@
             </div>
             <div class="license-bar-actions">
               <button type="button" id="btn-license-unlock" class="btn-license" disabled>
-                {{ '使用 1 次终身额度免费转换 ($0)' if cn else 'Fix with 1 License Credit ($0)' }}
+                {{ '使用 1 次授权额度转换 ($0)' if cn else 'Fix with 1 License Credit ($0)' }}
               </button>
               <button type="button" id="btn-license-change" class="more-details">
                 {{ '更换码' if cn else 'Change' }}
               </button>
             </div>
           </div>
-          <details id="license-drawer" class="license-drawer">
-            <summary>{{ '有 AppSumo 终身授权码？使用额度免费解锁' if cn else 'Have an AppSumo Lifetime Code? Unlock with 1 credit' }}</summary>
+          <details id="license-drawer" class="license-drawer hidden">
+            <summary>{{ '更换已激活的授权码' if cn else 'Switch to another active license' }}</summary>
             <div class="license-input-row">
               <input id="license-key-input" type="text" autocomplete="off" spellcheck="false"
                      placeholder="ICAS-XXXX-XXXX-XXXX" />
@@ -550,10 +550,6 @@
                 {{ '校验授权码' if cn else 'Apply Code' }}
               </button>
             </div>
-            <p class="license-hint">
-              {{ '新买的 AppSumo 兑换码？' if cn else 'First time using your AppSumo code?' }}
-              <a href="/redeem" id="license-redeem-link">{{ '先去 /redeem 激活 →' if cn else 'Activate it at /redeem →' }}</a>
-            </p>
           </details>
           <p id="license-msg" class="license-msg hidden" role="status"></p>
         </div>
