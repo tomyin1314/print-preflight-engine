@@ -1,0 +1,44 @@
+{% set cn = lang == 'zh' %}
+{% set cover = seo.slug == 'fix-ingramspark-240-ink-limit' %}
+{% set art = 'tide' if cover else 'chart' %}
+<section id="{{ 'cover-ink' if cover else 'bw-interior' }}" class="benchmark-section study book-proof" aria-labelledby="proof-heading">
+  {% if cover %}
+  <h2 id="proof-heading">{{ '封面总墨量超过 240%，要改哪里？' if cn else 'Where does this cover exceed 240% ink?' }}</h2>
+  <p>{{ '这张整封的书脊和深色波浪用墨最多。切换标记，看看墨量超限的具体位置。' if cn else 'The spine and the darkest wave carry the most ink. Toggle the highlight to locate the areas above the limit.' }}</p>
+  <label class="ink-switch"><input id="show-ink" type="checkbox" checked>
+    {{ '在原稿上用橙色标出超 240% 的区域' if cn else 'Highlight areas over 240% in orange on the original' }}</label>
+  {% else %}
+  <h2 id="proof-heading">{{ 'IngramSpark 黑白内页如何转灰度？' if cn else 'How do I convert a black & white interior to grayscale for IngramSpark?' }}</h2>
+  <p>{{ '先把彩色封面分开。选择内页 PDF，在本机尺寸检查后选「黑白内页 · 灰度」，再确认上传。预览时对照图表和小字，检查原来靠颜色区分的数据。' if cn else 'Keep the color cover separate. Choose the interior PDF, select Black & white interior after the local size check, then confirm upload. In the preview, compare the small type and any chart that relies on color.' }}</p>
+  {% endif %}
+  <div class="study-pair">
+    {% for stage,caption in [('before', '原稿' if cn else 'Original'), ('after', '转换后' if cn else 'Converted')] %}
+    {% set original = stage == 'before' %}
+    <figure>
+      <figcaption>
+        <strong>{{ caption }} · {% if cover %}{{ '峰值' if cn else 'Peak ink' }} {{ '309.8%' if original else '226.3%' }}{% elif original %}RGB + CMYK + {{ '灰度' if cn else 'Gray' }}{% else %}{{ '仅灰度' if cn else 'Grayscale only' }}{% endif %}</strong>
+      </figcaption>
+      <div class="book-sheet">
+        <img src="/static/print-study/{{ art }}-{{ stage }}.jpg" width="{{ 918 if cover else 432 }}" height="{{ 666 if cover else 648 }}" loading="lazy"
+          alt="{{ caption }} · {{ ('整封与书脊' if cn else 'Full cover and spine') if cover else ('第 1 页的潮汐图表' if cn else 'Tide chart on page 1') }}">
+      </div>
+    </figure>
+    {% endfor %}
+  </div>
+  {% if cover %}
+  <p><strong>12.75 × 9.25 in</strong> · {{ '转换前后尺寸一致。样稿已含出血，选「整封 · 彩色 CMYK」即可保持尺寸。请对照模板检查书脊，降墨不会修正书脊宽度。' if cn else 'Same page size before and after. This spread already includes bleed. Choose Cover spread · CMYK to keep its dimensions. Check the spine against the template separately.' }}</p>
+  <p class="muted">{{ '自制样稿，按 100 DPI 采样。橙色只标在示意图上。超过 240% 不一定退件，请核对印厂通知和实物样张。' if cn else 'Original test artwork sampled at 100 DPI. Orange marks appear only in this comparison. A reading above 240% may still be accepted. Check the notice and a printed proof.' }}</p>
+  {% else %}
+  <p><strong>{{ '2 页 · 每页 6 × 9 英寸' if cn else '2 pages · 6 × 9 in each' }}</strong> · {{ '图示为第 1 页。这份样稿转换后仅检出灰度，两页的尺寸和提取文字均未改变。' if cn else 'Page 1 is shown. We found only grayscale in the converted sample. Page dimensions and extracted text matched on both pages.' }}</p>
+  <p class="muted">{{ 'ICC 提示本身不能证明内页有彩色内容。整份转灰会改变所有页面的颜色，无法只改黑色文字。若图例难以分辨，先在源稿加标签或图案。' if cn else 'An ICC warning alone does not prove there is color artwork. Grayscale conversion affects every page, including illustrations. Add labels or patterns in the source if the bars become hard to distinguish.' }}</p>
+  {% endif %}
+  <p class="study-links">
+    <a href="#preflight-tool">{{ ('检查我的整封' if cn else 'Check my cover') if cover else ('选择黑白内页 PDF' if cn else 'Choose my interior PDF') }} ↑</a>
+    {% if cover %}
+    <a href="/ingramspark-cover-size-checker{{ lang_suffix }}">{{ '核对封面尺寸' if cn else 'Check the cover dimensions' }}</a>
+    <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}#bw-interior">{{ '黑白内页转灰度' if cn else 'Convert a black & white interior' }}</a>
+    {% else %}
+    <a href="/ingramspark-black-text-checker{{ lang_suffix }}">{{ '单独检查黑色文字' if cn else 'Check black text separately' }}</a>
+    {% endif %}
+  </p>
+</section>

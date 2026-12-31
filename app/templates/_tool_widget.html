@@ -15,6 +15,7 @@
   </div>
   <div id="tool-controls" hidden>
   {% set ink_check = canonical_path == '/fix-ingramspark-240-ink-limit' %}
+  {% set book_check = ink_check or canonical_path == '/fix-ingramspark-icc-profile-rejected' %}
   {% set rpg_check = canonical_path == '/drivethrurpg-ink-coverage-checker' %}
   {% set kdp_cover = canonical_path == '/kdp-cover-size-checker' %}
   {% set lulu = canonical_path == '/lulu-white-bleed-margin-checker' %}
@@ -62,6 +63,8 @@
         {{ '用一页有权上传的非敏感内页试查。尺寸比对以第 1 页为准。' if cn else 'Compare page 1 with the size above. Try one non-sensitive interior page you can share.' }}
       {% elif rpg_check %}
         {{ '拖入一页有权上传的非敏感地图、封面或内页 PDF。' if cn else 'Drop a map, cover or interior PDF here. One non-sensitive page you can share is enough.' }}
+      {% elif canonical_path == '/fix-ingramspark-icc-profile-rejected' %}
+        {{ '本机核对尺寸后，可选择「黑白内页 · 灰度」。请与彩色封面分开检查。' if cn else 'Choose Black & white interior after the local size check. Check your color cover separately.' }}
       {% elif ink_check %}
         {{ '拖入封面 PDF 核对尺寸。确认上传后可查看墨量超过 240% 的区域。' if cn else 'Drop a cover PDF to check its size. Upload only if you want to see areas over 240% ink.' }}
       {% elif home %}
@@ -262,7 +265,18 @@
     <div id="local-result" aria-live="polite"></div>
     <button type="button" class="btn-ghost" id="local-retry" hidden>{{ '在本机重试，不上传' if cn else 'Retry on this device without uploading' }}</button>
     <div id="local-offer" hidden>
-      {% if canva_export or canonical_path == '/' %}
+      {% if book_check %}
+      <div class="cb-target" id="purpose-picker" hidden>
+        <label>{{ '选择印刷用途 · 保持当前尺寸' if cn else 'Print setting · Keep current size' }}
+          <select id="local-purpose" data-book aria-describedby="purpose-hint">
+            <option value="cover">{{ '整封 · 彩色 CMYK' if cn else 'Cover spread · CMYK' }}</option>
+            <option value="interior">{{ '彩色内页 · CMYK' if cn else 'Color interior · CMYK' }}</option>
+            <option value="gray">{{ '黑白内页 · 灰度' if cn else 'Black & white interior · Grayscale' }}</option>
+          </select>
+        </label>
+        <p id="purpose-hint"></p>
+      </div>
+      {% elif canva_export or canonical_path == '/' %}
       <div class="cb-target" id="purpose-picker" hidden>
         <label>{{ '这份 PDF 用来印什么？（可选）' if cn else 'What are you printing? (optional)' }}
           <select id="local-purpose" aria-describedby="purpose-hint">

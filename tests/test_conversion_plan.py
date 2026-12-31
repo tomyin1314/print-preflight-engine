@@ -92,3 +92,61 @@ def test_clean_no_sale_and_non_canva(browser_page):
     assert "Canva" not in p.inner_text("#conversion-plan")
     assert "transparency" in p.inner_text("#conversion-plan")
     assert p.is_disabled("#btn-checkout")
+
+
+def test_ingram_cover_and_grayscale_picker(browser_page):
+    p = browser_page
+    calls = []
+
+    def inspect(route):
+        preset = "no_bleed_gray" if b"no_bleed_gray" in route.request.post_data_buffer else "no_bleed_cmyk"
+        assert preset.encode() in route.request.post_data_buffer
+        calls.append(preset)
+        pre = summarize_issues(dict(_fake_inspect_fail(Path(__file__)), page_count=pages))
+        route.fulfill(json={
+            "job_id": str(len(calls)) * 32, "token": "synthetic", "status": "inspected",
+            "preset": preset, "filename": "sample.pdf", "page_count": pages,
+            "file_size_bytes": 4096, "pre_inspect": pre,
+        })
+
+    p.route("**/api/inspect", inspect)
+    for suffix in ("", "?lang=zh"):
+        for slug, pages, part, color in (
+            ("240-ink-limit", 1, "cover", "cmyk"),
+            ("icc-profile-rejected", 2, "interior", "gray"),
+        ):
+            p.goto(BASE + "/fix-ingramspark-" + slug + suffix)
+            if part == "cover":
+                p.click('a[href="#cover-ink"]')
+                assert p.is_checked("#show-ink")
+                p.uncheck("#show-ink")
+                assert "309.8%" in p.inner_text("#cover-ink")
+                assert "226.3%" in p.inner_text("#cover-ink")
+            else:
+                p.click('a[href="#bw-interior"]')
+                assert p.locator("#bw-interior img").count() == 2
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            count = len(calls)
+            sample = document(*([(152.4, 228.6)] * pages))
+            p.set_input_files("#pdf-input", sample)
+            p.select_option("#local-purpose", "gray")
+            p.click("#local-close")
+            p.locator("#local-check").wait_for(state="hidden")
+            p.set_input_files("#pdf-input", sample)
+            p.locator("#local-purpose").wait_for()
+            assert p.input_value("#local-purpose") == part
+            cover = p.locator('#local-purpose option[value="cover"]')
+            assert (cover.get_attribute("disabled") is not None) == (pages > 1)
+            p.select_option("#local-purpose", "gray")
+            p.press("#local-purpose", "Home")
+            assert p.input_value("#local-purpose") == part
+            if color == "gray":
+                p.select_option("#local-purpose", "gray")
+            assert len(calls) == count
+            p.click("#local-upload")
+            p.locator("#report-next").wait_for()
+            assert calls[count:] == ["no_bleed_" + color]
+            assert p.input_value("#platform") == "ingram"
+            assert p.input_value("#print-part") == part
+            assert p.input_value("#colour") == color and p.input_value("#edge") == "keep"
+            assert p.is_disabled("#btn-checkout")

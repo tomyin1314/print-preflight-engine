@@ -708,11 +708,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
-            "title": "Fix IngramSpark 240% Ink Coverage Warnings | InkCap",
-            "meta_description": "Check every PDF page for total ink coverage above 240%. Find dark areas in a sample page and compare the CMYK conversion before you pay.",
+            "title": "IngramSpark Ink Coverage Over 240%? Check & Fix Your Cover",
+            "meta_description": "Check an IngramSpark PDF for ink over 240%. See the flagged areas on a cover, compare a free preview when eligible and keep your existing page size.",
             "eyebrow": "INGRAMSPARK · TOTAL INK COVERAGE",
             "h1": "Does your PDF exceed 240% ink coverage?",
-            "lead": "Find the pages with too much ink. Preview one page and highlight the areas over 240%.",
+            "lead": "Find pages over 240% total ink. If your cover already fits the template, keep its size and compare the shadows in a one-page preview when eligible.",
             "default_preset": "ingramspark_cover",
             "guide_heading": "How to read a total ink coverage warning",
             "why_rejected": [
@@ -1666,11 +1666,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "fix-ingramspark-240-ink-limit": {
             "slug": "fix-ingramspark-240-ink-limit",
-            "title": "IngramSpark 240% 总墨量检查与修复 | InkCap",
+            "title": "IngramSpark 封面总墨量超过 240%？检查并修复 PDF",
             "meta_description": "逐页检测 PDF 的 CMYK 总墨量，在样页中标出超过 240% 的区域，对比转换前后的暗部细节。",
             "eyebrow": "INGRAMSPARK · CMYK 总墨量",
             "h1": "PDF 总墨量超过 240% 了吗？",
-            "lead": "找出墨量超过 240% 的页面，在单页预览中标出超限区域。",
+            "lead": "找出墨量超过 240% 的页面。如果整封已符合模板尺寸，选择保留尺寸，符合条件时可在单页预览中对比暗部。",
             "default_preset": "ingramspark_cover",
             "guide_heading": "如何判断总墨量是否超限",
             "why_rejected": [

@@ -111,6 +111,9 @@
   {% else %}
   <p class="seo-price">{{ '免费检查 · 可选修复每份 ' if lang == 'zh' else 'Free check · Optional fix ' }}{{ price_display }}{{ '，无订阅' if lang == 'zh' else ' per file' }}</p>
   {% endif %}
+  {% if seo.slug == 'fix-ingramspark-240-ink-limit' %}
+  <a class="study-cta" href="#cover-ink">{{ '看整封实测 · 309.8% → 226.3%' if lang == 'zh' else 'See the cover test · 309.8% → 226.3%' }} ↓</a>
+  {% endif %}
   {% if seo.study %}<a class="study-cta" href="#preflight-tool">{{ '免费检查我的 PDF' if lang == 'zh' else 'Check my PDF for free' }}</a>{% endif %}
   {% if seo.slug in ('fix-ingramspark-icc-profile-rejected', 'ingramspark-pdf-rejection-checker') %}
   <nav class="issue-links" aria-label="{{ '根据手头的文件选择' if lang == 'zh' else 'Choose your starting point' }}">
@@ -118,6 +121,7 @@
     <a href="#notice-input">{{ '粘贴退稿通知' if lang == 'zh' else 'Paste the rejection message' }}</a>
     <a href="/fix-ingramspark-icc-profile-rejected{{ lang_suffix }}">{{ '只收到 ICC 提示' if lang == 'zh' else 'Only an ICC warning?' }}</a>
     {% else %}
+    <a href="#bw-interior">{{ '黑白内页转灰度 · 保持尺寸' if lang == 'zh' else 'Convert a black & white interior to grayscale' }} ↓</a>
     <a href="/ingramspark-pdf-rejection-checker{{ lang_suffix }}#notice-input">{{ '先判断通知是否阻止提交' if lang == 'zh' else 'Check whether the message blocks submission' }}</a>
     {% endif %}
     <a href="/ingramspark-low-resolution-images{{ lang_suffix }}">{{ '图片分辨率过低' if lang == 'zh' else 'Low resolution images in file' }}</a>
@@ -178,6 +182,9 @@
 {% include "_tool_widget.html" %}
 {% endif %}
 
+{% if seo.slug in ('fix-ingramspark-240-ink-limit','fix-ingramspark-icc-profile-rejected') %}
+{% include "_book_proof.html" %}
+{% endif %}
 {% if seo.tool == 'bleed' %}
 <section class="benchmark-section trim-chart" id="bleed-chart" aria-labelledby="chart-heading">
   <h2 id="chart-heading">{{ 'KDP 平装书内页出血尺寸表' if cn else 'KDP paperback bleed size chart' }}</h2>

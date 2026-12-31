@@ -1289,8 +1289,11 @@ function inkcapDpiTable(prefix, issues) {
     picker.hidden = Boolean(baseline || readNotice());
     if (picker.hidden) return;
     select.querySelector('[value="cover"]').disabled = count !== 1;
+    if (select.hasAttribute("data-book")) select.value = count === 1 ? "cover" : "interior";
     select.onchange = () => {
       byId("purpose-hint").textContent = ({
+        gray: zh("Preview the interior in grayscale. Leave the color cover out. Check that chart colors stay distinct as grays.",
+          "内页按灰度预览，请勿包含彩色封面。核对图表中的颜色转灰后能否分辨。"),
         print: zh("Keep the PDF size. Check bleed with your printer.", "保持 PDF 尺寸，请向印刷方核对出血要求。"),
         cover: zh("Use one page with the back, spine and front together.", "请将封底、书脊、封面放在同一页。"),
         interior: zh("Use individual pages in reading order. Check the binding edge.", "按阅读顺序使用单页，注意装订边。")
@@ -1584,7 +1587,7 @@ function inkcapDpiTable(prefix, issues) {
       awaitingPaymentConfirm = job.status === "checkout_pending" && (awaitingPaymentConfirm ||
         loadRecentJobs().some(item => item.jobId === job.job_id && item.confirming));
       saveRecentJob(job.job_id, token, job.filename, job.printPurpose && !job.notice ? {
-        platform: pagePlatform, "print-part": job.printPurpose, colour: "cmyk", edge: "keep"
+        platform: pagePlatform, "print-part": job.printPurpose, colour: job.preset === "no_bleed_gray" ? "gray" : "cmyk", edge: "keep"
       } : undefined);
     }
     waitBack.classList.toggle("hidden", !(awaitingPaymentConfirm || ["processing", "paid"].includes(job.status))
@@ -2102,7 +2105,9 @@ function inkcapDpiTable(prefix, issues) {
     const notice = baseline ? currentJob.notice : readNotice();
     form.append("file", file);
     if (printTool === "cmyk") form.append("color_scan", "true");
-    form.append("preset", printPurpose && !notice ? "no_bleed_cmyk" : cfg.defaultPreset || "ingramspark_cover");
+    const grayInterior = printPurpose === "gray";
+    const preset = grayInterior ? "no_bleed_gray" : "no_bleed_cmyk";
+    form.append("preset", printPurpose && !notice ? preset : cfg.defaultPreset || "ingramspark_cover");
     form.append("touch", JSON.stringify(firstTouch()));
     if (viewedSample) form.append("after_sample", viewedSample);
     if (baseline) form.append("revision_of", currentJob.job_id);
@@ -2126,7 +2131,7 @@ function inkcapDpiTable(prefix, issues) {
       viewedSample = "";
       // Local only. Never include notice text in the upload or saved job settings.
       if (notice) data.notice = notice;
-      else if (printPurpose) data.printPurpose = printPurpose;
+      else if (printPurpose) data.printPurpose = grayInterior ? "interior" : printPurpose;
       clearNotice();
       renderJob(data, data.token, baseline);
     } catch (err) {
