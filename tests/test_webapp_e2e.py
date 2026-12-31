@@ -1952,6 +1952,11 @@ def test_canva_export_guide_and_free_preview(tmp_path):
             for link in ("remove-crop-marks-from-pdf", "pdf-page-size-checker"):
                 assert f'href="/{link}{suffix}"' in page
             assert "/samples/real_canva" not in page
+            assert ('id="canva-print-paths"' in page) == (lang == "en")
+            if lang == "en":
+                paths = page.split('id="canva-print-paths"')[1].split("</div>")[0]
+                assert 'href="/canva-kdp-alternating-bleed-zero-gutter"' in paths
+                assert 'href="/kdp-cover-size-checker"' in paths
             other = client.get("/pdf-to-pdf-x-1a-converter" + suffix).raise_for_status().text
             assert "TIDELINES" in other and 'id="canva-export"' not in other
 
@@ -1999,8 +2004,8 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
                     assert "Check the cover and interior as separate PDFs." in visible
                     assert 'name="description" content="Check an IngramSpark cover or interior PDF for ink over 240%' in page
                 if lang == "en" and slug == "canva-to-pdf-x-1a-2001":
-                    assert "<title>Canva to PDF/X-1a:2001 Converter | Free Print Check</title>" in page
-                    assert "<h1>Check and convert a Canva PDF to PDF/X-1a:2001</h1>" in visible
+                    assert "<title>Canva PDF Print to PDF/X-1a:2001 | Free Check &amp; Preview</title>" in page
+                    assert "<h1>Convert Canva PDF Print to PDF/X-1a:2001</h1>" in visible
                     assert 'name="description" content="Does your printer require PDF/X-1a?' in page
                     assert "Free check · One-page preview if eligible" in visible
                 if lang != "en" or "icc-profile" not in slug:

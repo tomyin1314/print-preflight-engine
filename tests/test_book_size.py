@@ -151,6 +151,11 @@ def test_kdp_gutter_entry_and_tiers(browser_page):
     p.goto(BASE + "/kdp-bleed-calculator")
     p.locator('a[href="' + KG + '"]').first.click()
     assert "Insufficient gutter" in p.inner_text("h1")
+    assert "KDP Gutter Calculator for Canva" in p.title()
+    assert p.locator("#gutter-chart tbody tr").count() == 5
+    assert p.locator("#gutter-chart tbody tr").nth(3).locator("th,td").all_text_contents() == [
+        "501–700", "0.75", "19.1"]
+    assert not p.evaluate("document.documentElement.scrollWidth > innerWidth")
     p.fill("#kg-page", "1")
     for n, value, mm in [(24, .375, 9.6), (150, .375, 9.6), (151, .5, 12.7), (300, .5, 12.7),
                          (301, .625, 15.9), (500, .625, 15.9), (501, .75, 19.1), (700, .75, 19.1),

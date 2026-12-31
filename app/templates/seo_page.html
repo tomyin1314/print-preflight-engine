@@ -249,13 +249,26 @@
 {% if seo.slug in canva_notes %}
 {% set en_title, cn_title, en_copy, cn_copy = canva_notes[seo.slug] %}
 <section class="seo-explain" id="canva-export-note">
-  <h2>{{ cn_title if lang == 'zh' else en_title }}</h2>
+  <h2{% if canva_export %} style="text-wrap:balance"{% endif %}>{{ cn_title if lang == 'zh' else en_title }}</h2>
   <p>{{ cn_copy if lang == 'zh' else en_copy }}</p>
+  {% if canva_export and lang == 'en' %}
+  <div id="canva-print-paths">
+    <h3>Which print setting fits your Canva PDF?</h3>
+    <ul>
+      <li><strong>Poster or flyer.</strong> Choose General print to keep the current dimensions. Compare the sample with your design before ordering.</li>
+      <li><strong>Book cover.</strong> Use one spread with the back, spine and front. <a href="/kdp-cover-size-checker">Check a KDP cover size</a> before conversion.</li>
+      <li><strong>Book interior.</strong> Export individual pages in reading order. <a href="/canva-kdp-alternating-bleed-zero-gutter">Check KDP gutter margins</a> if text sits too close to the binding.</li>
+    </ul>
+  </div>
+  {% endif %}
   <a href="/canva-to-ingramspark-pdf-checker{{ lang_suffix }}">{{ '检查提交给 IngramSpark 的 Canva 封面或内页' if lang == 'zh' else 'Check a Canva cover or interior for IngramSpark' }} →</a>
 </section>
 {% endif %}
 {% if seo.tool == 'dpi' or canva_export or seo.tool == 'canva-ingram' %}
-<nav class="issue-links tool-links" aria-label="{{ '图片清晰度' if lang == 'zh' else 'Image resolution' }}">
+<nav class="issue-links tool-links" aria-label="{{ '图片清晰度' if lang == 'zh' else ('Image resolution and print checks' if seo.slug in ('canva-300-dpi-checker', 'canva-to-ingramspark-pdf-checker') else 'Image resolution') }}">
+  {% if lang == 'en' and seo.slug in ('canva-300-dpi-checker', 'canva-to-ingramspark-pdf-checker') %}
+  <a href="/canva-to-pdf-x-1a-2001">Check a Canva PDF for PDF/X-1a conversion</a>
+  {% endif %}
   {% if seo.slug != 'canva-300-dpi-checker' %}<a href="/canva-300-dpi-checker{{ lang_suffix }}">{{ '计算 300 DPI 所需像素' if lang == 'zh' else 'Calculate pixels for 300 DPI' }}</a>{% endif %}
   {% if seo.slug != 'ingramspark-low-resolution-images' %}<a href="/ingramspark-low-resolution-images{{ lang_suffix }}">{{ '排查 IngramSpark 图片分辨率报错' if lang == 'zh' else 'IngramSpark low resolution warning' }}</a>{% endif %}
 </nav>

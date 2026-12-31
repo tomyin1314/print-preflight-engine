@@ -21,4 +21,24 @@
     <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6/">{{ 'KDP 官方页边距表' if cn else 'KDP margin table' }} ↗</a>
   </div>
 </section>
+{% if not cn %}
+<section class="seo-explain" id="gutter-chart" aria-labelledby="gutter-chart-title">
+  <h2 id="gutter-chart-title">KDP inside margins by page count</h2>
+  <p>For a left-to-right paperback, measure from the left edge on odd PDF pages and the right edge on even pages. Include blank pages in the count.</p>
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="gutter-chart-title">
+      <thead><tr><th scope="col">Pages</th><th scope="col">Inches</th><th scope="col">Millimeters</th></tr></thead>
+      <tbody>
+        {% for limit, points in gutter_tiers %}
+        <tr><th scope="row">{{ 24 if loop.first else loop.previtem[0] + 1 }}–{{ limit }}</th>
+          <td>{{ points / 72 }}</td><td>{{ (points * 254 / 72) | round(0, 'ceil') / 10 }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p>In a 538-page book, page 42 needs 0.75 in on the right. If the nearest text is 0.5 in from that edge, move it at least 0.25 in to the left in Canva. Adding bleed leaves the text in place.</p>
+  <p class="study-links"><a href="#kg-count">Calculate your own gutter</a>
+    <a href="/pdf-page-size-checker">Check the exported PDF page sizes</a></p>
+</section>
+{% endif %}
 <script defer src="/static/gutter.js?v=1"></script>

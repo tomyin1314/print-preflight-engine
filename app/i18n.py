@@ -733,11 +733,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-to-pdf-x-1a-2001": {
             "slug": "canva-to-pdf-x-1a-2001",
-            "title": "Canva to PDF/X-1a:2001 Converter | Free Print Check",
-            "meta_description": "Does your printer require PDF/X-1a? Check your Canva PDF Print export for free. Preview one converted page if eligible before paying for the full PDF.",
+            "title": "Canva PDF Print to PDF/X-1a:2001 | Free Check & Preview",
+            "meta_description": "Does your printer require PDF/X-1a? Check a Canva PDF for RGB, fonts and transparency free. Preview one page if eligible. Full conversion is optional.",
             "eyebrow": "CANVA PDF PRINT · FREE CHECK",
-            "h1": "Check and convert a Canva PDF to PDF/X-1a:2001",
-            "lead": "Choosing PDF Print in Canva doesn’t guarantee PDF/X-1a compliance. Check fonts, colors and transparency before deciding whether to convert.",
+            "h1": "Convert Canva PDF Print to PDF/X-1a:2001",
+            "lead": "Export PDF Print from Canva. Check the page size on your device, then upload to see which colors, fonts or transparent layers may need conversion.",
             "default_preset": "no_bleed_cmyk",
             "guide_heading": "How to export from Canva for a PDF/X-1a printer",
             "why_rejected": [
@@ -749,6 +749,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "Is Canva PDF Print the same as PDF/X-1a?",
                     "a": "PDF Print is an export option. PDF/X-1a also has requirements for color, fonts and transparency. Check the exported file against your printer’s requirements before deciding to convert."
+                },
+                {
+                    "q": "Can I convert a Canva PDF without changing its size?",
+                    "a": "For a poster or flyer, choose General print to keep the current page size. For a book, select the full cover or interior and compare the dimensions with your printer’s template before adding bleed."
                 },
                 {
                     "q": "Do I need to convert a PDF/X-3:2002 file?",
@@ -842,11 +846,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         },
         "canva-kdp-alternating-bleed-zero-gutter": {
             "slug": "canva-kdp-alternating-bleed-zero-gutter",
-            "title": "KDP Insufficient Gutter | Inside Margins & Canva Bleed",
-            "meta_description": "Find the binding edge and minimum inside margin for a flagged KDP paperback page. Calculate the shortfall and check your Canva export for bleed errors.",
+            "title": "KDP Gutter Calculator for Canva | Fix Insufficient Gutter",
+            "meta_description": "Find the minimum KDP inside margin by page count. Enter a flagged PDF page to see which side to adjust in Canva and how far to move the text.",
             "eyebrow": "KDP · BOOK INTERIORS",
-            "h1": "How to fix KDP’s “Insufficient gutter” error",
-            "lead": "Start with the trim size and bleed setting in KDP. Then check the inside margin on the PDF page flagged in Print Previewer.",
+            "h1": "Fix KDP’s “Insufficient gutter” error in Canva",
+            "lead": "Enter your paperback’s total page count and the PDF page KDP flagged. See which edge faces the spine, then measure the gap to the nearest text in Canva.",
             "default_preset": "kdp_color_interior",
             "table_heading": "Example for a left-to-right book with a 6 × 9 in trim",
             "table_headers": [
@@ -875,6 +879,10 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 "The gutter is the inside margin between text and the binding. Set it in the source according to page count. InkCap adjusts page edges and cannot move text away from the spine."
             ],
             "faqs": [
+                {
+                    "q": "How do I fix a gutter error on alternating Canva pages?",
+                    "a": "For a left-to-right paperback, leave the binding gap on the left of odd PDF pages and the right of even pages. Count blank pages too. Move any text or page numbers that fall inside the gap, then export the interior again."
+                },
                 {
                     "q": "Should I set the gutter to zero?",
                     "a": "No. Allow an inside margin for binding. Only the extra artwork beyond the trim stops at the inside edge."

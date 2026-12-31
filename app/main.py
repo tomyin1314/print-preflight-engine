@@ -635,6 +635,7 @@ def create_app(
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-27"
         for slug in ("pdf-dpi-checker", "canva-kdp-alternating-bleed-zero-gutter"):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-31"
+        updated["/canva-to-pdf-x-1a-2001"] = "2026-12-31"
         entries = []
         for path in paths:
             for url in (path, f"{path}?lang=zh"):
