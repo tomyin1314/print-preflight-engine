@@ -38,6 +38,7 @@ import gc
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -141,6 +142,9 @@ class LowDpiIssue:
     height_in: float
     effective_dpi: float
     severity: Literal["critical", "warning"]
+    image_index: int = 0
+    target_width_px: int = 0
+    target_height_px: int = 0
 
 
 @dataclass
@@ -683,38 +687,10 @@ def inspect_pdf(
     # Effective DPI & vector word count via PyMuPDF
     low_dpi: list[LowDpiIssue] = []
     word_count = 0
-    seen_img_keys: set[tuple[int, int, int, int]] = set()
     with fitz.open(pdf_path) as doc:
         for pidx, page in enumerate(doc, start=1):
             word_count += len(page.get_text("words"))
-            for info in page.get_image_info(xrefs=True):
-                bbox = info.get("bbox")
-                w_px = int(info.get("width", 0))
-                h_px = int(info.get("height", 0))
-                xref = int(info.get("xref", 0))
-                if not bbox or w_px <= 16 or h_px <= 16:
-                    continue
-                w_in = (bbox[2] - bbox[0]) / 72.0
-                h_in = (bbox[3] - bbox[1]) / 72.0
-                if w_in < 0.25 or h_in < 0.25:
-                    # Skip tiny 0.125" mirror bleed strips!
-                    continue
-                eff_dpi = min(w_px / w_in, h_px / h_in)
-                key = (pidx, xref, w_px, h_px)
-                if eff_dpi < 285.0 and key not in seen_img_keys:
-                    seen_img_keys.add(key)
-                    low_dpi.append(
-                        LowDpiIssue(
-                            page=pidx,
-                            xref=xref,
-                            width_px=w_px,
-                            height_px=h_px,
-                            width_in=round(w_in, 2),
-                            height_in=round(h_in, 2),
-                            effective_dpi=round(eff_dpi, 1),
-                            severity="critical" if eff_dpi < 180.0 else "warning",
-                        )
-                    )
+            low_dpi.extend(_page_low_dpi_issues(page, pidx))
 
     measurements = []
     max_tac, p999_tac, pct_over, tac_method, blk_txt, rich_blk, k100 = _measure_tac_and_swatches(
@@ -783,7 +759,7 @@ def inspect_pdf(
         warnings.append(f"Metadata reveals Canva (Creator='{creator}').")
     if low_dpi:
         warnings.append(
-            f"{len(low_dpi)} placed image(s) below 300 DPI (lowest: {min(x.effective_dpi for x in low_dpi):.1f} DPI on page {min(low_dpi, key=lambda x: x.effective_dpi).page})."
+            f"{len(low_dpi)} placed image(s) below 285 DPI (lowest: {min(x.effective_dpi for x in low_dpi):.1f} DPI on page {min(low_dpi, key=lambda x: x.effective_dpi).page})."
         )
 
     return PreflightReport(
@@ -831,40 +807,38 @@ def inspect_pdf(
     )
 
 
+def placed_image_metrics(info: dict):
+    """Measure the two image axes before rounding, even for rotated placements."""
+    a, b, c, d, _, _ = info["transform"]
+    width, height = math.hypot(a, b) / 72, math.hypot(c, d) / 72
+    x, y = info["width"], info["height"]
+    if not (math.isfinite(width) and math.isfinite(height)):
+        raise ValueError("Invalid image dimensions.")
+    if min(x, y) <= 16 or min(width, height) < 0.25:
+        return None
+    return x, y, width, height, min(x / width, y / height)
+
+
+def _page_low_dpi_issues(page, page_no: int):
+    # A shared xref can be placed multiple times at different print sizes.
+    for index, info in enumerate(page.get_image_info(xrefs=True), 1):
+        metrics = placed_image_metrics(info)
+        if metrics is None:
+            continue
+        x, y, width, height, dpi = metrics
+        if dpi < 285:
+            yield LowDpiIssue(
+                page=page_no, image_index=index, xref=int(info.get("xref", 0)),
+                width_px=x, height_px=y, width_in=round(width, 3), height_in=round(height, 3),
+                effective_dpi=round(dpi, 2), severity="critical" if dpi < 180 else "warning",
+                target_width_px=math.ceil(width * 300), target_height_px=math.ceil(height * 300),
+            )
+
+
 def _collect_low_dpi_issues(pdf_path: Path) -> list[dict[str, Any]]:
-    """Collect genuine placed raster images below 285 effective DPI (ignoring <=0.25in bleed strips)."""
-    issues: list[dict[str, Any]] = []
-    seen: set[tuple[int, int, int, int]] = set()
     with fitz.open(pdf_path) as doc:
-        for pidx, page in enumerate(doc, start=1):
-            for info in page.get_image_info(xrefs=True):
-                bbox = info.get("bbox")
-                w_px = int(info.get("width", 0))
-                h_px = int(info.get("height", 0))
-                xref = int(info.get("xref", 0))
-                if not bbox or w_px <= 16 or h_px <= 16:
-                    continue
-                w_in = (bbox[2] - bbox[0]) / 72.0
-                h_in = (bbox[3] - bbox[1]) / 72.0
-                if w_in < 0.25 or h_in < 0.25:
-                    continue
-                eff_dpi = min(w_px / w_in, h_px / h_in)
-                key = (pidx, xref, w_px, h_px)
-                if eff_dpi < 285.0 and key not in seen:
-                    seen.add(key)
-                    issues.append(
-                        {
-                            "page": pidx,
-                            "xref": xref,
-                            "width_px": w_px,
-                            "height_px": h_px,
-                            "width_in": round(w_in, 2),
-                            "height_in": round(h_in, 2),
-                            "effective_dpi": round(eff_dpi, 1),
-                            "severity": "critical" if eff_dpi < 180.0 else "warning",
-                        }
-                    )
-    return issues
+        return [asdict(issue) for n, page in enumerate(doc, 1)
+                for issue in _page_low_dpi_issues(page, n)]
 
 
 class _CmykInkLimiter:

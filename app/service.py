@@ -185,7 +185,7 @@ def summarize_issues(report: dict[str, Any]) -> dict[str, Any]:
         "low_dpi_count": len(low_dpi),
         "critical_dpi": {"count": len(critical), "page": worst["page"],
                          "dpi": worst["effective_dpi"]} if worst else None,
-        "low_dpi_images": low_dpi[:10],
+        "low_dpi_images": low_dpi,
         "errors": errors,
         "warnings": warnings,
         "defect_count": len(errors),

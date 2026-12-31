@@ -7,6 +7,7 @@ from pathlib import Path
 import pymupdf as fitz
 
 from app.service import validate_pdf_file
+from preflight_engine import placed_image_metrics
 
 MAX_PAGES = 500
 MAX_PLACEMENTS = 50000
@@ -39,15 +40,14 @@ def scan(path: Path, max_side: float, max_area: float) -> dict:
                 seen += 1
                 if seen > MAX_PLACEMENTS:
                     return {"error": "Too many images. Check smaller sections."}
-                a, b, c, d, _, _ = image["transform"]
-                width, height = math.hypot(a, b) / 72, math.hypot(c, d) / 72
-                x, y = image["width"], image["height"]
-                if not (math.isfinite(width) and math.isfinite(height)):
-                    return {"error": "Invalid image dimensions."}
-                if min(x, y) <= 16 or min(width, height) < 0.25:
+                try:
+                    metrics = placed_image_metrics(image)
+                except ValueError as exc:
+                    return {"error": str(exc)}
+                if metrics is None:
                     continue
                 checked += 1
-                dpi = min(x / width, y / height)
+                x, y, width, height, dpi = metrics
                 if dpi < 285:
                     issues.append([page_no, index, x, y, round(width, 3), round(height, 3),
                                    round(dpi, 2), math.ceil(300 * width), math.ceil(300 * height)])

@@ -1,5 +1,4 @@
 {% set cn = lang == 'zh' %}
-<link rel="stylesheet" href="/static/dpi-scan.css?v=500a">
 <section id="dpi-scan" class="tool-shell" aria-labelledby="ds-title" data-mb="{{ max_upload_mb }}">
   <div class="ds-row">
     <h2 id="ds-title">{{ '全书图片 DPI 检测' if cn else 'Check image DPI across your book' }}</h2>
@@ -19,21 +18,8 @@
     </div>
   </form>
   <p id="ds-status" role="status" aria-live="polite"></p>
-  <div id="ds-results" hidden>
-    <div class="ds-row"><h3 id="ds-heading" tabindex="-1"></h3>
-      <button type="button" class="btn-ghost" id="ds-csv">{{ '下载全部明细 CSV' if cn else 'Download all findings (CSV)' }}</button>
-    </div>
-    <table>
-      <thead><tr>{% for column in (['页 / 图','有效 DPI','像素 / 英寸','300 DPI 所需像素'] if cn else ['Page / image','Effective DPI','Pixels / inches','Pixels for 300 DPI']) %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
-      <tbody id="ds-rows"></tbody>
-    </table>
-    <div id="ds-pages" class="ds-row">
-      <button type="button" id="ds-prev" class="btn-ghost">{{ '上一页' if cn else 'Prev' }}</button>
-      <span id="ds-range" aria-live="polite"></span>
-      <button type="button" id="ds-next" class="btn-ghost">{{ '下一页' if cn else 'Next' }}</button>
-    </div>
-  </div>
+  {% with prefix="ds" %}{% include "_dpi_results.html" %}{% endwith %}
   <small>{{ '按 PDF 顺序从第 1 页计数，含空白页。每次放置单独计数。跳过任一边不超过 16 像素或小于 0.25 英寸的图片。只查图片分辨率，不检查文字、矢量或印刷合规性。' if cn else 'PDF pages start at 1, including blanks. Repeated placements count separately. Images with either side ≤16 pixels or under 0.25 in are skipped. This scan checks raster resolution only, not text, vectors or print approval.' }}</small>
 </section>
-<script defer src="/static/dpi-scan.js?v=500a"></script>
+<script defer src="/static/dpi-scan.js?v=full1"></script>
 <h2 class="ds-full">{{ '完整印前检查' if cn else 'Full PDF preflight' }} · {{ max_pages }}{{ ' 页以内' if cn else ' pages max' }}</h2>

@@ -190,7 +190,7 @@ def _public_job_view(job: dict[str, Any], token: str) -> dict[str, Any]:
         "pre_inspect": pre_summary,
         "layout_review": (job.get("inspect_json") or {}).get("layout_review"),
         "post_inspect": post_summary,
-        "source_low_dpi_warnings": list(fix_meta.get("source_low_dpi_warnings") or [])[:10],
+        "source_low_dpi_warnings": list(fix_meta.get("source_low_dpi_warnings") or []),
         "download_url": (
             f"/api/jobs/{job['id']}/download?token={token}" if job["status"] == "ready" else None
         ),

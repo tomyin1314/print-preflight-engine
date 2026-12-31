@@ -1,6 +1,7 @@
 {% set canva_export = canonical_path == '/canva-to-pdf-x-1a-2001' %}
 {% set canva_book = canonical_path == '/canva-to-ingramspark-pdf-checker' %}
 {% set tool = 'pdfx' if canva_export or canva_book else (seo.tool|default('') if seo is defined else '') %}
+<link rel="stylesheet" href="/static/dpi-scan.css?v=full1">
 <section class="tool-shell" id="preflight-tool" data-tool="{{ tool }}" aria-label="{{ t.aria_tool }}">
   <div class="crop-mark tl" aria-hidden="true"></div>
   <div class="crop-mark tr" aria-hidden="true"></div>
@@ -358,6 +359,10 @@
       <p id="focus-advice"></p>
     </section>
     {% endif %}
+    <details id="dpi-detail" hidden>
+      <summary id="dpi-label"></summary>
+      {% with prefix="fd", cn=lang == 'zh' %}{% include "_dpi_results.html" %}{% endwith %}
+    </details>
     <nav id="report-nav" class="hidden" aria-label="{{ '报告导航' if cn else 'Report navigation' }}">
       <button type="button" id="report-next"></button>
       <select id="report-jump" aria-label="{{ '跳转到报告内容' if cn else 'Jump to report section' }}">

@@ -1,3 +1,45 @@
+function inkcapDpiTable(prefix, issues) {
+  const get = id => document.getElementById(prefix + "-" + id);
+  const perPage = 20;
+  let offset = 0;
+  function render() {
+    const rows = get("rows");
+    rows.replaceChildren();
+    for (const [page, index, w, h, width, height, dpi, x, y] of issues.slice(offset, offset + perPage)) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = page + " / " + index;
+      row.insertCell().textContent = dpi;
+      const size = row.insertCell();
+      size.textContent = w + " × " + h;
+      const inches = document.createElement("small");
+      inches.textContent = width + " × " + height + " in";
+      size.append(inches);
+      row.insertCell().textContent = x + " × " + y;
+    }
+    get("range").textContent = (offset + 1) + "–" + Math.min(offset + perPage, issues.length) + " / " + issues.length;
+    get("prev").disabled = !offset;
+    get("next").disabled = offset + perPage >= issues.length;
+    get("pages").hidden = issues.length <= perPage;
+  }
+  function move(step) {
+    offset += step;
+    render();
+    get("heading").focus();
+  }
+  get("prev").onclick = () => move(-perPage);
+  get("next").onclick = () => move(perPage);
+  get("csv").onclick = () => {
+    const columns = "PDF page,Image on page,Width px,Height px,Width in,Height in,Effective DPI,Width px at 300 DPI,Height px at 300 DPI";
+    const csv = [columns, ...issues.map(row => row.join(","))].join("\r\n");
+    const link = document.createElement("a");
+    link.download = "inkcap-low-dpi.csv";
+    link.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  };
+  render();
+}
+
 (function () {
   const cfg = window.INKCAP_CONFIG || {};
   const t = cfg.i18n || {};
@@ -1386,7 +1428,7 @@
         : zh("Scans and outlined text may have no font references. Review the printed appearance too.",
              "扫描件和转曲文字可能不引用字体，请另行确认印刷效果。");
     } else {
-      const images = pre.low_dpi_images || [];
+      const images = (pre.low_dpi_images || []).slice(0, 10);
       const total = pre.low_dpi_count ?? images.length;
       panel.classList.toggle("has-issues", total > 0);
       summary.textContent = total
@@ -1397,7 +1439,7 @@
         const size = i.width_in && i.height_in ? " · " + i.width_in + " × " + i.height_in + " in" : "";
         const replacement = i.width_in > 0 && i.height_in > 0
           ? zh("· Approx. pixels for 300 DPI: ", "· 300 DPI 约需 ") +
-            targetPixels(i.width_in) + " × " + targetPixels(i.height_in) + " px"
+            (i.target_width_px || targetPixels(i.width_in)) + " × " + (i.target_height_px || targetPixels(i.height_in)) + " px"
           : undefined;
         add(zh("Page " + i.page, "第 " + i.page + " 页") + " · " + i.effective_dpi + " DPI" + pixels + size, replacement);
       }
@@ -1406,6 +1448,28 @@
         zh("Aim for 300 DPI. Images under 0.25 in on either side are skipped. Images from 285 to under 300 DPI are not flagged.",
            "建议以 300 DPI 为目标。宽或高不足 0.25 英寸的图片会被跳过。285 到不足 300 DPI 的图片不会报警。");
     }
+  }
+
+  function renderDpiList(pre) {
+    const box = byId("dpi-detail");
+    const images = pre.low_dpi_images || [];
+    box.hidden = true;
+    box.open = false;
+    byId("fd-rows").replaceChildren();
+    byId("fd-prev").onclick = byId("fd-next").onclick = byId("fd-csv").onclick = null;
+    // Historic reports and samples may only contain a short summary.
+    if (!images.length || images.length !== pre.low_dpi_count || !images.every(i => i.image_index)) return;
+    const rows = images.map(i => [
+      i.page, i.image_index, i.width_px, i.height_px, i.width_in, i.height_in,
+      i.effective_dpi, i.target_width_px, i.target_height_px
+    ]);
+    if (!rows.every(row => row.every(Number.isFinite))) return;
+    byId("dpi-label").textContent = zh("All placements below 285 DPI", "低于 285 DPI 的全部图片位置") +
+      " (" + rows.length + ") · " + zh("View or export CSV", "查看或导出 CSV");
+    byId("fd-heading").textContent = zh("Original PDF · each placement counts separately", "原始 PDF · 同一图片多次放置分别计数");
+    inkcapDpiTable("fd", rows);
+    byId("fd-results").hidden = false;
+    box.hidden = false;
   }
 
   function renderMetrics(pre) {
@@ -1466,6 +1530,7 @@
 
     renderFindings(pre);
     renderMetrics(pre);
+    renderDpiList(pre);
     renderFocusScan(pre);
     if (luluSize) updateLuluSize();
     if (mixamInk) showMixamInk(pre);
@@ -1483,7 +1548,7 @@
 
     const warnItems = (pre.warnings || []).map(translateIssue);
     if (pre.low_dpi_images && pre.low_dpi_images.length) {
-      pre.low_dpi_images.forEach((img) => {
+      pre.low_dpi_images.slice(0, 10).forEach((img) => {
         warnItems.push(fmt(t.low_dpi_tpl || 'Page {page}: image is {dpi} DPI ({wpx}×{hpx}px at {win}"×{hin}") — below 285 DPI.', {
           page: img.page,
           dpi: img.effective_dpi,
@@ -1615,7 +1680,7 @@
     if (readyLowDpiNote && readyLowDpiList) {
       const dpiItems = (sourceLowDpi && sourceLowDpi.length) ? sourceLowDpi : (pre.low_dpi_images || []);
       if (dpiItems.length) {
-        readyLowDpiList.innerHTML = dpiItems.map((img) => `<li>${esc(fmt(t.low_dpi_tpl || 'Page {page}: image is {dpi} DPI ({wpx}×{hpx}px at {win}"×{hin}") — below 285 DPI.', {
+        readyLowDpiList.innerHTML = dpiItems.slice(0, 10).map((img) => `<li>${esc(fmt(t.low_dpi_tpl || 'Page {page}: image is {dpi} DPI ({wpx}×{hpx}px at {win}"×{hin}") — below 285 DPI.', {
           page: img.page,
           dpi: img.effective_dpi,
           wpx: img.width_px,

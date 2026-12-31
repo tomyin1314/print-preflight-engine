@@ -4,8 +4,8 @@
   const zh = document.documentElement.lang.startsWith("zh");
   const tr = (en, cn) => zh ? cn : en;
   const picker = get("file"), drop = get("drop"), run = get("run"), reset = get("reset");
-  const title = get("name").textContent, limit = Number(root.dataset.mb), perPage = 20;
-  let file, active, issues = [], offset = 0;
+  const title = get("name").textContent, limit = Number(root.dataset.mb);
+  let file, active, issues = [];
   function message(text, error = false) {
     get("status").classList.toggle("error", error);
     get("status").textContent = text;
@@ -17,6 +17,7 @@
     issues = [];
     get("results").hidden = true;
     get("rows").replaceChildren();
+    get("prev").onclick = get("next").onclick = get("csv").onclick = null;
     picker.value = "";
     get("name").textContent = next ? next.name : title;
     reset.hidden = !next;
@@ -33,41 +34,6 @@
     choose(e.dataTransfer.files[0]);
   };
   reset.onclick = () => { choose(null); picker.focus(); };
-  function render() {
-    const rows = get("rows");
-    rows.replaceChildren();
-    for (const [page, index, w, h, width, height, dpi, x, y] of issues.slice(offset, offset + perPage)) {
-      const row = rows.insertRow();
-      row.insertCell().textContent = page + " / " + index;
-      row.insertCell().textContent = dpi;
-      const size = row.insertCell();
-      size.textContent = w + " × " + h;
-      const inches = document.createElement("small");
-      inches.textContent = width + " × " + height + " in";
-      size.append(inches);
-      row.insertCell().textContent = x + " × " + y;
-    }
-    get("range").textContent = (offset + 1) + "–" + Math.min(offset + perPage, issues.length) + " / " + issues.length;
-    get("prev").disabled = !offset;
-    get("next").disabled = offset + perPage >= issues.length;
-    get("pages").hidden = issues.length <= perPage;
-  }
-  function move(step) {
-    offset += step;
-    render();
-    get("heading").focus();
-  }
-  get("prev").onclick = () => move(-perPage);
-  get("next").onclick = () => move(perPage);
-  get("csv").onclick = () => {
-    const columns = "PDF page,Image on page,Width px,Height px,Width in,Height in,Effective DPI,Width px at 300 DPI,Height px at 300 DPI";
-    const csv = [columns, ...issues.map(row => row.join(","))].join("\r\n");
-    const link = document.createElement("a");
-    link.download = "inkcap-low-dpi.csv";
-    link.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-  };
   get("form").onsubmit = async event => {
     event.preventDefault();
     if (!file || active || run.disabled) return;
@@ -98,8 +64,7 @@
       if (issues.length) {
         get("heading").textContent = tr("Below 285 DPI · "+issues.length, "低于 285 DPI · "+issues.length+" 处");
         get("results").hidden = false;
-        offset = 0;
-        render();
+        inkcapDpiTable("ds", issues);
       }
     } catch (err) {
       if (active !== controller) return;

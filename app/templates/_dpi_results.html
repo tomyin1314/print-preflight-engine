@@ -1,0 +1,14 @@
+  <div id="{{ prefix }}-results" hidden>
+    <div class="ds-row"><h3 id="{{ prefix }}-heading" tabindex="-1"></h3>
+      <button type="button" class="btn-ghost" id="{{ prefix }}-csv">{{ '下载全部明细 CSV' if cn else 'Download all findings (CSV)' }}</button>
+    </div>
+    <table>
+      <thead><tr>{% for column in (['页 / 图','有效 DPI','像素 / 英寸','300 DPI 所需像素'] if cn else ['Page / image','Effective DPI','Pixels / inches','Pixels for 300 DPI']) %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody id="{{ prefix }}-rows"></tbody>
+    </table>
+    <div id="{{ prefix }}-pages" class="ds-row">
+      <button type="button" id="{{ prefix }}-prev" class="btn-ghost">{{ '上一页' if cn else 'Prev' }}</button>
+      <span id="{{ prefix }}-range" aria-live="polite"></span>
+      <button type="button" id="{{ prefix }}-next" class="btn-ghost">{{ '下一页' if cn else 'Next' }}</button>
+    </div>
+  </div>
