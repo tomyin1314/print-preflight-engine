@@ -1896,6 +1896,31 @@ def test_lulu_bleed_checker_routes_and_attribution(tmp_path):
         assert upload_touch(json.dumps({"landing": path}))["landing"] == path
 
 
+def test_map_proof_and_lulu_warning_paths(tmp_path):
+    from app.i18n import SEO_COPY
+
+    with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
+        for suffix in ("", "?lang=zh"):
+            client.cookies.clear()
+            atlas = client.get("/drivethrurpg-ink-coverage-checker" + suffix).raise_for_status().text
+            assert atlas.count('id="show-ink"') == 1
+            assert "309.8%" in atlas and "226.3%" in atlas
+            for asset in ("atlas-before.jpg", "atlas-after.jpg", "atlas-mask.png"):
+                assert client.get("/static/print-study/" + asset).raise_for_status().content
+            lulu = client.get("/lulu-white-bleed-margin-checker" + suffix).raise_for_status().text
+            target = "/flatten-pdf-transparency-keep-text" + suffix
+            assert f'href="{target}#lulu-transparency"' in lulu
+            warning = client.get(target).raise_for_status().text
+            assert warning.count('id="lulu-transparency"') == 1
+            assert warning.count('name="lulu-proof"') == 3
+            assert ("无需付费修复" if suffix else "does not require a paid fix") in warning
+            assert 'href="#study-title"' in warning
+            for slug, html in [("ingramspark-black-text-checker", atlas), ("pdf-dpi-checker", atlas),
+                               ("lulu-white-bleed-margin-checker", warning), ("pdf-font-embedding-checker", warning)]:
+                assert slug in SEO_COPY["en"] and f'href="/{slug}{suffix}"' in html
+            assert 'id="map-ink"' not in warning and 'id="lulu-transparency"' not in atlas
+
+
 def test_drivethru_ink_checker_keeps_dimensions_and_tracks_landing(tmp_path):
     path = "/drivethrurpg-ink-coverage-checker"
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:

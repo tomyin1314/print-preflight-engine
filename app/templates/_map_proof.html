@@ -1,0 +1,29 @@
+{% set cn = lang == 'zh' %}
+<section id="map-ink" class="benchmark-section study book-proof" aria-labelledby="map-heading">
+  <h2 id="map-heading">{{ 'DriveThruRPG 地图超墨，先看哪些位置？' if cn else 'Where does this DriveThruRPG map exceed 240% ink?' }}</h2>
+  <p>{{ '查看房间阴影、立柱和楼梯。切换橙色标记，再对照转换稿里的细网格、图例和房间编号。' if cn else 'Look at the room shadows, pillars and stairs. Toggle the orange overlay, then compare the thin grid lines, legend and room numbers in the converted map.' }}</p>
+  <label class="ink-switch"><input id="show-ink" type="checkbox" checked>
+    {{ '标出原稿中超过 240% 的区域' if cn else 'Highlight ink over 240% on the original' }}</label>
+  <div class="study-pair">
+    {% for stage, title, value in [('before','原稿' if cn else 'Original','309.8%'),('after','转换后' if cn else 'Converted','226.3%')] %}
+    <figure>
+      <figcaption><strong>{{ title }} · {{ '峰值墨量' if cn else 'Peak ink' }} {{ value }}</strong></figcaption>
+      <div class="book-sheet">
+        <img src="/static/print-study/atlas-{{ stage }}.jpg" width="720" height="540" loading="lazy"
+          alt="{{ title }} · {{ '洞窟地图，带编号的房间与细线网格' if cn else 'Cavern map with numbered rooms and a fine grid' }}">
+      </div>
+    </figure>
+    {% endfor %}
+  </div>
+  <p><strong>10 × 7.5 in</strong> · {{ '自制彩色图书内页样稿，按 100 DPI 采样。转换前后页面尺寸和提取的文字一致。屏幕预览无法代替实物打样。' if cn else 'Original color book sample measured at 100 DPI. Page size and extracted text matched after conversion. Check the fine detail on a printed proof.' }}</p>
+  <details class="study-method">
+    <summary>{{ '只改小字，能解决整页超墨吗？' if cn else 'Will changing the small type fix a high ink reading?' }}</summary>
+    <p>{{ '这张地图的暗部也超限。先在源文件减淡阴影，再检查文字。DriveThru 对彩色图书建议总墨量不超过 240%，24 磅及以下的黑字只用黑版。不要将此图书规格套用到卡牌。' if cn else 'The shadows in this map also exceed the limit. Lighten dark fills in the source, then check the type. For color books, DriveThru specifies a 240% ink limit and black ink alone for black text at 24 pt or smaller. Check card specifications separately.' }}</p>
+    <a href="https://help.drivethrupartners.com/hc/en-us/articles/12780800178583-Quick-Specifications-for-Print-Books">{{ 'DriveThru 图书印刷规格' if cn else 'DriveThru print book specifications' }} ↗</a>
+  </details>
+  <p class="study-links">
+    <a href="#preflight-tool">{{ '检查我的地图' if cn else 'Check my map' }} ↑</a>
+    <a href="/ingramspark-black-text-checker{{ lang_suffix }}">{{ '检查黑字与细线' if cn else 'Check black type and thin lines' }}</a>
+    <a href="/pdf-dpi-checker{{ lang_suffix }}">{{ '定位低清插图' if cn else 'Find low-resolution artwork' }}</a>
+  </p>
+</section>

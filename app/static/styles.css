@@ -337,14 +337,16 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 /* PDF study and selectable-text examples */
 .book-proof { scroll-margin-top: 80px; }
 .book-sheet { position: relative; max-width: 285px; margin: auto; }
-#cover-ink .book-sheet { max-width: none; }
+#cover-ink .book-sheet, #map-ink .book-sheet { max-width: none; }
+#map-ink { --proof-mask: url("print-study/atlas-mask.png"); }
+#lulu-transparency { scroll-margin-top: 80px; }
 .book-sheet img { border: 1px solid var(--border); box-sizing: border-box; }
 .ink-switch { display: flex; align-items: center; gap: 9px; width: fit-content; margin: 0 0 14px;
   padding: 9px 12px; cursor: pointer; background: #fff1df; color: #783a15; font-weight: 600; border-radius: 7px; }
 .ink-switch input { width: 18px; height: 18px; flex: none; accent-color: #b64210; }
-#cover-ink:has(#show-ink:checked) figure:first-child .book-sheet::after {
+.book-proof:has(#show-ink:checked) figure:first-child .book-sheet::after {
   content: ""; position: absolute; inset: 1px; background: #ff571c; opacity: .8;
-  mask: url("print-study/tide-mask.png") center / 100% 100% no-repeat;
+  mask: var(--proof-mask, url("print-study/tide-mask.png")) center / 100% 100% no-repeat;
   mask-mode: luminance;
 }
 

@@ -1,0 +1,29 @@
+{% set cn = lang == 'zh' %}
+<section id="lulu-transparency" class="resolution-card book-proof" aria-labelledby="lulu-warning-title">
+  <h2 id="lulu-warning-title">{{ 'Lulu 提示透明效果，还能继续提交吗？' if cn else 'Can I continue after a Lulu transparency warning?' }}</h2>
+  <strong>{{ '只有这条建议时，可以继续。' if cn else 'Yes, if this is the only warning.' }}</strong>
+  {{ 'Lulu 将可能存在透明元素列为建议项。先看校样，这条提示本身无需付费修复。' if cn else 'Lulu flags possible transparency as a suggestion. Review the proof before changing the file. This warning alone does not require a paid fix.' }}
+  {% for heading, advice in [
+    ('预览正常' if cn else 'The proof looks right',
+     '保留可编辑的原稿。核对照片边缘、半透明底色和小字，若没有其他阻止提交的错误，可继续打样。' if cn else 'Keep the editable original. Inspect photo edges, tinted panels and small print. If nothing else blocks submission, you can order a proof.'),
+    ('出现黑框、阴影变色或小字模糊' if cn else 'I see black boxes, shifted shadows or blurry type',
+     '复制一页有问题的源稿，把文字移到透明图层上方。分别导出原版和展平版，比较同一位置并搜索一行文字。先用下方样稿练习。' if cn else 'Duplicate the affected page and place the text above the transparent layer. Export a copy with transparency flattened. Compare the same area in both PDFs and search for one line of text. Try the example below.'),
+    ('另有阻止上传的错误' if cn else 'Lulu still blocks the upload',
+     '先核对另列的错误信息。尺寸不符、字体未嵌入或缺少出血需要分别处理。展平不会补画出血，也不会修正页宽。' if cn else 'Read the separate error first. Check page size, font embedding and bleed individually. Flattening cannot add missing artwork or resize the page.')
+  ] %}
+  <details class="study-method" name="lulu-proof">
+    <summary>{{ heading }}</summary>
+    <p>{{ advice }}</p>
+    {% if loop.last %}
+    <p class="study-links">
+      <a href="/lulu-white-bleed-margin-checker{{ lang_suffix }}">{{ '检查 Lulu 白边与出血' if cn else 'Check Lulu margins and bleed' }}</a>
+      <a href="/pdf-font-embedding-checker{{ lang_suffix }}">{{ '检查字体嵌入' if cn else 'Check font embedding' }}</a>
+    </p>
+    {% endif %}
+  </details>
+  {% endfor %}
+  <p class="study-links">
+    <a href="#study-title">{{ '对照两页文字样稿' if cn else 'Test the two sample pages' }} ↓</a>
+    <a href="https://help.lulu.com/en/support/solutions/articles/64000274330-common-error-messages-on-lulu-and-how-to-fix-them">{{ 'Lulu 官方错误与警告说明' if cn else 'Lulu’s error and warning guide' }} ↗</a>
+  </p>
+</section>

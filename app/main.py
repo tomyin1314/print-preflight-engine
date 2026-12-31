@@ -637,7 +637,8 @@ def create_app(
         for slug in (
             "pdf-dpi-checker", "canva-kdp-alternating-bleed-zero-gutter",
             "canva-pdf-to-cmyk", "fix-ingramspark-icc-profile-rejected",
-            "fix-ingramspark-240-ink-limit",
+            "fix-ingramspark-240-ink-limit", "drivethrurpg-ink-coverage-checker",
+            "lulu-white-bleed-margin-checker",
             "remove-crop-marks-from-pdf", "flatten-pdf-transparency-keep-text",
         ):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-31"

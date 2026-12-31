@@ -114,6 +114,13 @@
   {% if seo.slug == 'fix-ingramspark-240-ink-limit' %}
   <a class="study-cta" href="#cover-ink">{{ '看整封实测 · 309.8% → 226.3%' if lang == 'zh' else 'See the cover test · 309.8% → 226.3%' }} ↓</a>
   {% endif %}
+  {% if seo.slug == 'drivethrurpg-ink-coverage-checker' %}
+  <a class="study-cta" href="#map-ink">{{ '查看地图暗部实测' if lang == 'zh' else 'Compare a map before and after ink reduction' }} ↓</a>
+  {% elif seo.study == 'layers' %}
+  <p class="study-links"><a href="#lulu-transparency">{{ '收到 Lulu 透明度警告？' if lang == 'zh' else 'Did Lulu flag transparency in your PDF?' }} ↓</a></p>
+  {% elif seo.slug == 'lulu-white-bleed-margin-checker' %}
+  <p class="study-links"><a href="/flatten-pdf-transparency-keep-text{{ lang_suffix }}#lulu-transparency">{{ '另有透明度警告？查看 Lulu 处理建议' if lang == 'zh' else 'Also seeing a Lulu transparency warning?' }} →</a></p>
+  {% endif %}
   {% if seo.study %}<a class="study-cta" href="#preflight-tool">{{ '免费检查我的 PDF' if lang == 'zh' else 'Check my PDF for free' }}</a>{% endif %}
   {% if seo.slug in ('fix-ingramspark-icc-profile-rejected', 'ingramspark-pdf-rejection-checker') %}
   <nav class="issue-links" aria-label="{{ '根据手头的文件选择' if lang == 'zh' else 'Choose your starting point' }}">
@@ -160,6 +167,7 @@
 {% if seo.slug in ('canva-300-dpi-checker','fix-ingramspark-icc-profile-rejected') %}
 {% include "_dpi_details.html" %}
 {% endif %}
+{% if seo.study == 'layers' %}{% include "_lulu_warning.html" %}{% endif %}
 {% if seo.study %}{% include "_print_study.html" %}{% endif %}
 {% if seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}{% include "_gutter.html" %}{% endif %}
 {% if seo.slug == 'kdp-cover-size-checker' %}{% include "_kdp_cover.html" %}{% endif %}
@@ -184,6 +192,8 @@
 
 {% if seo.slug in ('fix-ingramspark-240-ink-limit','fix-ingramspark-icc-profile-rejected') %}
 {% include "_book_proof.html" %}
+{% elif seo.slug == 'drivethrurpg-ink-coverage-checker' %}
+{% include "_map_proof.html" %}
 {% endif %}
 {% if seo.tool == 'bleed' %}
 <section class="benchmark-section trim-chart" id="bleed-chart" aria-labelledby="chart-heading">
