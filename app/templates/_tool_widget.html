@@ -407,12 +407,14 @@
       <p id="decision" aria-live="polite"></p>
       <div id="notice-review" class="notice-results hidden"></div>
       <section id="conversion-plan" class="hidden" aria-labelledby="plan-title">
-        <div class="plan-head">
-          <h3 id="plan-title"></h3>
-          <strong>{{ price_display }} {{ '每份 · 单次' if cn else 'per PDF · one time' }}</strong>
+        <div id="plan-proof" class="hidden">
+          <p id="plan-effect"></p>
+          <button type="button" id="plan-preview" aria-describedby="plan-effect"></button>
         </div>
-        <ul id="plan-actions"></ul>
         <p id="scope-original" class="hidden"></p>
+        <h3 id="plan-title"></h3>
+        <ul id="plan-actions"></ul>
+        <p class="muted">{{ '整份转换 · 一次付费' if cn else 'Full PDF conversion · one-time fee of' }} {{ price_display }}</p>
         <p id="plan-review"></p>
         <a href="#output-options" id="scope-settings"></a>
       </section>

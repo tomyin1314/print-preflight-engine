@@ -349,7 +349,7 @@ function inkcapDpiTable(prefix, issues) {
   const pagePlatform = coverCheck || byId("interior-bleed") || cfg.defaultPreset?.startsWith("kdp_") ? "kdp" :
     (location.pathname.startsWith("/fix-ingramspark-") || byId("cb-template") || noticePanel.hasAttribute("data-resolution") ? "ingram" : "other");
   let previewFailed = false;
-  let verifiedSizePreset = null;
+  let verifiedProof = null;
   function selectedPreset() {
     if (currentJob?.status !== "inspected") return currentJob?.preset || cfg.defaultPreset;
     if (edge.value === "keep") return "no_bleed_" + colour.value;
@@ -642,7 +642,7 @@ function inkcapDpiTable(prefix, issues) {
   function clearPreview() {
     previewSequence++;
     previewFailed = false;
-    verifiedSizePreset = null;
+    verifiedProof = null;
     previewStatus.dataset.busy = "";
     comparison.replaceChildren();
     hide(comparison);
@@ -728,6 +728,19 @@ function inkcapDpiTable(prefix, issues) {
     pageList.open = false;
     show(pageList);
   }
+  function proofSummary(data, pre) {
+    const changes = [];
+    const ink = pre.tac_pages?.find(row => row.page === data.page)?.max_tac_pct;
+    if (ink != null && data.after_tac != null)
+      changes.push(zh("Peak ink ", "峰值墨量 ") + ink.toFixed(1) + "% → " + data.after_tac.toFixed(1) + "%");
+    for (const [key, label] of [["rgb", "RGB"], ["icc", zh("Object ICC", "对象 ICC")],
+                                ["transparency", zh("Live transparency", "透明项")]]) {
+      const before = data.findings_before[key], after = data.findings_after[key];
+      if (before !== after) changes.push(label + " " + before + " → " + after);
+    }
+    return [zh("Page " + data.page + " only", "仅第 " + data.page + " 页"), ...changes].join(" · ");
+  }
+
   function showComparison(data, pre) {
     const ink = pre.tac_pages?.find(r=>r.page===data.page)?.max_tac_pct;
     const original = zh("Original", "原始效果"), corrected = zh("Converted", "转换效果");
@@ -886,7 +899,7 @@ function inkcapDpiTable(prefix, issues) {
       previewStatus.textContent = "";
       showComparison(data,currentJob.pre_inspect);
       previewFailed = !data.passed;
-      verifiedSizePreset = data.passed ? selectedPreset() : null;
+      verifiedProof = data.passed ? {preset: selectedPreset(), summary: proofSummary(data, currentJob.pre_inspect)} : null;
       guidance();
     } catch (_) {
       if (seq === previewSequence) previewStatus.textContent = zh("Preview unavailable. Retry or contact support before paying.","预览暂不可用，请重试或先联系支持。");
@@ -975,12 +988,13 @@ function inkcapDpiTable(prefix, issues) {
     clearTimeout(exposureTimers.get(button));
     exposureTimers.delete(button);
   }
+  const planPreview = byId("plan-preview");
   function checkExposure() {
     if (currentJob?.status !== "inspected" || document.hidden || !currentToken) return clearExposure();
-    for (const button of [nextAction, previewButton, btnCheckout]) {
+    for (const button of [nextAction, planPreview, previewButton, btnCheckout]) {
       const event = button === btnCheckout ? "checkout_visible" : "preview_visible";
       if (milestones.has(currentJob.job_id + "/" + event) ||
-          (button === nextAction && button.dataset.target !== "preview-button") ||
+          ((button === nextAction || button === planPreview) && button.dataset.target !== "preview-button") ||
           (button === previewButton && button.disabled) || !inView(button)) {
         cancelExposure(button);
       } else if (!exposureTimers.has(button)) {
@@ -1011,11 +1025,12 @@ function inkcapDpiTable(prefix, issues) {
     target.scrollIntoView({block:"start"});
   }
   jump.onchange = () => { goToSection(jump.value); jump.value = ""; };
-  nextAction.onclick = () => {
-    if (nextAction.dataset.target === "preview-button") {
+  nextAction.onclick = planPreview.onclick = event => {
+    const target = event.currentTarget.dataset.target;
+    if (target === "preview-button") {
       goToSection("proof-area");
       if (!previewButton.disabled) previewButton.click();
-    } else goToSection(nextAction.dataset.target);
+    } else goToSection(target);
   };
 
   function reportActions({held, blocked, needsChoice, needsProof, level}) {
@@ -1048,7 +1063,7 @@ function inkcapDpiTable(prefix, issues) {
     }
     if (needsChoice) return action("output-options","Set print options","选择印刷设置");
     if (previewStatus.dataset.busy === "yes") return action("proof-area","Rendering preview…","正在生成预览…");
-    if (!verifiedSizePreset && !previewFailed && !consent.checked &&
+    if (!verifiedProof && !previewFailed && !consent.checked &&
         (level === "partial" ? !dpiConsent.checked : !optional.checked))
       return action("preview-button","Preview one page free","免费预览一页");
     if (needsProof || previewFailed) return action("proof-area","Review preview","查看修复预览");
@@ -1089,6 +1104,16 @@ function inkcapDpiTable(prefix, issues) {
     if (!showPlan) return;
     byId("plan-title").textContent = optIn ? zh("Optional conversion", "可选转换") :
       zh("What InkCap can fix", "这份 PDF 可以修复什么");
+    const reviewed = verifiedProof && verifiedProof.preset === selectedPreset();
+    const ready = nextAction.dataset.target === "preview-button" && !previewButton.disabled;
+    byId("plan-proof").classList.toggle("hidden", !reviewed && !ready);
+    planPreview.dataset.target = reviewed ? "comparison" : "preview-button";
+    planPreview.textContent = reviewed ? zh("Review this page", "查看本页对比") :
+      zh("Compare one page free", "免费对比一页修复效果");
+    byId("plan-effect").textContent = reviewed ? verifiedProof.summary :
+      colour.value === "gray" ? zh("Compare grayscale tones and text before paying.", "先看灰度层次和文字清晰度，无需付款。") :
+      pre.max_tac_pct > 240 ? zh("Compare ink levels and shadow detail before paying.", "先看墨量变化和暗部细节，无需付款。") :
+      zh("Compare colours, lettering and fine detail before paying.", "先看颜色、文字和细节变化，无需付款。");
     const steps = conversionSteps(pre);
     byId("plan-actions").replaceChildren(...steps.map(text => {
       const row = document.createElement("li");
@@ -1171,7 +1196,7 @@ function inkcapDpiTable(prefix, issues) {
     const needsTarget = available && !review && platform.value === "kdp" && part.value === "interior" && edge.value === "add";
     const wrongTarget = review && (part.value !== "interior" || edge.value !== (review.adjust ? "add" : "keep"));
     const blocked = layout.dirty || review?.blocked || wrongTarget || needsTarget;
-    const needsProof = review?.adjust && verifiedSizePreset !== selectedPreset();
+    const needsProof = review?.adjust && verifiedProof?.preset !== selectedPreset();
     const canBuy = available && !held && !blocked && !needsProof && (!review || layoutConsent.checked);
     const optIn = level === "optional" || Boolean(notice?.optional);
     if (notice && noticeReview.dataset.selection !== [platform.value,part.value].join("/")) {

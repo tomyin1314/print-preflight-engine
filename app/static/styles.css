@@ -186,9 +186,11 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 .operator { font-size:.93rem; margin:1.2rem 0; color:var(--muted); }
 .operator a { display:inline-block; }
 #conversion-plan {margin-top:14px; padding:15px 16px; border:1px solid #b9d4c6; border-radius:9px; background:#f4faf6; overflow-wrap:anywhere}
-.plan-head {display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 12px; color:#14553f}
-.plan-head h3 {font-size:1.1rem; margin:0}
-.plan-head strong {font-size:.95rem; font-variant-numeric:tabular-nums}
+#plan-title {color:#14553f; font-size:1.1rem; margin:0}
+#plan-proof {margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid #b9d4c6}
+#plan-proof p {margin:0 0 10px; color:#124832; font-weight:600}
+#plan-preview {border:none; background:#16583f; color:white; font:inherit; font-weight:600; padding:10px 16px; min-height:44px; border-radius:7px; cursor:pointer}
+#plan-preview:hover {background:#103b34}
 #plan-actions {padding:0; margin:12px 0; list-style:none}
 #plan-actions li {display:flex; gap:10px; margin:6px 0; line-height:1.45}
 #plan-actions li::before {content:"→"; font-weight:700; color:#146142}
@@ -197,7 +199,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: #f1ede4; padding
 #scope-settings {display:inline-block; margin-top:10px}
 #purpose-picker[hidden] {display:none}
 #purpose-picker p {line-height:1.4; margin:7px 0 0}
-@media(max-width:600px) {#conversion-plan {padding:12px} .plan-head h3 {font-size:1rem}}
+@media(max-width:600px) {#conversion-plan {padding:12px} #plan-title {font-size:1rem} #plan-preview {width:100%; font-size:.92rem}}
 #scope-original { color:var(--warn); }
 #local-retry[hidden] { display:none; }
 
