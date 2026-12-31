@@ -1369,7 +1369,7 @@ def test_localized_sitemap_and_issue_links(tmp_path):
                     ):
                         assert f'href="/{slug}' in links
                         academic = slug in ("research-poster-size-checker", "pdf-page-size-checker", "split-pdf-spreads")
-                        expected = "2026-12-27" if academic else "2026-12-26"
+                        expected = "2026-12-31" if slug == "pdf-dpi-checker" else ("2026-12-27" if academic else "2026-12-26")
                         assert urls[url.split("?")[0] + slug + ("?lang=zh" if url == zh else "")] == expected
                 if path in ("/", "/kdp-cover-size-checker"):
                     assert urls[url] == ("2026-12-27" if path == "/" else "2026-12-26")

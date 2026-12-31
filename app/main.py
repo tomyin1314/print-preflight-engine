@@ -633,6 +633,8 @@ def create_app(
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-26"
         for slug in ("research-poster-size-checker", "pdf-page-size-checker", "split-pdf-spreads"):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-27"
+        for slug in ("pdf-dpi-checker", "canva-kdp-alternating-bleed-zero-gutter"):
+            updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-31"
         entries = []
         for path in paths:
             for url in (path, f"{path}?lang=zh"):
@@ -776,6 +778,41 @@ def create_app(
             **context, "page": page, "preset": body.preset, "passed": bool(result.get("passed")),
         })
         return JSONResponse(result, headers={"Cache-Control":"no-store"})
+
+    @app.post("/api/dpi")
+    async def dpi_report(request: Request):
+        if request.headers.get("content-type", "").split(";")[0] != "application/pdf":
+            raise HTTPException(415, "PDF required.")
+        limit = cfg.max_upload_bytes
+        size = request.headers.get("content-length", "")
+        if size and (not size.isdecimal() or len(size) > 12 or int(size) > limit):
+            raise HTTPException(413, "File too large.")
+        ip = _req_ip_hash(request)
+        if db.count_recent_events("dpi_attempt", ip, 3600) >= cfg.rate_limit_per_hour:
+            raise HTTPException(429, "Hourly limit reached.")
+        db.log_event("dpi_attempt", client_ip_hash=ip)
+        with tempfile.TemporaryDirectory(prefix="inkcap-dpi-") as folder:
+            path = Path(folder) / "input.pdf"
+            written = 0
+            with path.open("wb") as target:
+                async for chunk in request.stream():
+                    written += len(chunk)
+                    if written > limit:
+                        raise HTTPException(413, "File too large.")
+                    target.write(chunk)
+            if not written:
+                raise HTTPException(400, "Empty PDF.")
+            try:
+                result = await service.dpi_only(path, request.is_disconnected)
+            except asyncio.TimeoutError as exc:
+                raise HTTPException(504, "Check timed out. Try a smaller section.") from exc
+            except RuntimeError as exc:
+                raise HTTPException(422, "PDF could not be scanned. Try a smaller section.") from exc
+        if "error" in result:
+            raise HTTPException(400, result["error"])
+        db.log_event("dpi_completed", client_ip_hash=ip,
+                     meta={"pages": result["pages"], "findings": len(result["issues"])})
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/inspect")
     async def inspect_upload(

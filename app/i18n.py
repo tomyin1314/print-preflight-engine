@@ -465,11 +465,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         "pdf-dpi-checker": {
             "slug": "pdf-dpi-checker",
             "tool": "dpi",
-            "title": "Free PDF DPI Checker | Find Low-Resolution Images by Page",
-            "meta_description": "Check effective image DPI at print size in your PDF. Find pages with images below 285 DPI, see their pixel dimensions and plan replacements for 300 DPI.",
+            "title": "Free PDF DPI Checker | Scan up to 500 Pages",
+            "meta_description": "Check up to 500 PDF pages for free. Find every flagged image below 285 effective DPI by page, see replacement sizes for 300 DPI and download the full CSV.",
             "eyebrow": "PDF · Image resolution",
             "h1": "Find low-resolution images in your PDF",
-            "lead": "Choose your PDF, then confirm the free upload for page numbers and effective DPI. KDP recommends at least 300 DPI. InkCap flags placed images below 285 DPI.",
+            "lead": "Scan up to 500 pages for images below 285 effective DPI. See each flagged placement and the pixels needed for 300 DPI.",
             "default_preset": "no_bleed_cmyk",
             "steps": "How to fix a low-resolution image",
             "why_rejected": [
@@ -1385,11 +1385,11 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
         "pdf-dpi-checker": {
             "slug": "pdf-dpi-checker",
             "tool": "dpi",
-            "title": "PDF 图片 DPI 检测｜免费定位低清图片页码 | InkCap",
-            "meta_description": "按印刷尺寸检查 PDF 内图片的有效 DPI，显示低于 285 DPI 的图片、所在页码及像素尺寸，帮助按 300 DPI 准备替换原图。",
+            "title": "免费 PDF 图片 DPI 检测｜最多 500 页 | InkCap",
+            "meta_description": "免费检测最多 500 页 PDF，列出低于 285 DPI 的图片、页码和达到 300 DPI 所需像素，支持下载完整 CSV 清单。",
             "eyebrow": "PDF · 图片清晰度",
             "h1": "找出 PDF 中的低清图片",
-            "lead": "选择文件并确认上传后，免费查看图片页码及有效 DPI。KDP 建议至少 300 DPI，InkCap 对低于 285 DPI 的图片报警。",
+            "lead": "一次检查最多 500 页，定位有效分辨率低于 285 DPI 的图片，并查看达到 300 DPI 所需的像素尺寸。",
             "default_preset": "no_bleed_cmyk",
             "steps": "怎样处理低清图片",
             "why_rejected": [

@@ -287,6 +287,29 @@ class PreflightService:
         finally:
             result_path.unlink(missing_ok=True)
 
+    async def dpi_only(self, path: Path, disconnected: Callable) -> dict[str, Any]:
+        result = path.with_suffix(".json")
+        payload = dict(mode="dpi", input_pdf=str(path), result_json_path=str(result),
+                       max_side=self.settings.max_page_dim_in, max_area=self.settings.max_page_area_sq_in)
+
+        async def scan():
+            async with self._semaphore:
+                return await self._run_worker(payload, result, min(30, self.settings.inspect_timeout_sec))
+
+        task = asyncio.create_task(scan())
+        try:
+            for _ in range(90):
+                done, _ = await asyncio.wait([task], timeout=0.5)
+                if done:
+                    return task.result()
+                if await disconnected():
+                    raise asyncio.TimeoutError
+            raise asyncio.TimeoutError
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
     async def run_inspect(self, pdf_path: Path, *, color_scan: bool = False) -> dict[str, Any]:
         gs_exe = self._resolve_gs_bin()
         async with self._semaphore:

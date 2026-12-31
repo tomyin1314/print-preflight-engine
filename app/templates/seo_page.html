@@ -6,6 +6,15 @@
     <li>{{ item }}</li>
     {% endfor %}
   </ol>
+  {% if seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}
+  <aside id="kdp-layout-help" aria-labelledby="kdp-layout-heading" style="border-left:3px solid #347456;background:#f1f6ef;padding:16px 20px;margin:18px 0;overflow-wrap:anywhere">
+    <h3 id="kdp-layout-heading" style="margin:0;font:700 1.15rem/1.35 var(--serif)">{{ '需要排版师帮你移动文字？' if lang == 'zh' else 'Need a formatter to move the text for you?' }}</h3>
+    <p style="margin:8px 0">{{ 'Clean Page Press 是独立排版服务商。你可以把内页文件和 KDP 退稿邮件发给他们，先获得免费诊断。' if lang == 'zh' else 'Clean Page Press is an independent formatting service. Send them your interior file and KDP’s rejection email for a free diagnosis.' }}</p>
+    <p style="margin:8px 0">{{ '如果文件其他部分正常，修复退稿邮件列出的页边距或装订边距问题为每份 49 美元，仅限邮件点名的问题。收到文件和邮件后，预计 3 个工作日完成。' if lang == 'zh' else 'If the rest of the file is fine, $49 per file covers only the margin or gutter issues KDP listed. Allow 3 business days once they have both the file and the email.' }}</p>
+    <a href="https://cleanpagepress.com/kdp-rejected-file-fix/#diagnosis-form" target="_blank" rel="noopener noreferrer" style="font-weight:650;color:#185942;text-underline-offset:3px">{{ '到 Clean Page Press 申请免费诊断' if lang == 'zh' else 'Request a free diagnosis at Clean Page Press' }} ↗</a>
+    <small style="display:block;color:var(--muted);margin-top:8px">{{ '由你在对方网站自行提交，InkCap 不会转交你的文件或邮箱。' if lang == 'zh' else 'You choose what to share on their site. InkCap won’t send your file or email address.' }}</small>
+  </aside>
+  {% endif %}
 {% endset %}
 {% set canva_export = seo.slug == 'canva-to-pdf-x-1a-2001' %}
 {% set print_check = seo.tool in ('pdfx','cmyk','size') %}
@@ -86,6 +95,8 @@
   </p>
   {% elif seo.slug in ('canva-300-dpi-checker','ingramspark-low-resolution-images') %}
   <p class="seo-price">{{ '免费检测。可选 PDF/X 转换每份 ' if lang == 'zh' else 'Free check. Optional PDF/X conversion costs ' }}{{ price_display }}{{ '，无法补回缺失的细节。' if lang == 'zh' else ' per file and cannot restore missing detail.' }}</p>
+  {% elif seo.tool == 'dpi' %}
+  <p class="seo-price">{{ '免费检测 · 分页查看全部低清图片 · 下载 CSV' if lang == 'zh' else 'Free check · All low-DPI findings by page · CSV download' }}</p>
   {% elif seo.tool %}
   <p class="seo-price">{{ '免费检查 · 可选 PDF/X-1a 转换每份 ' if lang == 'zh' else 'Free check · Optional PDF/X-1a conversion ' }}{{ price_display }}{{ '' if lang == 'zh' else ' per file' }}</p>
   {% elif seo.slug == 'canva-kdp-alternating-bleed-zero-gutter' %}
@@ -160,6 +171,7 @@
 {% elif seo.editor %}
 {% include "_page_editor.html" %}
 {% else %}
+{% if seo.tool == 'dpi' %}{% include "_dpi_scan.html" %}{% endif %}
 {% include "_tool_widget.html" %}
 {% endif %}
 

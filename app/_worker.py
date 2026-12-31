@@ -29,6 +29,13 @@ def main() -> None:
     sample_pages = int(req.get("tac_sample_pages", 0))
     tac_dpi = int(req.get("tac_dpi", 100))
 
+    if mode == "dpi":
+        from app.dpi_scan import limit_worker_memory, scan
+        limit_worker_memory()
+        data = scan(Path(req["input_pdf"]), req["max_side"], req["max_area"])
+        result_path.write_text(json.dumps(data), encoding="utf-8")
+        return
+
     if mode == "layout":
         from app.layout import check
         result = check(req["input_pdf"], **req["spec"])
