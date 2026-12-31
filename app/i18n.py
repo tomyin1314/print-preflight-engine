@@ -260,6 +260,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 }
             ]
         },
+        "canva-pdf-to-cmyk": {
+            "slug": "canva-pdf-to-cmyk",
+            "tool": "cmyk",
+            "title": "Canva PDF Still RGB? Check & Convert to CMYK for Print",
+            "meta_description": "Check your Canva PDF Print file for RGB and mixed colors. See affected pages, preview a page if eligible and decide whether you need CMYK conversion.",
+            "eyebrow": "Canva PDF Print · Color check",
+            "h1": "Does your Canva PDF need CMYK conversion?",
+            "lead": "Find RGB artwork and mixed colors by page. If your printer accepts RGB or you can export CMYK from Canva, you may be ready to print without paying for conversion.",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "How to check a Canva PDF before sending it to print",
+            "why_rejected": [
+                "Export PDF Print from Canva. Choose CMYK if available and required. Check the exported PDF, since the colors on your screen cannot tell you which color spaces the file uses.",
+                "Choose the file to check its dimensions on your device. Confirm upload for the color report. In the sample above, page 1 uses both RGB and CMYK. Page 2 contains RGB and an ICC profile.",
+                "Review the flagged pages against the print brief. If you need PDF/X-1a and the file qualifies, preview one page for free. Compare bright colors, shadows and small type before ordering the full file."
+            ],
+            "faqs": [
+                {
+                    "q": "Can I get a print PDF if Canva only offers RGB?",
+                    "a": "Ask whether the shop converts RGB for its press. If it does, send the PDF Print export and request a proof. If it needs CMYK, ask which output profile and PDF standard it accepts."
+                },
+                {
+                    "q": "Why does my Canva PDF still show ICC after a CMYK export?",
+                    "a": "A CMYK image can carry an ICC profile too. Look for RGB separately in the report. If you see only an ICC warning, check the printer’s rules for embedded profiles."
+                },
+                {
+                    "q": "Can InkCap match a custom press profile or brand color?",
+                    "a": "InkCap uses preset conversion profiles. You cannot supply a custom ICC file. For critical colors, ask your printer for a physical proof on the intended paper."
+                }
+            ]
+        },
         "pdf-cmyk-checker": {
             "slug": "pdf-cmyk-checker",
             "tool": "cmyk",
@@ -1185,6 +1215,36 @@ SEO_COPY: dict[str, dict[str, dict[str, Any]]] = {
                 {
                     "q": "转换能解决所有印刷问题吗？",
                     "a": "缺字、图片模糊和排版错误可能需要回到源文件处理。请与印厂核对最终样张。"
+                }
+            ]
+        },
+        "canva-pdf-to-cmyk": {
+            "slug": "canva-pdf-to-cmyk",
+            "tool": "cmyk",
+            "title": "Canva PDF 还有 RGB？免费查颜色，按印厂要求转 CMYK",
+            "meta_description": "逐页检查 Canva 印刷版 PDF 中的 RGB、CMYK、混色和 ICC 配置。判断能否直接重导，符合条件时免费预览一页转换效果。",
+            "eyebrow": "Canva 印刷版 PDF · 颜色检测",
+            "h1": "Canva 导出的 PDF 需要转 CMYK 吗？",
+            "lead": "逐页找出 RGB 和混色内容。如果印厂接受 RGB，或你能从 Canva 重新导出符合要求的 CMYK 文件，就可以省下转换费。",
+            "default_preset": "no_bleed_cmyk",
+            "steps": "交印前如何检查 Canva 导出的 PDF？",
+            "why_rejected": [
+                "在 Canva 选择 PDF 印刷版。印厂要求 CMYK 且导出时有该选项，就选 CMYK。仅凭屏幕颜色无法判断文件用了哪些色彩空间，请检查导出的 PDF。",
+                "选文件后先在本机核对尺寸，确认上传再查看颜色报告。以上方样稿为例，第 1 页同时使用 RGB 和 CMYK，第 2 页含有 RGB 和 ICC 配置。",
+                "对照印厂要求查看标记页。如果需要 PDF/X-1a，符合条件时可免费预览一页。先对比鲜艳色块、暗部和小字，再决定是否购买整份转换。"
+            ],
+            "faqs": [
+                {
+                    "q": "Canva 只有 RGB 选项，还能印刷吗？",
+                    "a": "先问印厂能否按印刷机要求代转 RGB。如果可以，提交 PDF 印刷版并索取样张。如果必须交 CMYK，先确认输出配置和 PDF 标准。"
+                },
+                {
+                    "q": "为什么从 Canva 导出 CMYK 后仍显示 ICC？",
+                    "a": "CMYK 图片也能携带 ICC 配置。请单独查看报告中的 RGB 项。若只有 ICC 警告，先确认印厂是否允许嵌入配置。"
+                },
+                {
+                    "q": "能用印厂指定的 ICC 文件或保证品牌色准确吗？",
+                    "a": "InkCap 使用预设配置，无法导入自定义 ICC 文件。对颜色要求严格时，请让印厂用最终纸张打样。"
                 }
             ]
         },

@@ -1,0 +1,39 @@
+{% set cn = lang == 'zh' %}
+<figure style="margin:1.25rem 0" id="crop-example">
+  <figcaption>{{ '示例 · 90 × 50 毫米名片，四边各有 3 毫米出血。虚线表示成品边界。' if cn else 'Example · A 90 × 50 mm card with 3 mm of bleed on each edge. The dashed line shows the finished edge.' }}</figcaption>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:1rem 0">
+    {% for stage, label, size in [
+      ('marks', 'Canva 原稿' if cn else 'Canva export', '含裁切标记' if cn else 'With crop marks'),
+      ('bleed', '保留出血' if cn else 'Keep bleed', '96 × 56 mm'),
+      ('trim', '裁至成品' if cn else 'Finished size', '90 × 50 mm')
+    ] %}
+    <div style="text-align:center;background:white;border:1px solid var(--border);border-radius:10px;padding:12px">
+      <svg viewBox="0 0 120 80" aria-hidden="true" style="display:block;width:100%;max-width:260px;margin:auto">
+        <defs>
+          <clipPath id="card-{{ stage }}">
+            {% if stage == 'trim' %}<rect x="15" y="15" width="90" height="50"/>
+            {% else %}<rect x="12" y="12" width="96" height="56"/>{% endif %}
+          </clipPath>
+        </defs>
+        <g clip-path="url(#card-{{ stage }})">
+          <rect width="120" height="80" fill="#f5e4c2"/>
+          <circle cx="81" cy="31" r="12" fill="#df673e"/>
+          <path d="M0 44 Q32 19 69 49 T120 38 V80 H0Z" fill="#6ba78c"/>
+          <path d="M0 55 Q30 72 71 52 T120 47 V80 H0Z" fill="#164d43"/>
+          <text x="23" y="32" font-size="9" font-family="serif" fill="#164d43">TIDE</text>
+        </g>
+        {% if stage != 'trim' %}
+        <rect x="15" y="15" width="90" height="50" fill="none" stroke="white" stroke-width="1"/>
+        <rect x="15" y="15" width="90" height="50" fill="none" stroke="#222" stroke-width=".5" stroke-dasharray="2 1.5"/>
+        {% endif %}
+        {% if stage == 'marks' %}
+        <path d="M5 15h6M15 5v6M105 5v6M109 15h6M5 65h6M15 69v6M105 69v6M109 65h6" stroke="#151515" stroke-width=".8"/>
+        {% endif %}
+      </svg>
+      <strong>{{ label }}</strong><br>{{ size }}
+    </div>
+    {% endfor %}
+  </div>
+  <p>{{ '印厂要求保留出血时，核实 BleedBox 是否含完整画面。只有要求成品尺寸时才选 TrimBox。没有可用边界就手动调整四边并逐页预览。裁切无法生成缺失的出血图案。' if cn else 'For bleed without crop marks, verify that BleedBox includes the extra artwork. Use TrimBox only for a finished-size file. If neither box is usable, set all four margins and preview every page. Cropping cannot create missing bleed.' }}</p>
+  <a href="#preflight-tool">{{ '返回裁切工具' if cn else 'Back to the crop tool' }} ↑</a>
+</figure>

@@ -33,6 +33,7 @@
     <span class="dropzone-title" id="upload-title">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v5h5 M8 14l3 3 5-6"/></svg>
       {% if tool == 'size' %}{{ '选择 PDF 查尺寸' if cn else 'Choose PDF to check' }}
+      {% elif canonical_path == '/canva-pdf-to-cmyk' %}{{ '免费检查我的 Canva PDF' if cn else 'Check my Canva PDF free' }}
       {% elif tool == 'cmyk' %}{{ '选择 PDF 查颜色' if cn else 'Choose PDF for color check' }}
       {% elif canva_export or canva_book %}{{ '选择 Canva 导出的 PDF' if cn else 'Choose a Canva PDF' }}
       {% elif tool == 'pdfx' %}{{ '选择 PDF 开始预检' if cn else 'Choose PDF to check' }}

@@ -1818,7 +1818,7 @@ def test_print_tools_in_browser(tmp_path):
             assert "Resolution" in page.inner_text("#notice-result")
             assert not uploads
             for slug, name in (("pdf-font-embedding-checker", "Helvetica"), ("pdf-dpi-checker", "150 DPI"),
-                                ("pdf-cmyk-checker", "RGB"),
+                                ("pdf-cmyk-checker", "RGB"), ("canva-pdf-to-cmyk", "RGB"),
                                 ("pdf-to-pdf-x-1a-converter", "Output intent")):
                 page.goto("https://inkcap.test/" + slug)
                 before = len(uploads)
@@ -1831,7 +1831,7 @@ def test_print_tools_in_browser(tmp_path):
                 assert name in page.inner_text("#focus-items")
                 if slug == "pdf-dpi-checker":
                     assert "600 × 300 px" in page.inner_text("#focus-items")
-                if slug == "pdf-cmyk-checker":
+                if slug in ("pdf-cmyk-checker", "canva-pdf-to-cmyk"):
                     assert page.locator("#focus-items li").filter(has_text="RGB").locator("strong").inner_text() == "Page 1"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors[:1]
@@ -1970,7 +1970,7 @@ def test_print_guides_match_visible_faqs_and_link_to_each_other(tmp_path):
     with TestClient(create_app(settings=_make_settings(tmp_path))) as client:
         for lang in ("en", "zh"):
             for slug in [*paths, "ingramspark-pdf-rejection-checker", "drivethrurpg-ink-coverage-checker",
-                         "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text"]:
+                         "inkcap-vs-printpdfx", "flatten-pdf-transparency-keep-text", "canva-pdf-to-cmyk"]:
                 response = client.get(f"/{slug}?lang={lang}")
                 assert response.status_code == 200
                 page = response.text

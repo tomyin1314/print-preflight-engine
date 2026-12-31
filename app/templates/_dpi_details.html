@@ -30,9 +30,20 @@
 <details class="resolution-card" id="icc-comparison">
   <summary>{{ 'Canva 已选 CMYK，为什么仍有 ICC 或 File Contains Curves 提示？' if cn else 'Why does a Canva CMYK export still trigger an ICC or “File Contains Curves” message?' }}</summary>
   <p>{{ 'CMYK 说明使用哪些油墨，图片仍可能带有描述颜色的 ICC 配置。核对完整通知，单独出现 Curves 不能确定存在 ICC 问题。' if cn else 'CMYK describes the ink channels. An illustration may still carry its own ICC profile. Read the complete notice. “Curves” alone does not establish an ICC issue.' }}</p>
+  <h2>{{ 'IngramSpark 退回了 Canva 文件？' if cn else 'Did IngramSpark reject a Canva PDF?' }}</h2>
+  <p>{{ '先看通知点名的是封面还是内页。分别检查两份 PDF，并核对平台是否允许继续提交。' if cn else 'Identify the cover or interior named in the notice. Check each PDF separately and see whether the notice lets you proceed.' }}</p>
+  <ul class="explain-list">
+    <li><strong>PDF Contains ICC Color Profiles</strong> — {{ '查找标记了 ICC 的页码。若只有 ICC 而没有 RGB，请先核对图片是否嵌入了 CMYK 配置。' if cn else 'Find the flagged pages. If you see ICC without RGB, check for a CMYK profile embedded in the artwork.' }}</li>
+    <li><strong>File Contains Curves</strong> — <a href="/ingramspark-pdf-rejection-checker{{ lang_suffix }}#notice-input">{{ '核对完整退稿通知' if cn else 'Check the complete rejection message' }}</a>{{ '。仅凭这一句无需购买转色。' if cn else '. This phrase alone does not call for a color conversion.' }}</li>
+    <li><strong>{{ '封面尺寸错误' if cn else 'Incorrect cover dimensions' }}</strong> — <a href="/ingramspark-cover-size-checker{{ lang_suffix }}">{{ '对照模板核对含书脊的完整封面尺寸' if cn else 'Compare the full cover and spine with the template' }}</a>{{ '。转色无法改变书脊宽度。' if cn else '. Converting colors cannot fix spine width.' }}</li>
+  </ul>
   <p>{{ '无需 Acrobat。确认上传后查看原文件报告。若可免费预览，请对照同一页的 ICC、RGB、黑色文字和暗部细节。' if cn else 'You can check without Acrobat. Confirm upload for the source report. If a free preview is available, compare the same page for ICC, RGB, black text and shadow detail.' }}</p>
   <strong>{{ '单页示例 · ICC / RGB 对象计数' if cn else 'One-page example · ICC / RGB object counts' }}</strong>
   <p>{{ '合成样稿实测 1 / 1 → 0 / 0，峰值墨量由 294.9% 降至 230.6%。仍需复检整份文件，确认颜色和实物打样。' if cn else 'On our test page, 1 / 1 became 0 / 0. Peak ink fell from 294.9% to 230.6%. Recheck the entire file and verify color on a printed proof.' }}</p>
+  <p class="study-links">
+    <a href="#preflight-tool">{{ '检查被退回的 PDF' if cn else 'Check my rejected PDF' }} ↓</a>
+    <a href="/canva-pdf-to-cmyk{{ lang_suffix }}">{{ '检查 Canva 混色页面' if cn else 'Find mixed colors in a Canva PDF' }}</a>
+  </p>
   <a href="https://www.ingramspark.com/hubfs/downloads/Print-Book-File-Guidelines.pdf">{{ 'IngramSpark 印刷文件要求' if cn else 'IngramSpark print file guidelines' }}</a>
 </details>
 {% endif %}

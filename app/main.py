@@ -400,6 +400,7 @@ def create_app(
     @app.get("/pdf-dpi-checker", response_class=HTMLResponse)
     @app.get("/pdf-to-pdf-x-1a-converter", response_class=HTMLResponse)
     @app.get("/pdf-cmyk-checker", response_class=HTMLResponse)
+    @app.get("/canva-pdf-to-cmyk", response_class=HTMLResponse)
     @app.get("/research-poster-size-checker", response_class=HTMLResponse)
     @app.get("/ingramspark-cover-size-checker", response_class=HTMLResponse)
     @app.get("/bookvault-pdf-size-checker", response_class=HTMLResponse)
@@ -587,6 +588,7 @@ def create_app(
             f"- Find low-resolution PDF images by page: {cfg.public_base_url}/pdf-dpi-checker\n"
             f"- Convert PDF to PDF/X-1a: {cfg.public_base_url}/pdf-to-pdf-x-1a-converter\n"
             f"- Check CMYK and RGB: {cfg.public_base_url}/pdf-cmyk-checker\n"
+            f"- Check Canva PDF Print for RGB before CMYK conversion: {cfg.public_base_url}/canva-pdf-to-cmyk\n"
             f"- Check research poster size: {cfg.public_base_url}/research-poster-size-checker\n"
             f"- Compare an IngramSpark cover PDF with the template dimensions locally: {cfg.public_base_url}/ingramspark-cover-size-checker\n"
             f"- Compare Bookvault paperback interior pages or a full cover with template dimensions: {cfg.public_base_url}/bookvault-pdf-size-checker\n"
@@ -619,7 +621,6 @@ def create_app(
         updated = {
             "/": "2026-12-27",
             "/kdp-cover-size-checker": "2026-12-26",
-            "/fix-ingramspark-icc-profile-rejected": "2026-12-23",
             "/pricing": "2026-12-29",
             "/?lang=zh": "2026-12-27",
             "/kdp-cover-size-checker?lang=zh": "2026-12-26",
@@ -628,12 +629,16 @@ def create_app(
         for slug in (
             "kdp-bleed-calculator", "pdf-font-embedding-checker", "pdf-dpi-checker",
             "pdf-to-pdf-x-1a-converter", "pdf-cmyk-checker",
-            "make-pdf-pages-same-size", "remove-crop-marks-from-pdf",
+            "make-pdf-pages-same-size",
         ):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-26"
         for slug in ("research-poster-size-checker", "pdf-page-size-checker", "split-pdf-spreads"):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-27"
-        for slug in ("pdf-dpi-checker", "canva-kdp-alternating-bleed-zero-gutter"):
+        for slug in (
+            "pdf-dpi-checker", "canva-kdp-alternating-bleed-zero-gutter",
+            "canva-pdf-to-cmyk", "fix-ingramspark-icc-profile-rejected",
+            "remove-crop-marks-from-pdf", "flatten-pdf-transparency-keep-text",
+        ):
             updated[f"/{slug}"] = updated[f"/{slug}?lang=zh"] = "2026-12-31"
         updated["/canva-to-pdf-x-1a-2001"] = "2026-12-31"
         entries = []
