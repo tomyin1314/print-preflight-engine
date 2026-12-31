@@ -32,11 +32,25 @@ REFERRERS = {
     "worktoolmap.com": "worktoolmap",
     "directory.colormyagenda.com": "boundleaf",
     "designsweets.co": "designsweets",
+    "saashub.com": "saashub", "dialegein.com": "dialegein",
+    "launch.ignlab.net": "ignlab", "ideacard.app": "ideacard", "itch.io": "itch",
+    "medium.com": "medium", "substack.com": "substack", "wordpress.com": "wordpress",
+    "blogspot.com": "blogspot", "pinterest.com": "pinterest", "behance.net": "behance",
+    # Public campus domains only. Do not infer a Canadian school from .ca alone.
+    "uw.edu": "edu_uw", "rollins.edu": "edu_rollins",
+    "umt.edu": "edu_umt", "utk.edu": "edu_utk", "cornell.edu": "edu_cornell",
+    "umaryland.edu": "edu_umaryland", "asu.edu": "edu_asu",
+    "columbia.edu": "edu_columbia", "shu.ac.uk": "edu_shu", "dundee.ac.uk": "edu_dundee",
+    "unimelb.edu.au": "edu_unimelb", "uwa.edu.au": "edu_uwa",
+    "ubc.ca": "edu_ubc", "uwo.ca": "edu_uwo", "viu.ca": "edu_viu",
+    "utoronto.ca": "edu_utoronto", "mcgill.ca": "edu_mcgill",
 }
+ACADEMIC_SUFFIXES = {".edu": "edu_us", ".ac.uk": "edu_uk", ".edu.au": "edu_au"}
+REFERRER_LABELS = {"direct", "other", *REFERRERS.values(), *ACADEMIC_SUFFIXES.values()}
 # Use the same short labels for referrers, tagged links and upload attribution.
 # Keep partner identities out of the public repository and event data.
 SOURCES = {
-    *REFERRERS.values(), "newsletter", "designer", "indiehackers", "direct", "other",
+    *REFERRER_LABELS, "newsletter", "designer", "indiehackers",
 }
 
 
@@ -155,20 +169,35 @@ def view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings
     return quality, funnel
 
 
-def page_touch(request, path):
+def referrer_label(request):
+    """Retain a bounded public label only, never the raw Referer or URL."""
+    raw = request.headers.get("referer", "")
+    if not raw:
+        return "direct"
     try:
-        host = urlsplit(request.headers.get("referer", "")).hostname
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").rstrip(".")
+        if parsed.scheme not in {"http", "https"} or not host or parsed.username is not None:
+            return "other"
+        if host == request.url.hostname:
+            return "direct"
     except ValueError:
-        host = None
-    channel = "direct" if not host or host == request.url.hostname else "other"
+        return "other"
     for domain, name in REFERRERS.items():
-        if host and (host == domain or host.endswith("." + domain)):
-            channel = name
-            break
+        if host == domain or host.endswith("." + domain):
+            return name
+    for suffix, name in ACADEMIC_SUFFIXES.items():
+        if host.endswith(suffix) and len(host) > len(suffix):
+            return name
+    return "other"
+
+
+def page_touch(request, path):
+    channel = referrer_label(request)
     query = request.query_params
     source = source_label(query.get("utm_source"), channel)
     medium = "organic" if source in {"google", "bing"} else "direct" if source == "direct" else "referral"
-    return {"source": source, "medium": label(query.get("utm_medium"), MEDIA, medium),
+    return {"source": source, "referrer": channel, "medium": label(query.get("utm_medium"), MEDIA, medium),
             "campaign": label(query.get("utm_campaign"), CAMPAIGNS, "none"), "landing": path}
 
 
@@ -183,6 +212,8 @@ def upload_touch(raw):
             "medium": label(data.get("medium"), MEDIA),
             "campaign": label(data.get("campaign"), CAMPAIGNS | {"none"}),
             "landing": label(data.get("landing"), LANDINGS)}
+    if "referrer" in data:
+        clean["referrer"] = label(data["referrer"], REFERRER_LABELS)
     if isinstance(data.get("view"), str) and re.fullmatch("[a-f0-9]{24}", data["view"]):
         clean["view"] = data["view"]
     return clean
@@ -237,6 +268,20 @@ def manuscript_metrics(uploads, seen, notice_views, flagged):
     }
 
 
+REFERRAL_STAGES = {"page_view", "view_engaged", "inspections", "previews", "checkouts", "payments"}
+
+
+def referral_rows(buckets, qa_ips):
+    """Exclude in-window QA network overlap from this breakdown only."""
+    groups = defaultdict(Counter)
+    for (key, ip), stages in buckets.items():
+        if ip and ip in qa_ips:
+            continue
+        groups[key].update(stages)
+    return [{"source": s, "referrer": r, "landing": path, **counts}
+            for (s, r, path), counts in groups.items()]
+
+
 def experiment(conn, start=None):
     now = dt.datetime.now(SHANGHAI)
     start = start or now.date() - dt.timedelta(days=13)
@@ -253,12 +298,14 @@ def experiment(conn, start=None):
     eligible, seen = {}, set()
     uploads, notice_views, flagged = {}, set(), set()
     pages, qa_ips = [], set()
+    referrals = defaultdict(Counter)
     entry_actions = defaultdict(set)
     actions, tasks = defaultdict(set), defaultdict(set)
     # Attribute later events to the original inspection, even across midnight
     # or a window boundary. Never treat the payment transport as a channel.
     rows = conn.execute("""
         SELECT e.event_type, e.job_id, e.client_ip_hash, e.created_at,
+               COALESCE(i.client_ip_hash, e.client_ip_hash) AS acquisition_ip,
                CASE WHEN e.event_type='preview_completed' THEN json_extract(e.meta_json,'$.passed') END AS preview_passed,
                CASE WHEN e.event_type='layout_completed' THEN json_extract(e.meta_json,'$.flagged') END AS flagged,
                CASE WHEN e.event_type IN ('checkout_started', 'report_viewed')
@@ -363,6 +410,17 @@ def experiment(conn, start=None):
             stages.append("eligible_" + STAGES[kind])
             if kind == "checkout_started" and eligible[job]:
                 intent_ips.add(eligible[job])
+        # Keep the tagged source and the observed referring site separate. A
+        # checkout webhook belongs to the inspection, never to the payment host.
+        source, medium, _ = channel
+        referrer = label(touch.get("referrer"), REFERRER_LABELS)
+        if (medium in {"referral", "partner", "email", "social"}
+                or referrer not in {"unknown", "direct", "google", "bing"}
+                or source.startswith(("partner", "directory", "creator", "edu_"))):
+            recorded = REFERRAL_STAGES.intersection(stages)
+            if recorded:
+                key = (source, referrer, landing)
+                referrals[key, row["acquisition_ip"]].update(recorded)
         for bucket in (totals, channels[channel], landings[landing], days[day]):
             bucket.update(stages)
     traffic, funnel = view_metrics(pages, actions, tasks, seen, qa_ips, totals, channels, landings, days, entry_actions)
@@ -390,6 +448,7 @@ def experiment(conn, start=None):
         "window": {"start": start.isoformat(), "end": (end-dt.timedelta(days=1)).isoformat(),
                    "as_of": now.isoformat(timespec="seconds"), "complete": complete, "timezone": "Asia/Shanghai"},
         "traffic": traffic, "view_funnel": funnel,
+        "by_referral": referral_rows(referrals, qa_ips),
         "manuscripts": manuscript_metrics(uploads, seen, notice_views, flagged),
         "events": counts, "qa": qa, "totals": totals, "jobs_by_status": status,
         "paid_and_sent_jobs": delivered, "unique_inspect_ips": len(ips), "unique_eligible_ips": len(eligible_ips),

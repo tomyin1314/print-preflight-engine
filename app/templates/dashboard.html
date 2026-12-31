@@ -34,6 +34,8 @@ span i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 5px 
 th,td{text-align:right;padding:9px 12px;border-bottom:1px solid #edf1f4}
 th{background:#f5f8fa;font-size:13px}td:first-child,th:first-child{text-align:left}
 td:first-child{font-weight:600}tr:last-child td{border:0}
+#referrals tr>:first-child{position:sticky;left:0;background:#fff;box-shadow:1px 0 #edf1f4}
+#referrals tr>th:first-child{background:#f5f8fa}
 footer{margin:20px 0;color:#526979;font-size:13px}
 #message{padding:15px 0}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
@@ -86,6 +88,10 @@ footer{margin:20px 0;color:#526979;font-size:13px}
 <div id="bars"></div></section>
 <section><h2>转化与异常</h2><div class="scroll" id="journey"></div>
 <small id="quality"></small></section>
+<section><h2>外链与转介</h2>
+<small>访问按当页计，可能含自动请求。互动与体检沿用标签页首次来源，最长 24 小时。实付归到原体检任务。已排除 QA 及本期与 QA 同网的记录。</small>
+<div class="scroll" id="referrals"></div>
+<small>渠道优先使用专属链接标记，来路按浏览器提供的来源域名归类。无来路可能是直接访问或来源被隐藏。其他表示未识别，未记录表示缺少来源字段。</small></section>
 <section><h2>来源渠道</h2><div class="scroll" id="channels"></div>
 <small>访问按当页来源计次。上传及后续操作沿用标签页首次来源，最长 24 小时。direct 含来源被隐藏的访问，unknown 表示没有记录。</small></section>
 <section><h2>入口页面</h2><div class="scroll" id="landings"></div>
@@ -117,6 +123,35 @@ function table(id,rows,label,name) {
     for (const k of ["sample_viewed","file_selected","inspect_attempt","inspections","reports","eligible","previews","checkout_clicks","checkouts","payments","fixes","downloads","deliveries"]) add(tr,"td",r[k]||0);
     add(tr,"td",r.eligible ? (100*(r.eligible_checkouts||0)/r.eligible).toFixed(1)+"%" : "—");
     for (const k of ["original_uploads","layout_checks","revision_uploads","revision_layout_checks","revision_payments"]) add(tr,"td",r[k]||0);
+  }
+}
+function referralTable(rows) {
+  const root = el("referrals");
+  root.replaceChildren();
+  if (!rows.length) { add(root,"p","本期暂无可识别的外链或转介记录"); return; }
+  const labels = new Map(Object.entries({
+    saashub:"SaaSHub", dialegein:"Dialegein", ignlab:"Ignlab", ideacard:"Idea Card", itch:"itch.io",
+    edu_us:"教育机构（.edu）", edu_uk:"英国高校", edu_au:"澳洲教育机构",
+    edu_uw:"华盛顿大学", edu_ubc:"英属哥伦比亚大学", edu_uwo:"西安大略大学",
+    edu_shu:"谢菲尔德哈勒姆大学", edu_dundee:"邓迪大学", edu_cornell:"康奈尔大学",
+    edu_unimelb:"墨尔本大学", edu_uwa:"西澳大学", edu_viu:"温哥华岛大学",
+    edu_umaryland:"马里兰大学巴尔的摩分校", edu_utk:"田纳西大学诺克斯维尔分校",
+    edu_asu:"亚利桑那州立大学", edu_columbia:"哥伦比亚大学", edu_rollins:"罗林斯学院",
+    edu_umt:"蒙大拿大学", edu_mcgill:"麦吉尔大学", edu_utoronto:"多伦多大学",
+    direct:"无来路", other:"其他", unknown:"未记录"
+  }));
+  const display = name => labels.get(name) || name;
+  const grid = add(root,"table"), head = add(grid,"tr");
+  for (const title of ["渠道","来路","访问","互动","体检","预览","结算","实付","入口页"])
+    add(head,"th",title);
+  const metrics = ["page_view","view_engaged","inspections","previews","checkouts","payments"];
+  for (const r of rows.sort((a,b)=>(b.payments||0)-(a.payments||0) ||
+      (b.inspections||0)-(a.inspections||0) || (b.page_view||0)-(a.page_view||0))) {
+    const tr = add(grid,"tr");
+    add(tr,"td",display(r.source));
+    add(tr,"td",display(r.referrer));
+    for (const k of metrics) add(tr,"td",r[k]||0);
+    add(tr,"td",r.landing);
   }
 }
 function render(m) {
@@ -255,6 +290,7 @@ function render(m) {
     counts.forEach((n,i)=>add(track,"i",undefined,"abc"[i]).style.height = (n*100/max)+"%");
     add(day,"small",d.date.slice(5).replace("-","/"));
   }
+  referralTable(m.by_referral || []);
   table("channels",m.by_channel,"来源 / 媒介 / 活动",a=>[a.source,a.medium,a.campaign].join(" / "));
   table("landings",m.by_landing,"入口路径",a=>a.landing);
   el("progress").textContent = "缺陷任务 "+(v.defects||0)+"，旧记录中字体拦截 "+(v.blocked||0)+"，历史资格未知 "+(v.unclassified||0)+"。技术可修任务中，发起结算的独立 IP 有 "+m.unique_checkout_ips+" 个。";
@@ -264,7 +300,7 @@ let pending;
 function clearReport() {
   pending?.abort();
   el("report").hidden = true;
-  for (const id of ["title","period","status","cards","traffic","qa","funnel","bars","channels","landings","progress","criteria","journey","quality","entry-actions","entry-outcomes","diagnosis","revision-flow"]) el(id).replaceChildren();
+  for (const id of ["title","period","status","cards","traffic","qa","funnel","bars","referrals","channels","landings","progress","criteria","journey","quality","entry-actions","entry-outcomes","diagnosis","revision-flow"]) el(id).replaceChildren();
 }
 el("clearButton").onclick = () => {
   clearReport();el("controls").reset();el("message").textContent = "已清除查询结果。";

@@ -133,6 +133,7 @@ def _make_settings(tmp_path: Path, **overrides) -> Settings:
 
 @pytest.mark.parametrize("source,medium", [
     ("reddit", "social"), ("booklife", "referral"), ("partner01", "partner"),
+    ("partner201", "partner"), ("saashub", "referral"), ("edu_uw", "referral"),
 ])
 def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, source, medium):
     settings = _make_settings(tmp_path)
@@ -211,6 +212,7 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
             files={"file": ("My Canva Cover.pdf", pdf_bytes, "application/pdf")},
             data={"preset": "ingramspark_cover", "touch": json.dumps({
                 "source": source, "medium": medium, "campaign": "ink240",
+                "referrer": "dialegein" if source == "partner201" else source,
                 "landing": "/fix-ingramspark-240-ink-limit"})},
         )
         assert resp.status_code == 200
@@ -284,6 +286,10 @@ def test_full_e2e_upload_checkout_webhook_fix_download_and_metrics(tmp_path, sou
         assert row["medium"] == medium
         assert row["inspect_attempt"] == row["inspections"] == row["payments"] == 1
         assert row["campaign"] == "ink240"
+        referral = next(r for r in m["by_referral"] if r.get("payments"))
+        assert referral["source"] == source
+        assert referral["referrer"] == {"partner201": "dialegein", "partner01": "other"}.get(source, source)
+        assert referral["inspections"] == referral["checkouts"] == referral["payments"] == 1
         assert row["eligible"] == row["eligible_checkouts"] == row["eligible_payments"] == 1
         assert row["fixes"] == row["downloads"] == row["deliveries"] == 1
         assert m["paid_and_sent_jobs"] == 1
@@ -850,6 +856,10 @@ def test_directory_sources_survive_landing_and_upload(tmp_path):
         "worktoolmap.com": "worktoolmap",
         "directory.colormyagenda.com": "boundleaf",
         "designsweets.co": "designsweets",
+        "saashub.com": "saashub", "dialegein.com": "dialegein",
+        "launch.ignlab.net": "ignlab", "ideacard.app": "ideacard", "itch.io": "itch",
+        "library.uw.edu": "edu_uw", "library.ubc.ca": "edu_ubc",
+        "campus.edu": "edu_us", "campus.ac.uk": "edu_uk", "campus.edu.au": "edu_au",
     }
     app = create_app(settings=_make_settings(tmp_path))
     with TestClient(app) as client:
@@ -875,6 +885,47 @@ def test_directory_sources_survive_landing_and_upload(tmp_path):
             views = sum(r["page_view"] for r in rows
                         if r["source"] == source and r["medium"] == "referral")
             assert views == (3 if source == "askpdf" else 2)
+
+
+def test_referral_labels_and_same_network_exclusion(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path))
+    with TestClient(app) as client:
+        for url in ("https://notsaashub.com", "https://uw.edu.example.net", "https://other.ca",
+                    "https://invalid.edu@saashub.com", "https://[invalid", "ftp://uw.edu"):
+            assert '"referrer": "other"' in client.get("/", headers={"referer": url}).text
+        page = client.get("/?utm_source=partner201&utm_medium=partner",
+                          headers={"referer": "https://Print.UW.edu.:443/path?name=hidden-author"})
+        assert '"referrer": "edu_uw"' in page.text and '"source": "partner201"' in page.text
+        assert "hidden-author" not in page.text
+        assert upload_touch('{"referrer":"secret@unlisted.com"}')["referrer"] == "other"
+        db = app.state.db
+        tag = dict(source="partner202", referrer="dialegein", medium="partner", landing="/")
+        for job, ip in (("real", "net1"), ("overlap", "net2")):
+            db.log_event("inspect_completed", job_id=job, client_ip_hash=ip, meta={"touch": tag})
+            for _ in range(2):
+                db.log_event("payment_completed", job_id=job, meta={"source": "transport"})
+        db.log_event("page_view", client_ip_hash="net2", meta={"touch": dict(tag, campaign="qa")})
+        m = db.experiment_metrics()
+        r = next(x for x in m["by_referral"] if x["source"] == "partner202")
+        assert r["referrer"] == "dialegein" and r["inspections"] == r["payments"] == 1
+        assert m["totals"]["payments"] == 2  # The existing experiment remains unchanged.
+        assert "hidden-author" not in json.dumps(m)
+        assert "net1" not in json.dumps(m["by_referral"])
+
+
+def test_referral_payment_uses_original_inspection_across_windows(tmp_path):
+    app = create_app(settings=_make_settings(tmp_path))
+    with TestClient(app) as client:
+        data = {"touch": dict(source="directory70", medium="referral", referrer="dialegein", landing="/")}
+        with app.state.db.connect() as conn:
+            conn.executemany(
+                "INSERT INTO funnel_events(event_type, job_id, meta_json, created_at) VALUES (?,?,?,?)",
+                [("inspect_completed", "old", json.dumps(data), "2024-01-31T15:59:59+00:00"),
+                 ("payment_completed", "old", "{}", "2024-01-31T16:00:00+00:00")])
+        headers = {"Authorization": f"Bearer {app.state.settings.admin_metrics_token}"}
+        r = client.get("/api/admin/metrics?start=2024-02-01", headers=headers).json()["by_referral"]
+        assert len(r) == 1 and r[0]["source"] == "directory70" and r[0]["referrer"] == "dialegein"
+        assert r[0]["payments"] == 1 and not r[0].get("inspections")
 
 
 def test_dashboard_window_and_channel_boundaries(tmp_path):
