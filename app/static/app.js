@@ -909,7 +909,9 @@ function inkcapDpiTable(prefix, issues) {
     const summary = [part.selectedOptions[0].text, colour.selectedOptions[0].text,
       keep ? zh("Keep size","保持尺寸") : cover ? zh("Four-sided bleed","四边出血") : zh("Outside, top & bottom bleed","外侧及上下出血"),
       dims ? zh("Page 1 ≈ ","第 1 页约 ")+dims.join(" × ")+" in" : zh("Check size in preview","请在预览核对尺寸")].join(" · ");
-    const note = layout.review && !layout.review.blocked && !cover
+    const note = part.value === "print"
+      ? zh("Use your printer’s template for any bleed. This conversion preserves page size.", "请按印刷方模板准备出血。转换保留页面尺寸。")
+      : layout.review && !layout.review.blocked && !cover
       ? zh("Verified target size. Check artwork separately.","已核对目标尺寸，请另行核对画面。")
       : cover ? zh("Supply a complete spread with the correct spine width.","请提供书脊宽度正确的完整封面。") :
       zh("Keep size if there is no edge artwork or bleed is already correct.","画面不到边或出血已经正确时，请保持尺寸。");
@@ -1060,6 +1062,58 @@ function inkcapDpiTable(prefix, issues) {
     return action("checkout-panel","Review your order","核对订单");
   }
 
+  function conversionSteps(pre) {
+    const steps = [];
+    const gray = colour.value === "gray";
+    if (pre.max_tac_pct > 240 && !gray) {
+      steps.push(zh("Reduce peak ink coverage from " + pre.max_tac_pct + "% to a target of 240% or less",
+                    "将峰值墨量从 " + pre.max_tac_pct + "% 降至 240% 以内（转换目标）"));
+    }
+    const spaces = [pre.device_rgb_object_count && "RGB", pre.object_icc_count && "ICC"].filter(Boolean).join(" / ");
+    if (gray) steps.push(zh("Convert artwork to grayscale", "将画面转换为灰度"));
+    else if (spaces) steps.push(zh("Convert " + spaces + " artwork to CMYK", "将 " + spaces + " 内容转换为 CMYK"));
+    if (pre.transparency_issue_count)
+      steps.push(zh("Flatten transparency for PDF/X-1a", "拼合透明效果，适配 PDF/X-1a"));
+    if (pre.unembedded_fonts.length && !pre.unembedded_nonstandard_fonts.length)
+      steps.push(zh("Embed standard fonts and check the lettering", "嵌入标准字体并复查字体状态"));
+    steps.push(zh("Convert to PDF/X-1a and check " + (currentJob.page_count === 1 ? "the full page" :
+                  "all " + currentJob.page_count + " pages"),
+                  "转换为 PDF/X-1a，逐页进行技术复检（共 " + currentJob.page_count + " 页）"));
+    return steps;
+  }
+
+  function renderConversionPlan(pre, showPlan, optIn, needsChoice) {
+    byId("conversion-plan").classList.toggle("hidden", !showPlan);
+    byId("plain-issues").classList.toggle("hidden", showPlan);
+    byId("source-warning").classList.toggle("hidden", showPlan || !pre.low_dpi_count);
+    if (!showPlan) return;
+    byId("plan-title").textContent = optIn ? zh("Optional conversion", "可选转换") :
+      zh("What InkCap can fix", "这份 PDF 可以修复什么");
+    const steps = conversionSteps(pre);
+    byId("plan-actions").replaceChildren(...steps.map(text => {
+      const row = document.createElement("li");
+      row.textContent = text;
+      return row;
+    }));
+    byId("conversion-scope").textContent = zh("PDF/X-1a conversion and technical checks", "PDF/X-1a 转换与技术复检");
+    const risk = pre.critical_dpi;
+    const n = pre.low_dpi_count;
+    byId("scope-original").classList.toggle("hidden", !n);
+    byId("scope-original").textContent = !n ? "" :
+      zh(n + (n === 1 ? " low-resolution placement" : " low-resolution placements"), n + " 处低清图片") +
+      (risk ? zh(" · lowest " + risk.dpi + " DPI on page " + risk.page,
+                 " · 最低 " + risk.dpi + " DPI，位于第 " + risk.page + " 页") : "") +
+      zh(". Conversion cannot restore detail or extend artwork for bleed.",
+         "。转换无法恢复图片细节或补绘出血区域。");
+    const canva = pre.has_canva_metadata;
+    const hint = !part.value ? zh("Choose a file type to preview one page for free.", "选好文件类型后，可免费预览一页。") :
+      part.value === "cover" ? zh("Check the full spread, including the spine and back cover.", "核对封底、书脊和封面是否在同一张展开图上。") :
+      part.value === "print" ? zh("Keep the PDF size. Check the printer’s dimensions and bleed.", "保留 PDF 尺寸，请核对印刷方要求的尺寸和出血。") :
+      zh("Check trim size and the binding edge on facing pages.", "核对成品尺寸和左右页装订边。");
+    byId("plan-review").textContent = (canva ? zh("Canva PDF · ", "Canva 文件 · ") : "") + hint;
+    if (needsChoice) byId("scope-settings").textContent = zh("Choose print settings", "选择印刷设置");
+  }
+
   function describePartialFix(pre) {
     const risk = pre.critical_dpi;
     byId("dpi-advice").textContent = (risk
@@ -1068,27 +1122,13 @@ function inkcapDpiTable(prefix, issues) {
       : zh("The file has "+pre.low_dpi_count+(pre.low_dpi_count === 1 ? " low-resolution image. " : " low-resolution images. "), "检测到 "+pre.low_dpi_count+" 处低清图片。")) +
       zh("For sharper prints, replace the images in your source file and export again.",
          "如需提高印刷清晰度，请在源稿中更换高清原图并重新导出。");
-    const fixes = [];
-    if (pre.max_tac_pct > 240) fixes.push(zh("limit total ink to 240%", "将总墨量控制在 240% 以内"));
-    if (pre.device_rgb_object_count || pre.object_icc_count) fixes.push(zh("convert colours for print", "转换印刷色彩"));
-    if (pre.transparency_issue_count) fixes.push(zh("flatten transparency", "拼合透明图层"));
-    if (pre.unembedded_fonts.length) fixes.push(zh("embed standard fonts", "嵌入标准字体"));
-    const scope = fixes.join(zh(", ", "、"));
-    byId("conversion-scope").textContent = byId("scope-fixes").textContent = scope;
-    const n = pre.low_dpi_count;
-    byId("scope-original").textContent =
-      zh(n + (n === 1 ? " low-resolution image" : " low-resolution images"),
-         n + " 处低清图片") +
-      (risk ? zh(" · lowest " + risk.dpi + " DPI on page " + risk.page,
-                 " · 最低 " + risk.dpi + " DPI，位于第 " + risk.page + " 页") : "") +
-      zh(". Conversion cannot restore image detail or extend artwork for bleed.",
-         "。转换无法恢复图片细节或补绘出血区域。");
     byId("dpi-summary").textContent = zh("I want the technical fixes only. I understand that conversion cannot restore image detail.",
       "我只需要技术转换，已了解转换无法恢复图片细节。");
   }
 
   function guidance() {
     const pre = currentJob.pre_inspect;
+    if (currentJob.status === "inspected") syncPurpose();
     const level = pre.guidance[platform.value];
     const labels = {
       clear: zh("No critical issues detected","未发现关键问题"),
@@ -1113,7 +1153,6 @@ function inkcapDpiTable(prefix, issues) {
       other: zh("These are InkCap checks. Confirm your printer’s requirements.","这些是 InkCap 的检查结果，请核对印刷方要求。")
     };
     byId("decision").textContent = details[level]+" "+context[platform.value];
-    byId("source-warning").classList.toggle("hidden", !pre.low_dpi_count);
     byId("source-warning").textContent = zh("Low-resolution images need sharper originals. Conversion cannot restore detail.","低清图片需要替换原图，格式转换无法恢复细节。");
     const editing = currentJob.status === "inspected";
     const pending = currentJob.status === "checkout_pending";
@@ -1197,7 +1236,7 @@ function inkcapDpiTable(prefix, issues) {
            "我已核对标记页，只购买技术转换，了解仍有版面风险需要自行处理。")
       : zh("I checked the layout and page order. I only want the remaining technical conversion.",
            "我已核对版面和页序，只购买其余技术转换。");
-    edge.disabled = Boolean(review);
+    edge.disabled = Boolean(review) || part.value === "print";
     const demo = currentJob.status === "demo";
     platform.disabled = !editing;
     byId("guidance").classList.toggle("hidden", !editing);
@@ -1218,7 +1257,6 @@ function inkcapDpiTable(prefix, issues) {
     const partial = level === "partial";
     const needsChoice = !part.value || edge.value === "unknown";
     byId("dpi-line").classList.toggle("hidden", !canBuy || !partial);
-    byId("partial-scope").classList.toggle("hidden", !editing || !partial || held || blocked || needsChoice || previewFailed);
     if (editing && partial) describePartialFix(pre);
     byId("standard-offer").classList.toggle("hidden", partial);
     byId("partial-offer").classList.toggle("hidden", !partial);
@@ -1231,6 +1269,8 @@ function inkcapDpiTable(prefix, issues) {
       reportActions({held,blocked,needsChoice,needsProof,level});
       if (!checkoutPanel.classList.contains("hidden")) reportOnce("checkout_offered");
     }
+    renderConversionPlan(pre, available && !held && !blocked && !previewFailed &&
+      (!review?.flagged || layoutConsent.checked), optIn, needsChoice);
     reportNav.classList.toggle("hidden", !editing);
     const canSubmitCheckout = !currentJob.paid_at && (pending || (canBuy && consent.checked &&
       (!partial || dpiConsent.checked) && !previewFailed && !needsChoice && (!optIn || optional.checked)));
@@ -1240,13 +1280,47 @@ function inkcapDpiTable(prefix, issues) {
     updateLicenseButtonState(canSubmitCheckout && !pending);
   }
 
+  // File purpose is a local UI choice. The API receives only existing print presets.
+  function offerPurpose(count, baseline) {
+    const picker = byId("purpose-picker");
+    if (!picker) return;
+    const select = byId("local-purpose");
+    select.value = "";
+    picker.hidden = Boolean(baseline || readNotice());
+    if (picker.hidden) return;
+    select.querySelector('[value="cover"]').disabled = count !== 1;
+    select.onchange = () => {
+      byId("purpose-hint").textContent = ({
+        print: zh("Keep the PDF size. Check bleed with your printer.", "保持 PDF 尺寸，请向印刷方核对出血要求。"),
+        cover: zh("Use one page with the back, spine and front together.", "请将封底、书脊、封面放在同一页。"),
+        interior: zh("Use individual pages in reading order. Check the binding edge.", "按阅读顺序使用单页，注意装订边。")
+      })[select.value] || zh("You can change this in the report.", "可在报告中调整用途。");
+    };
+    select.onchange();
+  }
+
+  function syncPurpose() {
+    const simple = byId("local-purpose") && !currentJob.notice && !layout.review;
+    const allowPrint = simple && platform.value === "other";
+    const print = part.querySelector('[value="print"]');
+    print.hidden = print.disabled = !allowPrint;
+    const cover = part.querySelector('[value="cover"]');
+    cover.disabled = Boolean(simple && currentJob.page_count > 1);
+    if (part.selectedOptions[0]?.disabled && part.value) part.value = "";
+    if (part.value === "print") edge.value = "keep";
+  }
+
   function initGuidance(job) {
     output.disabled = optional.disabled = consent.disabled = btnNewFile.disabled = false;
     platform.value = pagePlatform;
     part.value = job.preset==="ingramspark_cover" || (coverCheck && job.status !== "demo") ? "cover" : "interior";
-    if (job.canvaPart) part.value = job.canvaPart;
     colour.value = ["kdp_bw_interior","no_bleed_gray"].includes(job.preset) ? "gray" : "cmyk";
     edge.value = job.preset.startsWith("no_bleed") ? "keep" : "add";
+    if (job.status === "inspected" && (job.printPurpose || (byId("local-purpose") &&
+        (job.pre_inspect.has_canva_metadata || byId("preflight-tool").hasAttribute("data-canva"))))) {
+      part.value = job.printPurpose || "";
+      edge.value = "keep";
+    }
     if (luluSize || coverCheck) {
       const addBleed = edge.querySelector('[value="add"]');
       addBleed.disabled = job.preset.startsWith("no_bleed");
@@ -1260,7 +1334,7 @@ function inkcapDpiTable(prefix, issues) {
       part.value = files.size === 1 && !files.has("unknown") ? job.notice.issues[0].part : "";
       edge.value = "unknown";
     }
-    const draft = !job.canvaPart && job.status === "inspected" &&
+    const draft = !job.printPurpose && job.status === "inspected" &&
       loadRecentJobs().find(x => x.jobId === job.job_id && x.token === currentToken)?.draft;
     if (!job.notice && draft && draftFields.every(el => Array.from(el.options).some(opt => opt.value === draft[el.id]))) {
       draftFields.forEach(el => { el.value = draft[el.id]; });
@@ -1509,8 +1583,8 @@ function inkcapDpiTable(prefix, issues) {
     if (job.status !== "demo") {
       awaitingPaymentConfirm = job.status === "checkout_pending" && (awaitingPaymentConfirm ||
         loadRecentJobs().some(item => item.jobId === job.job_id && item.confirming));
-      saveRecentJob(job.job_id, token, job.filename, job.canvaPart && !job.notice ? {
-        platform: "ingram", "print-part": job.canvaPart, colour: "cmyk", edge: "keep"
+      saveRecentJob(job.job_id, token, job.filename, job.printPurpose && !job.notice ? {
+        platform: pagePlatform, "print-part": job.printPurpose, colour: "cmyk", edge: "keep"
       } : undefined);
     }
     waitBack.classList.toggle("hidden", !(awaitingPaymentConfirm || ["processing", "paid"].includes(job.status))
@@ -1860,6 +1934,7 @@ function inkcapDpiTable(prefix, issues) {
       return;
     }
     const result = byId("local-result"), offer = byId("local-offer"), upload = byId("local-upload");
+    if (byId("purpose-picker")) byId("purpose-picker").hidden = true;
     const offerCopy = byId("local-offer-copy");
     const retry = byId("local-retry");
     retry.hidden = true;
@@ -1886,7 +1961,8 @@ function inkcapDpiTable(prefix, issues) {
       window.removeEventListener("pagehide", dismiss);
       byId("local-close").onclick = retry.onclick = upload.onclick = dialog.onclose = null;
       byId("local-heading").textContent = "";
-      const canvaPart = byId("cb-part")?.value;
+      const printPurpose = byId("cb-part")?.value ||
+        (byId("purpose-picker")?.hidden === false ? byId("local-purpose").value : "");
       result.replaceChildren();
       offer.hidden = true;
       if (!confirmed) {
@@ -1898,7 +1974,7 @@ function inkcapDpiTable(prefix, issues) {
       }
       clearPendingCover();
       if (currentJob?.status === "demo") resetToUpload();
-      uploadFile(file, baseline, canvaPart);
+      uploadFile(file, baseline, printPurpose);
     };
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -1984,6 +2060,7 @@ function inkcapDpiTable(prefix, issues) {
       }
       canKeepCover = Boolean(coverCheck && !baseline);
       offer.hidden = false;
+      offerPurpose(count, baseline);
       if (!baseline && byId("cb-template")) compareCanvaBook(result, offer, data);
     }
     if (file.size > cfg.maxUploadMb * 1048576) {
@@ -2012,7 +2089,7 @@ function inkcapDpiTable(prefix, issues) {
     checkLocal();
   }
 
-  async function uploadFile(file, baseline, canvaPart) {
+  async function uploadFile(file, baseline, printPurpose) {
     hide(uploadPanel);
     hide(recoveryArea);
     hide(errorPanel);
@@ -2025,7 +2102,7 @@ function inkcapDpiTable(prefix, issues) {
     const notice = baseline ? currentJob.notice : readNotice();
     form.append("file", file);
     if (printTool === "cmyk") form.append("color_scan", "true");
-    form.append("preset", cfg.defaultPreset || "ingramspark_cover");
+    form.append("preset", printPurpose && !notice ? "no_bleed_cmyk" : cfg.defaultPreset || "ingramspark_cover");
     form.append("touch", JSON.stringify(firstTouch()));
     if (viewedSample) form.append("after_sample", viewedSample);
     if (baseline) form.append("revision_of", currentJob.job_id);
@@ -2049,7 +2126,7 @@ function inkcapDpiTable(prefix, issues) {
       viewedSample = "";
       // Local only. Never include notice text in the upload or saved job settings.
       if (notice) data.notice = notice;
-      else if (canvaPart) data.canvaPart = canvaPart;
+      else if (printPurpose) data.printPurpose = printPurpose;
       clearNotice();
       renderJob(data, data.token, baseline);
     } catch (err) {
